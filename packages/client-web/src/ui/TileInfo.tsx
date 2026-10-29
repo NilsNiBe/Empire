@@ -1,5 +1,7 @@
 import {
   cityAt,
+  fortificationLevel,
+  fortificationPercent,
   getTile,
   getUnitType,
   hasRiverBetween,
@@ -51,6 +53,14 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
         <dd>{terrain?.moveCost}</dd>
         <dt>Defense bonus</dt>
         <dd>+{terrain?.defenseBonusPercent}%</dd>
+        {fortificationLevel(state, hex) > 0 && (
+          <>
+            <dt>Fortification</dt>
+            <dd>
+              level {fortificationLevel(state, hex)} (+{fortificationPercent(state, rules, hex)}%)
+            </dd>
+          </>
+        )}
         {riverSides > 0 && (
           <>
             <dt>River</dt>

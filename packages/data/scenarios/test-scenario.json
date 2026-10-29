@@ -13,6 +13,10 @@
     { "id": "c3", "name": "Bluecrest", "ownerId": "p2", "at": [13, 7], "capital": true },
     { "id": "c4", "name": "Eastmere", "ownerId": "p2", "at": [11, 2] }
   ],
+  "fortifications": [
+    { "at": [2, 1], "level": 1 },
+    { "at": [13, 7], "level": 1 }
+  ],
   "units": [
     { "ownerId": "p1", "typeId": "infantry", "at": [3, 1] },
     { "ownerId": "p1", "typeId": "infantry", "at": [3, 1], "hp": 6 },
@@ -55,6 +59,8 @@
     { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8] },
 
     { "ownerId": "p1", "typeId": "settlers", "at": [5, 3] },
-    { "ownerId": "p2", "typeId": "settlers", "at": [13, 4] }
+    { "ownerId": "p2", "typeId": "settlers", "at": [13, 4] },
+
+    { "ownerId": "p1", "typeId": "infantry", "at": [6, 7] }
   ]
 }

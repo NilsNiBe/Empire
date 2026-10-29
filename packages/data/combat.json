@@ -8,6 +8,8 @@
     { "delta": 1, "chancePercent": 20 }
   ],
   "minMovesToAttack": 1,
+  "fortificationLevelsPercent": [0, 15, 30, 45],
+  "holdPositionPercent": 20,
   "classModifiersPercent": {
     "infantry": { "armor": 70 },
     "mounted": { "armor": 60, "artillery": 125 },

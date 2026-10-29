@@ -34,6 +34,7 @@ import { GroupPanel } from "./GroupPanel";
 import { HandoverScreen } from "./HandoverScreen";
 import { HexDetail } from "./HexDetail";
 import { MovePanel } from "./MovePanel";
+import { OrdersPanel } from "./OrdersPanel";
 import { ResearchPanel } from "./ResearchPanel";
 import { SavePanel } from "./SavePanel";
 import { TileInfo } from "./TileInfo";
@@ -349,6 +350,9 @@ export function App() {
             lastError={lastError}
           />
         )}
+        {singleUnit && !aiToMove && (
+          <OrdersPanel state={state} rules={rules} unit={singleUnit} hoveredHex={hoveredHex} onAction={runAction} />
+        )}
         {singleUnit && getUnitType(rules.units, singleUnit.typeId).foundsCity && (
           <FoundCityPanel
             state={state}
@@ -378,7 +382,9 @@ export function App() {
           Right-click moves the selection or attacks an adjacent enemy with a single unit. Esc clears, Enter ends the
           turn. Scroll to zoom, drag to pan. Blue unit markers: filled dot = full movement points, ring = partly used,
           none = no movement points left. End a move in an undefended enemy city to capture it; the star marks a
-          capital; taking the enemy capital wins the game. Click a city to choose what it builds; select settlers and press B to found a city.
+          capital; taking the enemy capital wins the game. Click a city to choose what it builds; select settlers
+          and press B to found a city. H holds position, F lets pioneers fortify, S lets artillery shell the hovered
+          fortification.
         </p>
       </aside>
     </div>

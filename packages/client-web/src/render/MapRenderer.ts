@@ -5,6 +5,7 @@ import {
   hexEquals,
   hexKey,
   parseEdgeKey,
+  parseHexKey,
   type GameMap,
   type GameRules,
   type GameState,
@@ -28,6 +29,7 @@ const CITY_FRAME_WIDTH = 3;
 const CAPITAL_STAR_COLOR = 0xffd54a;
 const CITY_BAR_WIDTH = 26;
 const FOG_COLOR = 0x0b0e12;
+const FORT_COLOR = 0x6b5434;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -193,6 +195,15 @@ export class MapRenderer {
   private drawCities(): void {
     const g = this.cityLayer;
     g.clear();
+    // Fortifications: one sandbag block per level along the lower left edge.
+    for (const [key, level] of Object.entries(this.state.fortifications)) {
+      const center = hexToPixel(parseHexKey(key));
+      for (let i = 0; i < level; i++) {
+        g.rect(center.x - HEX_SIZE * 0.62 + i * 8, center.y + HEX_SIZE * 0.3 - i * 4.5, 7, 5)
+          .fill(FORT_COLOR)
+          .stroke({ width: 0.8, color: 0x111111 });
+      }
+    }
     for (const child of this.cityLabels.removeChildren()) child.destroy();
     const marks = new Graphics();
     this.cityLabels.addChild(marks);

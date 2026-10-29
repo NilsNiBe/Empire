@@ -27,6 +27,13 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${cityName(before, event.cityId)} built ${getUnitType(rules.units, event.unitTypeId).name}.`;
     case "productionBlocked":
       return `${cityName(before, event.cityId)} finished ${getUnitType(rules.units, event.unitTypeId).name} but has no room (needs ${event.needed}, ${event.free} free).`;
+    case "fortificationChanged": {
+      const unit = before.units[event.unitId];
+      const built = unit !== undefined && getUnitType(rules.units, unit.typeId).canFortify === true;
+      return built
+        ? `Pioneers raised the fortification to level ${event.level}.`
+        : `Artillery shelled a fortification down to level ${event.level}.`;
+    }
     case "techResearched":
       return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
     case "playerDefeated":

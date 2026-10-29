@@ -73,6 +73,14 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "No unit or city of yours sees the target.";
     case "no-line-of-sight":
       return "No line of sight: mountains block the shot.";
+    case "cannot-fortify":
+      return "Only pioneers can build fortifications.";
+    case "max-fortification":
+      return "This hex is fully fortified.";
+    case "already-holding":
+      return "The unit is already holding position.";
+    case "not-fortified":
+      return "There is no fortification to shell.";
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

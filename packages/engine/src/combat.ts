@@ -1,4 +1,5 @@
 import { hexDistance, type Hex } from "./hex";
+import { fortificationPercent, type FortificationRules } from "./fortification";
 import { getTile } from "./map";
 import { canSee, lineOfSightBlocker } from "./vision";
 import { unitsAt, type GameRules, type GameState } from "./state";
@@ -13,7 +14,7 @@ import { getUnitType, type Experience, type Unit } from "./units";
 /** Melee: adjacent attack with the attack value. Ranged: bombardment with rangedAttack over distance. */
 export type StrikeKind = "melee" | "ranged";
 
-export type CombatRules = {
+export type CombatRules = FortificationRules & {
   readonly damageScale: number;
   readonly minStrengthFactor: number;
   readonly experienceBonusPercent: Readonly<Record<Experience, number>>;
@@ -24,7 +25,7 @@ export type CombatRules = {
   readonly classModifiersPercent: Readonly<Record<string, Readonly<Record<string, number>>>>;
 };
 
-export type FactorKind = "strength" | "experience" | "terrain" | "targetClass";
+export type FactorKind = "strength" | "experience" | "terrain" | "fortification" | "position" | "targetClass";
 export type Factor = { readonly kind: FactorKind; readonly multiplier: number };
 
 /** Base value, the multipliers applied to it, and the result. */
@@ -116,6 +117,8 @@ export function effectiveDefense(state: GameState, rules: GameRules, unit: Unit,
   return combine(getUnitType(rules.units, unit.typeId).defense, [
     factor("strength", strengthFactor(rules, unit, hp)),
     factor("terrain", 1 + (terrain?.defenseBonusPercent ?? 0) / 100),
+    factor("fortification", 1 + fortificationPercent(state, rules, unit.hex) / 100),
+    factor("position", 1 + (unit.holding ? rules.combat.holdPositionPercent : 0) / 100),
     factor("experience", experienceFactor(rules, unit)),
   ]);
 }

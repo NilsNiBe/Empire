@@ -13,6 +13,7 @@ import {
   type StrikeKind,
 } from "./combat";
 import { hexDistance, hexEquals, hexesInRange, hexNeighbors, type Hex } from "./hex";
+import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
 import { getTile } from "./map";
 import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
@@ -26,9 +27,10 @@ import { getUnitType, type Unit, type UnitType } from "./units";
  * reacts to combat results. Every action other than endTurn uses up movement,
  * a unit or an idle slot, so a turn always ends.
  *
- * Priorities: research, idle cities, then per unit: found cities, attack or
- * bombard with good odds, take undefended cities, hold garrisons, keep artillery
- * in firing position, reinforce empty cities, advance on the nearest enemy city.
+ * Priorities: research, idle cities, then per unit: found cities, pioneers
+ * fortify the most exposed city, attack or bombard with good odds, shell enemy
+ * fortifications, take undefended cities, garrisons and artillery in firing
+ * position hold, reinforce empty cities, advance on the nearest enemy city.
  */
 export function nextAiAction(state: GameState, rules: GameRules): Action {
   return researchAction(state, rules) ?? productionAction(state, rules) ?? unitAction(state, rules) ?? { type: "endTurn" };
@@ -88,7 +90,13 @@ function unitAction(state: GameState, rules: GameRules): Action | null {
     .sort((a, b) => unitNumber(a) - unitNumber(b));
   for (const unit of units) {
     const type = getUnitType(rules.units, unit.typeId);
-    const action = type.foundsCity ? settlerAction(state, rules, unit) : type.attack > 0 ? militaryAction(state, rules, unit) : null;
+    const action = type.foundsCity
+      ? settlerAction(state, rules, unit)
+      : type.canFortify
+        ? pioneerAction(state, rules, unit)
+        : type.attack > 0
+          ? militaryAction(state, rules, unit)
+          : null;
     if (action) return action;
   }
   return null;
@@ -106,10 +114,31 @@ function settlerAction(state: GameState, rules: GameRules, unit: Unit): Action |
   return site ? moveTowards(state, rules, unit, site) : null;
 }
 
+/** Pioneers work on the fortifications of the own city closest to the enemy. */
+function pioneerAction(state: GameState, rules: GameRules, unit: Unit): Action | null {
+  const me = unit.ownerId;
+  const enemyCities = Object.values(state.cities).filter((c) => c.ownerId !== me);
+  const exposure = (h: Hex) => Math.min(Infinity, ...enemyCities.map((c) => hexDistance(c.hex, h)));
+  const site = minBy(
+    ownCities(state, me).filter((c) => fortificationLevel(state, c.hex) < maxFortificationLevel(rules)),
+    (c) => exposure(c.hex) * 100 + hexDistance(c.hex, unit.hex),
+  );
+  if (!site) return militaryAction(state, rules, unit);
+  if (hexEquals(site.hex, unit.hex)) return checkFortify(state, rules, unit.id) ? null : { type: "fortify", unitId: unit.id };
+  return moveTowards(state, rules, unit, site.hex) ?? militaryAction(state, rules, unit);
+}
+
+/** Holding position when possible, otherwise leaving the unit where it is. */
+function holdOrStay(state: GameState, rules: GameRules, unit: Unit): Action | null {
+  return checkHold(state, rules, unit.id) ? null : { type: "holdPosition", unitId: unit.id };
+}
+
 function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action | null {
   const me = unit.ownerId;
   const attack = bestAttack(state, rules, unit);
   if (attack) return attack;
+  const shelling = bestShelling(state, rules, unit);
+  if (shelling) return shelling;
 
   const reachable = moveTargets(state, rules, unit.id);
   const undefended = reachable.find(({ hex }) => {
@@ -120,10 +149,12 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
 
   // Artillery that has enemies within reach stays put so it can fire next turn.
   const type = getUnitType(rules.units, unit.typeId);
-  if (type.rangedAttack && enemyWithin(state, unit.hex, me, type.range + 1)) return null;
+  if (type.rangedAttack && enemyWithin(state, unit.hex, me, type.range + 1)) return holdOrStay(state, rules, unit);
 
   const home = cityAt(state, unit.hex);
-  if (home?.ownerId === me && needsGarrison(state, home) && militaryAt(state, rules, home.hex, me).length <= 1) return null;
+  if (home?.ownerId === me && needsGarrison(state, home) && militaryAt(state, rules, home.hex, me).length <= 1) {
+    return holdOrStay(state, rules, unit);
+  }
 
   const unguarded = ownCities(state, me).filter((c) => needsGarrison(state, c) && militaryAt(state, rules, c.hex, me).length === 0);
   const reinforce = minBy(
@@ -181,6 +212,20 @@ function bestAttack(state: GameState, rules: GameRules, unit: Unit): Action | nu
     }
   }
   return best?.action ?? null;
+}
+
+/** Artillery shells the most fortified enemy-held hex in range. */
+function bestShelling(state: GameState, rules: GameRules, unit: Unit): Action | null {
+  const type = getUnitType(rules.units, unit.typeId);
+  if (!type.rangedAttack) return null;
+  const targets = hexesInRange(unit.hex, type.range).filter(
+    (h) =>
+      fortificationLevel(state, h) > 0 &&
+      unitsAt(state, h).some((u) => u.ownerId !== unit.ownerId) &&
+      !checkShell(state, rules, unit.id, h),
+  );
+  const target = maxBy(targets, (h) => fortificationLevel(state, h));
+  return target ? { type: "shellFortification", unitId: unit.id, hex: target } : null;
 }
 
 /** Moves as close to `goal` as possible this turn; null if no move gets closer. */

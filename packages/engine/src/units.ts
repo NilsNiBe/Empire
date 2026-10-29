@@ -20,6 +20,8 @@ export type UnitType = {
   readonly supplyCost: number;
   /** Production points a city needs to build one unit. */
   readonly productionCost: number;
+  /** Pioneers: can build field fortifications. */
+  readonly canFortify?: boolean;
   /** Settlers: can found a city and is used up doing so. */
   readonly foundsCity?: boolean;
 };
@@ -45,6 +47,8 @@ export type Unit = {
   /** Movement points left this turn. */
   readonly movesLeft: number;
   readonly experience: Experience;
+  /** Holding position (design doc 5.2): defense bonus until the unit moves or attacks. */
+  readonly holding: boolean;
 };
 
 export class RuleError extends Error {

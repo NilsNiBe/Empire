@@ -25,6 +25,18 @@ import {
   type StrikeKind,
 } from "./combat";
 import type { Hex } from "./hex";
+import {
+  checkFortify,
+  checkHold,
+  checkShell,
+  fortify,
+  hold,
+  shell,
+  type FortificationChangedEvent,
+  type FortificationRejection,
+  type HoldRejection,
+  type ShellRejection,
+} from "./fortification";
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
 import { nextRandom } from "./rng";
 import type { GameRules, GameState } from "./state";
@@ -43,6 +55,9 @@ export type Action =
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
   | { readonly type: "bombard"; readonly attackerId: string; readonly targetId: string }
   | { readonly type: "foundCity"; readonly unitId: string; readonly name: string }
+  | { readonly type: "fortify"; readonly unitId: string }
+  | { readonly type: "holdPosition"; readonly unitId: string }
+  | { readonly type: "shellFortification"; readonly unitId: string; readonly hex: Hex }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
   | { readonly type: "setResearch"; readonly techId: string | null }
   | { readonly type: "endTurn" };
@@ -55,6 +70,7 @@ export type GameEvent =
   | UnitProducedEvent
   | ProductionBlockedEvent
   | TechResearchedEvent
+  | FortificationChangedEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
 
@@ -78,6 +94,9 @@ export type ActionRejection =
   | ProductionRejection
   | FoundCityRejection
   | ResearchRejection
+  | FortificationRejection
+  | HoldRejection
+  | ShellRejection
   | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
 
 export type ActionResult =
@@ -101,7 +120,7 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       if (unit && unit.ownerId !== state.currentPlayerId) return reject({ ok: false, reason: "not-your-unit" });
       const plan = planMove(state, rules, action.unitId, action.to);
       if (!plan.ok) return reject(plan);
-      const moved = { ...unit!, hex: action.to, movesLeft: unit!.movesLeft - plan.cost };
+      const moved = { ...unit!, hex: action.to, movesLeft: unit!.movesLeft - plan.cost, holding: false };
       return { ok: true, ...captureCity({ ...state, units: { ...state.units, [moved.id]: moved } }, moved.ownerId, action.to) };
     }
     case "moveGroup": {
@@ -113,7 +132,7 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const units = { ...state.units };
       for (const move of plan.moves) {
         const unit = units[move.unitId]!;
-        units[move.unitId] = { ...unit, hex: action.to, movesLeft: unit.movesLeft - move.cost };
+        units[move.unitId] = { ...unit, hex: action.to, movesLeft: unit.movesLeft - move.cost, holding: false };
       }
       return { ok: true, ...captureCity({ ...state, units }, state.currentPlayerId, action.to) };
     }
@@ -135,6 +154,21 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const rejection = checkFoundCity(state, rules, action.unitId, action.name);
       if (rejection) return reject(rejection);
       return { ok: true, ...foundCity(state, action.unitId, action.name) };
+    }
+    case "fortify": {
+      const rejection = checkFortify(state, rules, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...fortify(state, action.unitId) };
+    }
+    case "holdPosition": {
+      const rejection = checkHold(state, rules, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: hold(state, action.unitId), events: [] };
+    }
+    case "shellFortification": {
+      const rejection = checkShell(state, rules, action.unitId, action.hex);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...shell(state, action.unitId, action.hex) };
     }
     case "setProduction": {
       const rejection = checkSetProduction(state, rules, action.cityId, action.unitTypeId);
@@ -191,7 +225,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
     delete units[target.id];
   }
   if (attackerHp > 0) {
-    units[attacker.id] = { ...attacker, currentHp: attackerHp, movesLeft: 0 };
+    units[attacker.id] = { ...attacker, currentHp: attackerHp, movesLeft: 0, holding: false };
   } else {
     delete units[attacker.id];
   }

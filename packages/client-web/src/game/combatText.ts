@@ -4,6 +4,8 @@ export const FACTOR_LABELS: Readonly<Record<FactorKind, string>> = {
   strength: "Strength (HP)",
   experience: "Experience",
   terrain: "Terrain",
+  fortification: "Fortification",
+  position: "Holding position",
   targetClass: "Target class",
 };
 

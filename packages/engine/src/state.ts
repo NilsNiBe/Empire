@@ -2,6 +2,7 @@ import type { City, CityRules } from "./cities";
 import { hexEquals, hexKey, type Hex } from "./hex";
 import { getTile, type GameMap } from "./map";
 import type { CombatRules } from "./combat";
+import type { HexKey } from "./hex";
 import type { PlayerResearch, TechnologyRules } from "./technology";
 import type { TerrainRules } from "./terrain";
 import { getUnitType, RuleError, type Experience, type Unit, type UnitRules } from "./units";
@@ -28,6 +29,8 @@ export type GameState = {
   readonly players: readonly Player[];
   readonly units: Readonly<Record<string, Unit>>;
   readonly cities: Readonly<Record<string, City>>;
+  /** Fortification level per hex (fortification.ts); missing hexes are unfortified. */
+  readonly fortifications: Readonly<Record<HexKey, number>>;
   /** Counter for deterministic unit ids ("u1", "u2", ...). */
   readonly nextUnitId: number;
   /** Counter for ids of founded cities ("c1", "c2", ...); ids taken by the scenario are skipped. */
@@ -58,7 +61,7 @@ export type GameRules = {
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, nextUnitId: 1, nextCityId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, defeatedPlayerIds: [], winnerId: null };
+  return { map, players, units: {}, cities: {}, fortifications: {}, nextUnitId: 1, nextCityId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, defeatedPlayerIds: [], winnerId: null };
 }
 
 /** Units on a hex in stable order (by creation). */
@@ -132,6 +135,7 @@ export function placeUnit(state: GameState, rules: GameRules, spec: UnitSpec): G
     currentHp,
     movesLeft: type.movementPoints,
     experience: spec.experience ?? "recruit",
+    holding: false,
   };
   return { ...state, units: { ...state.units, [unit.id]: unit }, nextUnitId: state.nextUnitId + 1 };
 }

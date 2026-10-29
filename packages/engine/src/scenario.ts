@@ -1,5 +1,5 @@
 import { addCity, checkCityTiles } from "./cities";
-import { offsetToHex } from "./hex";
+import { hexKey, offsetToHex } from "./hex";
 import { getTechnology } from "./technology";
 import { loadMap, type MapDefinition } from "./map";
 import { createGameState, placeUnit, type GameRules, type GameState, type Player } from "./state";
@@ -24,6 +24,8 @@ export type ScenarioDefinition = {
     readonly hp?: number;
     readonly experience?: Experience;
   }[];
+  /** Field fortifications present at the start. */
+  readonly fortifications?: readonly { readonly at: readonly [number, number]; readonly level: number }[];
   /** One entry per city tile of the map. */
   readonly cities: readonly {
     readonly id: string;
@@ -70,6 +72,14 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
     }),
   );
   state = { ...state, research };
+  const fortifications: Record<string, number> = {};
+  for (const f of def.fortifications ?? []) {
+    if (!Number.isInteger(f.level) || f.level < 1 || f.level >= rules.combat.fortificationLevelsPercent.length) {
+      throw new RuleError(`Invalid fortification level ${f.level} at [${f.at[0]}, ${f.at[1]}]`);
+    }
+    fortifications[hexKey(offsetToHex({ col: f.at[0], row: f.at[1] }))] = f.level;
+  }
+  state = { ...state, fortifications };
   state = { ...state, nextCityId: def.cities.length + 1 };
   for (const u of def.units) {
     state = placeUnit(state, rules, {
