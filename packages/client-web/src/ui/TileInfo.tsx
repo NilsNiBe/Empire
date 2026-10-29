@@ -1,20 +1,35 @@
-import { getTile, hasRiverBetween, hexNeighbors, hexToOffset, type GameMap, type Hex } from "@empire/engine";
+import {
+  getTile,
+  getUnitType,
+  hasRiverBetween,
+  hexNeighbors,
+  hexToOffset,
+  unitsAt,
+  usedSpace,
+  type GameRules,
+  type GameState,
+  type Hex,
+} from "@empire/engine";
 import { riverCrossingExtraCost, terrainById } from "../game/content";
 
 type Props = {
-  map: GameMap;
+  state: GameState;
+  rules: GameRules;
+  playerColors: Readonly<Record<string, string>>;
   hex: Hex | null;
 };
 
-export function TileInfo({ map, hex }: Props) {
-  const tile = hex ? getTile(map, hex) : undefined;
+export function TileInfo({ state, rules, playerColors, hex }: Props) {
+  const tile = hex ? getTile(state.map, hex) : undefined;
   if (!hex || !tile) {
     return <p className="muted">Hover a tile to see details.</p>;
   }
 
   const terrain = terrainById[tile.terrainId];
   const { col, row } = hexToOffset(hex);
-  const riverSides = hexNeighbors(hex).filter((n) => hasRiverBetween(map, hex, n)).length;
+  const riverSides = hexNeighbors(hex).filter((n) => hasRiverBetween(state.map, hex, n)).length;
+  const units = unitsAt(state, hex);
+  const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? id;
 
   return (
     <section className="panel">
@@ -41,6 +56,30 @@ export function TileInfo({ map, hex }: Props) {
           {col}, {row}
         </dd>
       </dl>
+
+      {units.length > 0 && (
+        <>
+          <h3>Units</h3>
+          <ul className="unit-list">
+            {units.map((u) => {
+              const type = getUnitType(rules.units, u.typeId);
+              return (
+                <li key={u.id}>
+                  <span className="swatch" style={{ background: playerColors[u.ownerId] }} />
+                  <span className="unit-name">{type.name}</span>
+                  <span className="muted">{playerName(u.ownerId)}</span>
+                  <span className="unit-hp">
+                    {u.currentHp}/{type.maxHp} HP
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="muted">
+            Space used: {usedSpace(state, rules, hex)} / {rules.units.hexCapacity}
+          </p>
+        </>
+      )}
     </section>
   );
 }

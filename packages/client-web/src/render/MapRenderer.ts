@@ -1,6 +1,19 @@
 import { Application, Container, Graphics } from "pixi.js";
-import { getTile, hexEquals, parseEdgeKey, type GameMap, type Hex } from "@empire/engine";
+import {
+  getTile,
+  getUnitType,
+  hexEquals,
+  hexKey,
+  parseEdgeKey,
+  type GameMap,
+  type GameRules,
+  type GameState,
+  type Hex,
+  type Unit,
+} from "@empire/engine";
 import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
+import { HP_BAR_GAP, HP_BAR_HEIGHT, layoutUnits } from "./unitLayout";
+import { drawUnitSymbol } from "./unitSymbols";
 
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 3;
@@ -9,6 +22,11 @@ const DRAG_THRESHOLD = 4;
 
 export type MapRendererOptions = {
   onHoverHex?: (hex: Hex | null) => void;
+};
+
+export type MapRendererDisplay = {
+  readonly terrainColors: Readonly<Record<string, string>>;
+  readonly playerColors: Readonly<Record<string, string>>;
 };
 
 /**
@@ -22,6 +40,7 @@ export class MapRenderer {
   private readonly world = new Container();
   private readonly terrainLayer = new Graphics();
   private readonly riverLayer = new Graphics();
+  private readonly unitLayer = new Graphics();
   private readonly hoverLayer = new Graphics();
   private initialized = false;
   private destroyed = false;
@@ -29,11 +48,16 @@ export class MapRenderer {
   private drag: { lastX: number; lastY: number; distance: number } | null = null;
 
   constructor(
-    private readonly map: GameMap,
-    private readonly terrainColors: Readonly<Record<string, string>>,
+    private readonly state: GameState,
+    private readonly rules: GameRules,
+    private readonly display: MapRendererDisplay,
     private readonly options: MapRendererOptions = {},
   ) {
-    this.world.addChild(this.terrainLayer, this.riverLayer, this.hoverLayer);
+    this.world.addChild(this.terrainLayer, this.riverLayer, this.unitLayer, this.hoverLayer);
+  }
+
+  private get map(): GameMap {
+    return this.state.map;
   }
 
   async mount(host: HTMLElement): Promise<void> {
@@ -46,6 +70,7 @@ export class MapRenderer {
     host.appendChild(this.app.canvas);
     this.app.stage.addChild(this.world);
     this.drawMap();
+    this.drawUnits();
     this.fitToView();
     this.attachInput(this.app.canvas);
   }
@@ -62,7 +87,7 @@ export class MapRenderer {
     for (const tile of this.map.tiles) {
       const corners = hexCorners(hexToPixel(tile.hex));
       g.poly(corners)
-        .fill(this.terrainColors[tile.terrainId] ?? "#ff00ff")
+        .fill(this.display.terrainColors[tile.terrainId] ?? "#ff00ff")
         .stroke({ width: 1, color: 0x1b1f24, alpha: 0.5 });
     }
 
@@ -73,6 +98,35 @@ export class MapRenderer {
       rivers.moveTo(p1.x, p1.y).lineTo(p2.x, p2.y);
     }
     rivers.stroke({ width: 5, color: 0x3a7bd5, cap: "round" });
+  }
+
+  private drawUnits(): void {
+    const g = this.unitLayer;
+    g.clear();
+    const byHex = new Map<string, Unit[]>();
+    for (const unit of Object.values(this.state.units)) {
+      const key = hexKey(unit.hex);
+      byHex.set(key, [...(byHex.get(key) ?? []), unit]);
+    }
+
+    for (const units of byHex.values()) {
+      const center = hexToPixel(units[0]!.hex);
+      const items = units.map((u) => ({ id: u.id, spaceCost: getUnitType(this.rules.units, u.typeId).spaceCost }));
+      for (const box of layoutUnits(items)) {
+        const unit = this.state.units[box.id]!;
+        const x = center.x + box.x;
+        const y = center.y + box.y;
+        g.rect(x, y, box.width, box.height)
+          .fill(this.display.playerColors[unit.ownerId] ?? "#888888")
+          .stroke({ width: 1, color: 0x111111 });
+        drawUnitSymbol(g, unit.typeId, x, y, box.width, box.height);
+
+        const hpRatio = unit.currentHp / getUnitType(this.rules.units, unit.typeId).maxHp;
+        const barY = y + box.height + HP_BAR_GAP;
+        g.rect(x, barY, box.width, HP_BAR_HEIGHT).fill(0x222222);
+        g.rect(x, barY, box.width * hpRatio, HP_BAR_HEIGHT).fill(hpColor(hpRatio));
+      }
+    }
   }
 
   private drawHover(): void {
@@ -163,6 +217,12 @@ export class MapRenderer {
     this.drawHover();
     this.options.onHoverHex?.(h);
   }
+}
+
+function hpColor(ratio: number): number {
+  if (ratio > 0.66) return 0x4caf50;
+  if (ratio > 0.33) return 0xf1c40f;
+  return 0xe74c3c;
 }
 
 function clamp(value: number, min: number, max: number): number {

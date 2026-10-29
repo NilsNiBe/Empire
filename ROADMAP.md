@@ -14,7 +14,7 @@ is approved; each iteration ends with tests, an update of this file and a git co
 | 2 | Hex math + fixed test map | Axial coords, distance, neighbors (tested); 15×10 map with 7 terrain types + river as JSON | Done |
 | 3 | Render map | Hex map in Pixi with river, zoom/pan, hover shows tile info | Done |
 | 4 | Unit types + space cost | 6 unit types as JSON; capacity check (12 points), no mixed-owner hexes, tested | Done |
-| 5 | Unit layout within a hex | Several units per hex, area ∝ space cost, stable layout, HP bars | Open |
+| 5 | Unit layout within a hex | Test scenario JSON; several units per hex, area ∝ space cost, stable layout tested for every legal combination, NATO-like symbols, HP bars | Done |
 | 6 | Selection | Click single unit, info panel, detail view for crowded hexes | Open |
 | 7 | Movement | Pathfinding with terrain costs, reachable hexes highlighted, capacity-checked destination, pass through friendly hexes | Open |
 | 8 | Turns + hotseat | Two players alternate, movement points reset | Open |

@@ -1,9 +1,19 @@
-import { loadMap, type MapDefinition, type TerrainType } from "@empire/engine";
+import {
+  loadScenario,
+  type GameRules,
+  type MapDefinition,
+  type ScenarioDefinition,
+  type TerrainType,
+} from "@empire/engine";
 import terrainRules from "@empire/data/terrain.json";
+import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
+import testScenario from "@empire/data/scenarios/test-scenario.json";
 
 /** Terrain rules plus client-only display fields from terrain.json. */
 export type TerrainDisplay = TerrainType & { readonly color: string };
+
+export const rules: GameRules = { terrain: terrainRules, units: unitRules };
 
 export const terrainById: Readonly<Record<string, TerrainDisplay>> = Object.fromEntries(
   terrainRules.terrains.map((t) => [t.id, t]),
@@ -11,4 +21,16 @@ export const terrainById: Readonly<Record<string, TerrainDisplay>> = Object.from
 
 export const riverCrossingExtraCost = terrainRules.riverCrossingExtraCost;
 
-export const testGameMap = loadMap(testMap as unknown as MapDefinition, terrainRules);
+/** Display-only colors, read from the same JSON files the engine uses. */
+export const mapDisplay = {
+  terrainColors: Object.fromEntries(terrainRules.terrains.map((t) => [t.id, t.color])),
+  playerColors: Object.fromEntries(testScenario.players.map((p) => [p.id, p.color])),
+};
+
+export type MapDisplay = typeof mapDisplay;
+
+export const initialState = loadScenario(
+  testScenario as unknown as ScenarioDefinition,
+  testMap as unknown as MapDefinition,
+  rules,
+);

@@ -1,0 +1,50 @@
+{
+  "id": "test-scenario",
+  "name": "Hex Capacity Test",
+  "mapId": "test-map",
+  "players": [
+    { "id": "p1", "name": "Red", "color": "#c0392b" },
+    { "id": "p2", "name": "Blue", "color": "#2e6fd1" }
+  ],
+  "units": [
+    { "ownerId": "p1", "typeId": "infantry", "at": [3, 1] },
+    { "ownerId": "p1", "typeId": "infantry", "at": [3, 1], "hp": 6 },
+    { "ownerId": "p1", "typeId": "cavalry", "at": [3, 1] },
+    { "ownerId": "p1", "typeId": "artillery", "at": [3, 1] },
+
+    { "ownerId": "p1", "typeId": "heavy_tank", "at": [4, 2] },
+    { "ownerId": "p1", "typeId": "heavy_tank", "at": [4, 2], "hp": 9 },
+
+    { "ownerId": "p1", "typeId": "infantry", "at": [3, 3] },
+    { "ownerId": "p1", "typeId": "infantry", "at": [3, 3], "hp": 8 },
+    { "ownerId": "p1", "typeId": "infantry", "at": [3, 3] },
+    { "ownerId": "p1", "typeId": "infantry", "at": [3, 3], "hp": 4 },
+    { "ownerId": "p1", "typeId": "infantry", "at": [3, 3] },
+    { "ownerId": "p1", "typeId": "infantry", "at": [3, 3], "hp": 2 },
+
+    { "ownerId": "p1", "typeId": "tank", "at": [5, 1] },
+    { "ownerId": "p1", "typeId": "pioneers", "at": [5, 1] },
+
+    { "ownerId": "p1", "typeId": "cavalry", "at": [6, 4] },
+
+    { "ownerId": "p2", "typeId": "infantry", "at": [12, 7] },
+    { "ownerId": "p2", "typeId": "infantry", "at": [12, 7], "hp": 7 },
+    { "ownerId": "p2", "typeId": "infantry", "at": [12, 7] },
+    { "ownerId": "p2", "typeId": "artillery", "at": [12, 7], "hp": 5 },
+
+    { "ownerId": "p2", "typeId": "tank", "at": [12, 6] },
+    { "ownerId": "p2", "typeId": "tank", "at": [12, 6] },
+    { "ownerId": "p2", "typeId": "pioneers", "at": [12, 6] },
+    { "ownerId": "p2", "typeId": "pioneers", "at": [12, 6], "hp": 3 },
+
+    { "ownerId": "p2", "typeId": "heavy_tank", "at": [11, 5] },
+    { "ownerId": "p2", "typeId": "infantry", "at": [11, 5] },
+    { "ownerId": "p2", "typeId": "infantry", "at": [11, 5] },
+    { "ownerId": "p2", "typeId": "infantry", "at": [11, 5] },
+
+    { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8] },
+    { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8] },
+    { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8], "hp": 6 },
+    { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8] }
+  ]
+}

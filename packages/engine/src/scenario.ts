@@ -1,0 +1,44 @@
+import { offsetToHex } from "./hex";
+import { loadMap, type MapDefinition } from "./map";
+import { createGameState, placeUnit, type GameRules, type GameState, type Player } from "./state";
+import { RuleError, type Experience } from "./units";
+
+/** Scenario as authored in JSON (packages/data/scenarios). */
+export type ScenarioDefinition = {
+  readonly id: string;
+  readonly name: string;
+  readonly mapId: string;
+  readonly players: readonly Player[];
+  readonly units: readonly {
+    readonly ownerId: string;
+    readonly typeId: string;
+    /** Offset coordinates [col, row], same as in map files. */
+    readonly at: readonly [number, number];
+    readonly hp?: number;
+    readonly experience?: Experience;
+  }[];
+};
+
+export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rules: GameRules): GameState {
+  if (def.mapId !== mapDef.id) {
+    throw new RuleError(`Scenario "${def.id}" needs map "${def.mapId}", got "${mapDef.id}"`);
+  }
+  const ids = new Set<string>();
+  for (const p of def.players) {
+    if (ids.has(p.id)) throw new RuleError(`Duplicate player "${p.id}" in scenario "${def.id}"`);
+    ids.add(p.id);
+  }
+
+  const players = def.players.map(({ id, name }) => ({ id, name }));
+  let state = createGameState(loadMap(mapDef, rules.terrain), players);
+  for (const u of def.units) {
+    state = placeUnit(state, rules, {
+      ownerId: u.ownerId,
+      typeId: u.typeId,
+      hex: offsetToHex({ col: u.at[0], row: u.at[1] }),
+      currentHp: u.hp,
+      experience: u.experience,
+    });
+  }
+  return state;
+}
