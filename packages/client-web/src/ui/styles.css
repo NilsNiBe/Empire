@@ -437,3 +437,9 @@ ul.combat-log li + li {
 .handover-overlay {
   background: #111418;
 }
+
+.strike-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 13px;
+}

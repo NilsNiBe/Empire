@@ -12,6 +12,7 @@ import {
   type UnitProducedEvent,
 } from "./cities";
 import {
+  autoTarget,
   checkAttack,
   checkBombard,
   counterDamage,
@@ -22,6 +23,8 @@ import {
   pickOutcome,
   type AttackRejection,
   type BombardRejection,
+  type GroupAttackRejection,
+  planGroupAttack,
   type StrikeKind,
 } from "./combat";
 import type { Hex } from "./hex";
@@ -54,6 +57,7 @@ export type Action =
   | { readonly type: "moveGroup"; readonly unitIds: readonly string[]; readonly to: Hex }
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
   | { readonly type: "bombard"; readonly attackerId: string; readonly targetId: string }
+  | { readonly type: "groupAttack"; readonly unitIds: readonly string[]; readonly hex: Hex }
   | { readonly type: "foundCity"; readonly unitId: string; readonly name: string }
   | { readonly type: "fortify"; readonly unitId: string }
   | { readonly type: "holdPosition"; readonly unitId: string }
@@ -91,6 +95,7 @@ export type ActionRejection =
   | Extract<GroupMovePlan, { ok: false }>
   | AttackRejection
   | BombardRejection
+  | GroupAttackRejection
   | ProductionRejection
   | FoundCityRejection
   | ResearchRejection
@@ -149,6 +154,25 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const rejection = checkBombard(state, rules, action.attackerId, action.targetId);
       if (rejection) return reject(rejection);
       return resolveAttack(state, rules, attacker!, state.units[action.targetId]!, "ranged");
+    }
+    case "groupAttack": {
+      if (action.unitIds.some((id) => state.units[id] && state.units[id].ownerId !== state.currentPlayerId)) {
+        return reject({ ok: false, reason: "not-your-unit" });
+      }
+      const plan = planGroupAttack(state, rules, action.unitIds, action.hex);
+      if (!plan.ok) return reject(plan);
+      let current = state;
+      const events: GameEvent[] = [];
+      for (const strike of plan.strikes) {
+        const attacker = current.units[strike.attackerId];
+        const target = attacker && autoTarget(current, rules, attacker.id, action.hex);
+        if (!attacker || !target) break;
+        const result = resolveAttack(current, rules, attacker, target, strike.kind);
+        if (!result.ok) break;
+        current = result.state;
+        events.push(...result.events);
+      }
+      return { ok: true, state: current, events };
     }
     case "foundCity": {
       const rejection = checkFoundCity(state, rules, action.unitId, action.name);

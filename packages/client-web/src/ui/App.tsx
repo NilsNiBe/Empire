@@ -5,8 +5,10 @@ import {
   ENGINE_VERSION,
   getUnitType,
   groupMoveTargets,
+  hexKey,
   isAiPlayer,
   nextAiAction,
+  planGroupAttack,
   planGroupMove,
   setController,
   unitsAt,
@@ -30,6 +32,7 @@ import { AttackPanel } from "./AttackPanel";
 import { CityPanel } from "./CityPanel";
 import { FoundCityPanel } from "./FoundCityPanel";
 import { GameCanvas } from "./GameCanvas";
+import { GroupAttackPanel } from "./GroupAttackPanel";
 import { GroupPanel } from "./GroupPanel";
 import { HandoverScreen } from "./HandoverScreen";
 import { HexDetail } from "./HexDetail";
@@ -43,7 +46,6 @@ import { UnitInfo } from "./UnitInfo";
 import { VictoryBanner } from "./VictoryBanner";
 
 const NO_HOVER: MapClick = { hex: null, unitId: null, shiftKey: false };
-const SINGLE_UNIT_ATTACK = "Select a single unit to attack; groups can only move together.";
 /** Pause between AI actions so its moves can be followed on the map. */
 const AI_STEP_MS = 150;
 /** Messages kept in the event log. */
@@ -51,6 +53,10 @@ const LOG_LENGTH = 12;
 
 /** Host platform services (save storage, later e.g. Steam features). */
 const platform = createBrowserPlatform();
+
+function uniqueHexes(hexes: readonly Hex[]): Hex[] {
+  return [...new Map(hexes.map((h) => [hexKey(h), h])).values()];
+}
 
 /** The human whose view is shown: the one to move, or the one waiting while the AI plays. */
 function viewerOf(game: GameState): string | null {
@@ -178,12 +184,17 @@ export function App() {
     () => (commandable.length > 0 && hoveredHex && !hoverHasEnemy ? planGroupMove(state, rules, commandableIds, hoveredHex) : null),
     [state, commandable, commandableIds, hoveredHex, hoverHasEnemy],
   );
+  /** Joint attack of a selected group on the hovered enemy hex. */
+  const groupAttackPlan = useMemo(
+    () => (commandable.length > 1 && hoveredHex && hoverHasEnemy ? planGroupAttack(state, rules, commandableIds, hoveredHex) : null),
+    [state, commandable, commandableIds, hoveredHex, hoverHasEnemy],
+  );
 
   const moveOverlay = useMemo<MoveOverlay>(
     () => ({
       targets: commandable.length > 0 ? groupMoveTargets(state, rules, commandableIds) : [],
       paths: movePlan?.ok ? movePlan.moves.map((m) => m.path) : [],
-      attackHexes: singleUnit ? attackableHexes(state, rules, singleUnit) : [],
+      attackHexes: uniqueHexes(commandable.flatMap((u) => attackableHexes(state, rules, u))),
       targetUnitId: attackPreview && "attack" in attackPreview ? attackPreview.targetId : null,
     }),
     [state, commandable, commandableIds, singleUnit, movePlan, attackPreview],
@@ -248,7 +259,7 @@ export function App() {
         return;
       }
       if (!singleUnit) {
-        setLastError(SINGLE_UNIT_ATTACK);
+        runAction({ type: "groupAttack", unitIds: commandableIds, hex });
         return;
       }
       const clicked = strikeFor(state, rules, singleUnit, hex, unitId);
@@ -332,6 +343,9 @@ export function App() {
             }
           />
         )}
+        {groupAttackPlan?.ok && hoveredHex && (
+          <GroupAttackPanel state={state} rules={rules} hex={hoveredHex} strikes={groupAttackPlan.strikes} />
+        )}
         {attackPreview && "attack" in attackPreview && (
           <AttackPanel state={state} rules={rules} preview={attackPreview} />
         )}
@@ -343,8 +357,8 @@ export function App() {
             attackProblem={
               attackPreview && !("attack" in attackPreview)
                 ? describeRejection(attackPreview)
-                : hoverHasEnemy && !singleUnit
-                  ? SINGLE_UNIT_ATTACK
+                : groupAttackPlan && !groupAttackPlan.ok
+                  ? describeRejection(groupAttackPlan)
                   : null
             }
             lastError={lastError}
@@ -379,7 +393,7 @@ export function App() {
         <TileInfo state={state} rules={rules} playerColors={mapDisplay.playerColors} hex={hoveredHex ?? detailHex} />
         <p className="muted hint">
           Left-click selects, shift-click adds or removes a unit, double-click selects all your units on a hex.
-          Right-click moves the selection or attacks an adjacent enemy with a single unit. Esc clears, Enter ends the
+          Right-click moves the selection or attacks an enemy hex (a group attacks together). Esc clears, Enter ends the
           turn. Scroll to zoom, drag to pan. Blue unit markers: filled dot = full movement points, ring = partly used,
           none = no movement points left. End a move in an undefended enemy city to capture it; the star marks a
           capital; taking the enemy capital wins the game. Click a city to choose what it builds; select settlers

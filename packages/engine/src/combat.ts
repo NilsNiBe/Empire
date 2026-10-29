@@ -255,6 +255,40 @@ export function counterDamage(
   return damageRange(rules, attack.total, defense.total, attacker.currentHp);
 }
 
+export type GroupStrike = { readonly attackerId: string; readonly kind: StrikeKind };
+
+export type GroupAttackRejection =
+  | { readonly ok: false; readonly reason: "empty-group" | "mixed-owners" | "unknown-unit" | "no-enemy" | "no-attackers" };
+
+/**
+ * Joint attack of a command group on one hex (design doc 13, phase 2): ranged
+ * units fire first, then melee units strike, each in group order. Only units
+ * that may strike at the start take part; the attack stops once the hex is empty.
+ */
+export function planGroupAttack(
+  state: GameState,
+  rules: GameRules,
+  unitIds: readonly string[],
+  h: Hex,
+): { readonly ok: true; readonly strikes: readonly GroupStrike[] } | GroupAttackRejection {
+  if (unitIds.length === 0) return { ok: false, reason: "empty-group" };
+  const units = unitIds.map((id) => state.units[id]);
+  if (units.some((u) => !u)) return { ok: false, reason: "unknown-unit" };
+  const ownerId = units[0]!.ownerId;
+  if (units.some((u) => u!.ownerId !== ownerId)) return { ok: false, reason: "mixed-owners" };
+  const enemies = unitsAt(state, h).filter((u) => u.ownerId !== ownerId);
+  if (enemies.length === 0) return { ok: false, reason: "no-enemy" };
+
+  const ranged: GroupStrike[] = [];
+  const melee: GroupStrike[] = [];
+  for (const unit of units as Unit[]) {
+    if (enemies.some((e) => !checkBombard(state, rules, unit.id, e.id))) ranged.push({ attackerId: unit.id, kind: "ranged" });
+    else if (enemies.some((e) => !checkAttack(state, rules, unit.id, e.id))) melee.push({ attackerId: unit.id, kind: "melee" });
+  }
+  const strikes = [...ranged, ...melee];
+  return strikes.length > 0 ? { ok: true, strikes } : { ok: false, reason: "no-attackers" };
+}
+
 /**
  * Enemy unit on `h` that is easiest to hit: lowest effective defense divided by the
  * attacker's class modifier against it (ties by creation order).
