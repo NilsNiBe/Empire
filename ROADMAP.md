@@ -18,16 +18,21 @@ is approved; each iteration ends with tests, an update of this file and a git co
 | 6 | Selection | Click unit or tile, unit info panel, enlarged hex detail view (SVG) for crowded hexes, Esc clears; hit-test shares layout with drawing | Done |
 | 7 | Movement | applyAction contract; strict MP pathfinding with terrain + river costs, pass through friendly hexes, enemy hexes block; reachable hexes + path preview with reasons; right-click moves | Done |
 | 8 | Turns + hotseat | endTurn action; players alternate, turn counter, MP refresh for the player whose turn starts; only own units can move; turn bar with End Turn (Enter), ready markers | Done |
-| 9 | Combat | Melee attack with seeded RNG (Mulberry32), doc ch. 6 formulas with strength on attack + defense, one counterattack per turn, preview with full breakdown shared with resolution, target pick or open auto-target, combat events | Done |
+| 9 | Combat | Melee attack with seeded RNG (Mulberry32), doc ch. 6 formulas with strength on attack + defense, counterattack, preview with full breakdown shared with resolution, target pick or open auto-target, combat events | Done |
+| 9b | Combat rule revision (design doc v0.4) | Attack possible with at least 1 MP left; defenders strike back after every attack they survive | Done |
 
 ## Phase 1b – Remaining MVP
 
-- Cities, founding and production
-- Two to three technologies
-- Simple AI opponent
-- Save/load (introduces `platform` layer)
-- Simplified military victory (capture enemy capital)
-- First JSON golden scenarios for engine portability
+| # | Iteration | Acceptance | Status |
+|---|---|---|---|
+| 10 | Command group (design doc 4.2) | Select all own units of a hex, add/remove single units, combine units from several hexes; move together at the slowest unit's MP; destination must fit the whole group | Open |
+| 11 | Save/load | Introduces the `platform` layer (IndexedDB in the browser) | Open |
+| 12 | Cities as objects | Owner, capture by entering, capital | Open |
+| 13 | Production | Cities build units over several turns | Open |
+| 14 | Victory condition | Capture the enemy capital; a full match is playable | Open |
+| 15 | Two to three technologies | E.g. unlock tanks | Open |
+| 16 | Simple AI opponent | Replaces one hotseat player | Open |
+| 17 | JSON golden scenarios | Reference fixtures for engine ports | Open |
 
 ## Later phases
 

@@ -14,8 +14,8 @@ export type CombatRules = {
   readonly minStrengthFactor: number;
   readonly experienceBonusPercent: Readonly<Record<Experience, number>>;
   readonly damageVariance: readonly { readonly delta: number; readonly chancePercent: number }[];
-  /** Units that have spent more than this fraction of their movement points cannot attack. */
-  readonly attackMaxMoveFraction: number;
+  /** Movement points a unit must have left to attack; attacking ends its turn. */
+  readonly minMovesToAttack: number;
 };
 
 export type FactorKind = "strength" | "experience" | "terrain";
@@ -43,10 +43,11 @@ export type AttackPreview = {
   readonly damage: DamageRange;
   /** Chance that the target is destroyed by this attack. */
   readonly destroyChancePercent: number;
-  /** Counterattack damage to the attacker over all outcomes where the target survives; null if none. */
+  /**
+   * Counterattack damage to the attacker over all outcomes where the target
+   * survives; null if the target is destroyed in every outcome.
+   */
   readonly counter: { readonly min: number; readonly max: number } | null;
-  /** Why there is no counterattack, if there is none. */
-  readonly noCounterReason: "already-countered" | "target-destroyed" | null;
 };
 
 export type AttackRejection =
@@ -108,12 +109,6 @@ export function pickOutcome(range: DamageRange, random: number): number {
   return range.outcomes[range.outcomes.length - 1]!.damage;
 }
 
-/** Movement points a unit must still have to attack this turn. */
-export function movesNeededToAttack(rules: GameRules, unit: Unit): number {
-  const max = getUnitType(rules.units, unit.typeId).movementPoints;
-  return Math.max(1, max - Math.floor(max * rules.combat.attackMaxMoveFraction));
-}
-
 /** Checks whether `attacker` may attack `target` (ignores whose turn it is). */
 export function checkAttack(state: GameState, rules: GameRules, attackerId: string, targetId: string): AttackRejection | null {
   const attacker = state.units[attackerId];
@@ -122,7 +117,7 @@ export function checkAttack(state: GameState, rules: GameRules, attackerId: stri
   if (attacker.ownerId === target.ownerId) return { ok: false, reason: "not-enemy" };
   if (hexDistance(attacker.hex, target.hex) !== 1) return { ok: false, reason: "not-adjacent" };
   if (getUnitType(rules.units, attacker.typeId).attack <= 0) return { ok: false, reason: "cannot-attack" };
-  const needed = movesNeededToAttack(rules, attacker);
+  const needed = rules.combat.minMovesToAttack;
   if (attacker.movesLeft < needed) {
     return { ok: false, reason: "not-enough-moves", needed, movesLeft: attacker.movesLeft };
   }
@@ -147,22 +142,16 @@ export function previewAttack(
     .filter((o) => o.damage >= target.currentHp)
     .reduce((sum, o) => sum + o.chancePercent, 0);
 
-  let counter: AttackPreview["counter"] = null;
-  let noCounterReason: AttackPreview["noCounterReason"] = null;
-  if (target.hasCountered) {
-    noCounterReason = "already-countered";
-  } else {
-    const counterRanges = damage.outcomes
-      .filter((o) => o.damage < target.currentHp)
-      .map((o) => counterDamage(state, rules, attacker, target, target.currentHp - o.damage));
-    if (counterRanges.length === 0) {
-      noCounterReason = "target-destroyed";
-    } else {
-      counter = { min: Math.min(...counterRanges.map((r) => r.min)), max: Math.max(...counterRanges.map((r) => r.max)) };
-    }
-  }
+  // The defender always strikes back if it survives (design doc 6.5).
+  const counterRanges = damage.outcomes
+    .filter((o) => o.damage < target.currentHp)
+    .map((o) => counterDamage(state, rules, attacker, target, target.currentHp - o.damage));
+  const counter =
+    counterRanges.length === 0
+      ? null
+      : { min: Math.min(...counterRanges.map((r) => r.min)), max: Math.max(...counterRanges.map((r) => r.max)) };
 
-  return { attackerId, targetId, attack, defense, damage, destroyChancePercent, counter, noCounterReason };
+  return { attackerId, targetId, attack, defense, damage, destroyChancePercent, counter };
 }
 
 /** Damage range of the target striking back at the attacker with `targetHp` left. */

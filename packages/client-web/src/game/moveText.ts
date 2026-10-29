@@ -26,6 +26,6 @@ export function describeRejection(rejection: ActionRejection): string {
     case "cannot-attack":
       return "This unit cannot attack.";
     case "not-enough-moves":
-      return `Moved too far to attack: needs ${rejection.needed} MP left, has ${rejection.movesLeft}.`;
+      return "No movement points left to attack.";
   }
 }

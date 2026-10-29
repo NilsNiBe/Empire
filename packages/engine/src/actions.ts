@@ -64,8 +64,7 @@ function reject(rejection: ActionRejection): ActionResult {
 }
 
 /**
- * Attack, then (if the target survives and has not struck back this turn) one
- * counterattack. Uses the same functions as previewAttack, so the preview
+ * Attack, then a counterattack if the target survives (design doc 6.5). Uses the same functions as previewAttack, so the preview
  * always matches the result. The attacker's turn ends.
  */
 function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, target: Unit): ActionResult {
@@ -86,14 +85,14 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
   const targetHp = target.currentHp - damageDealt;
 
   let damageTaken: number | null = null;
-  if (targetHp > 0 && !target.hasCountered) {
+  if (targetHp > 0) {
     damageTaken = pickOutcome(counterDamage(state, rules, attacker, target, targetHp), roll());
   }
   const attackerHp = attacker.currentHp - (damageTaken ?? 0);
 
   const units = { ...state.units };
   if (targetHp > 0) {
-    units[target.id] = { ...target, currentHp: targetHp, hasCountered: target.hasCountered || damageTaken !== null };
+    units[target.id] = { ...target, currentHp: targetHp };
   } else {
     delete units[target.id];
   }
@@ -115,7 +114,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
   return { ok: true, state: { ...state, units, rngState: rng }, events: [event] };
 }
 
-/** Passes the turn to the next player, refreshes that player's units and resets counterattacks. */
+/** Passes the turn to the next player and refreshes that player's units. */
 function endTurn(state: GameState, rules: GameRules): GameState {
   const index = state.players.findIndex((p) => p.id === state.currentPlayerId);
   const nextIndex = (index + 1) % state.players.length;
@@ -124,7 +123,7 @@ function endTurn(state: GameState, rules: GameRules): GameState {
   const units: Record<string, Unit> = {};
   for (const unit of Object.values(state.units)) {
     const movesLeft = unit.ownerId === next.id ? getUnitType(rules.units, unit.typeId).movementPoints : unit.movesLeft;
-    units[unit.id] = { ...unit, movesLeft, hasCountered: false };
+    units[unit.id] = { ...unit, movesLeft };
   }
 
   return {

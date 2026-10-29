@@ -7,5 +7,5 @@
     { "delta": 0, "chancePercent": 60 },
     { "delta": 1, "chancePercent": 20 }
   ],
-  "attackMaxMoveFraction": 0.5
+  "minMovesToAttack": 1
 }

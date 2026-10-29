@@ -36,8 +36,6 @@ export type Unit = {
   readonly currentHp: number;
   /** Movement points left this turn. */
   readonly movesLeft: number;
-  /** Whether the unit already struck back during the current turn (max once, design doc 6.5). */
-  readonly hasCountered: boolean;
   readonly experience: Experience;
 };
 

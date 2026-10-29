@@ -37,9 +37,7 @@ export function AttackPanel({ state, rules, preview }: Props) {
         <dd>
           {preview.counter
             ? `${formatRange(preview.counter.min, preview.counter.max)} HP to your ${attackerType.name}`
-            : preview.noCounterReason === "already-countered"
-              ? "none (already struck back this turn)"
-              : "none (target destroyed)"}
+            : "none (target destroyed)"}
         </dd>
       </dl>
       <p className="muted">Right-click to attack. The attacking unit's turn ends.</p>

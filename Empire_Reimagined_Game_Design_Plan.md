@@ -1,8 +1,9 @@
 # Empire Reimagined
 
 **Game-Design- und Entwicklungsplan**  
-**Version:** 0.3 – konsolidierter Arbeitsentwurf  
+**Version:** 0.4 – konsolidierter Arbeitsentwurf  
 **Stand:** 29. Oktober 2026  
+**Änderungen in 0.4 (nach Prototyp-Test):** Angriff möglich mit mindestens 1 Bewegungspunkt (statt Halbe-BP-Regel), Gegenwehr bei jedem überlebten direkten Angriff, Stärkefaktor auch in der Verteidigung, Befehlsverband in Phase 1 vorgezogen.  
 **Genre:** Rundenbasiertes historisches 4X-Strategiespiel  
 **Plattform:** Browser (Desktop zuerst)  
 **Inspiration:** *Civilization III* (strategische Ebene) und *Historyline: 1914–1918* (Hexkarte, taktische Einheiten und Gefechte)
@@ -187,14 +188,14 @@ Einheitentypen unterscheiden sich nicht nur in HP und Angriff, sondern auch in *
 
 | Befehl | Wirkung |
 |---|---|
-| **Marsch** | Bewegt die Einheit bis zur zulässigen Reichweite; kein eigener direkter Angriff im selben Zug |
-| **Angriff** | Begrenzte Bewegung und anschließender direkter Angriff |
+| **Marsch** | Bewegt die Einheit bis zur zulässigen Reichweite |
+| **Angriff** | Direkter Angriff auf ein benachbartes Feld, auch nach vorheriger Bewegung, solange mindestens 1 Bewegungspunkt übrig ist; beendet den Zug der Einheit |
 | **Stellung halten** | Keine Bewegung; offener Defensivbonus und ggf. Artilleriefeuer |
 | **Fernbeschuss** | Schießt auf ein aufgeklärtes Ziel innerhalb der Reichweite, abhängig vom Einheitentyp |
 | **Rückzug** | Bewegt die Einheit auf einen erreichbaren freien/zulässig belegbaren Hex |
 | **Reparatur/Verstärkung** | Stellt HP gegen Zeit und Ressourcen an geeigneter Einrichtung wieder her |
 
-Der bisher diskutierte Zahlenansatz lautet: „Stellung halten“ gibt +20 % Verteidigung; „Angriff“ erlaubt bis zur Hälfte der Bewegungspunkte, abgerundet. Diese Werte sind noch zu testen.
+Der bisher diskutierte Zahlenansatz lautet: „Stellung halten“ gibt +20 % Verteidigung (noch zu testen). Ein „Angriff“ ist möglich, solange die Einheit mindestens 1 Bewegungspunkt übrig hat. Die frühere Regel „Angriff nur nach höchstens der Hälfte der Bewegungspunkte“ wurde im Prototyp als zu wenig transparent verworfen (v0.4).
 
 ### 5.3 Rundensystem
 
@@ -237,10 +238,10 @@ Effektiver Angriff = Grundangriff × Stärkefaktor × Erfahrung × Versorgung
 **Verteidigung (Entwurf):**
 
 ```text
-Effektive Verteidigung = Grundverteidigung × Gelände × Befestigung/Stellung × Erfahrung × Versorgung
+Effektive Verteidigung = Grundverteidigung × Stärkefaktor × Gelände × Befestigung/Stellung × Erfahrung × Versorgung
 ```
 
-**Stärkefaktor (früher Prototypansatz):**
+**Stärkefaktor (früher Prototypansatz, gilt für Angriff und Verteidigung):**
 
 ```text
 max(0,5; aktuelle HP / maximale HP)
@@ -275,8 +276,7 @@ Schaden wird auf zulässige Werte begrenzt. Der endgültige Bereich hängt von E
 
 ### 6.5 Gegenwehr, Rückzug und Vernichtung
 
-- Direkte Angriffe können eine klar definierte Gegenreaktion des Verteidigers auslösen.
-- Eine Einheit erhält keine unbegrenzte Anzahl automatischer Gegenangriffe pro Runde.
+- Ein Verteidiger schlägt nach jedem direkten Angriff zurück, sofern er überlebt und angreifen kann; dabei zählen seine verbleibenden HP. Gegen Fernbeschuss außerhalb seiner Reichweite gibt es keine Gegenwehr.
 - Einheiten werden bei 0 HP zerstört.
 - Rückzüge benötigen ein tatsächlich erreichbares, zulässiges Hexfeld.
 - Die Eroberung eines Felds wird als Bewegung/Positionsänderung behandelt und nicht als versteckter Bonus.
@@ -510,6 +510,7 @@ type Unit = {
 - Mehrere individuell sichtbare Einheiten auf demselben Hex.
 - Unterschiedliche, gut erkennbare Modellgrößen und interne Platzkosten.
 - Einzelne HP, Auswahl, Bewegung und einfache Angriffe.
+- Befehlsverband: mehrere Einheiten (ganzes Feld, einzeln, auch aus mehreren Feldern) gemeinsam bewegen.
 - Einfache Stadtgründung, Produktion und zwei bis drei Technologien.
 - Einfacher KI-Gegner.
 - Lokales Speichern und Laden.
@@ -522,7 +523,7 @@ type Unit = {
 - Artillerie und Sichtlinien.
 - Verschiedene Zielklassen und Zielwahl im besetzten Hex.
 - Befestigungen und Pioniere.
-- Gruppenbefehle und optimierte Einheitenplatzierung.
+- Erweiterte Gruppenbefehle (z. B. gemeinsamer Angriff) und optimierte Einheitenplatzierung.
 - Versorgung, Depots und Nachschubnetz.
 - Eisenbahntransporte.
 

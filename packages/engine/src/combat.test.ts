@@ -92,16 +92,18 @@ describe("attack rules", () => {
     expect(previewAttack(state, rules, "u1", "u4")).toEqual({ ok: false, reason: "not-enemy" });
   });
 
-  it("allows attacking only after spending at most half the movement points (design doc 5.2)", () => {
+  it("allows attacking with at least 1 movement point left (design doc 5.2)", () => {
     const fresh = duel();
-    const movedOne = { ...fresh, units: { ...fresh.units, u1: { ...fresh.units.u1!, movesLeft: 2 } } };
-    const movedTwo = { ...fresh, units: { ...fresh.units, u1: { ...fresh.units.u1!, movesLeft: 1 } } };
-    expect("attack" in previewAttack(movedOne, rules, "u1", "u2")).toBe(true);
-    expect(previewAttack(movedTwo, rules, "u1", "u2")).toEqual({
+    const withMoves = (movesLeft: number) => ({
+      ...fresh,
+      units: { ...fresh.units, u1: { ...fresh.units.u1!, movesLeft } },
+    });
+    expect("attack" in previewAttack(withMoves(1), rules, "u1", "u2")).toBe(true);
+    expect(previewAttack(withMoves(0), rules, "u1", "u2")).toEqual({
       ok: false,
       reason: "not-enough-moves",
-      needed: 2,
-      movesLeft: 1,
+      needed: 1,
+      movesLeft: 0,
     });
   });
 
@@ -135,17 +137,13 @@ describe("resolving an attack", () => {
     expect(dealt.size).toBeGreaterThan(1);
   });
 
-  it("lets each defender strike back only once per turn", () => {
+  it("lets a surviving defender strike back at every attack (design doc 6.5)", () => {
     const state = placeUnit(duel(), rules, { ownerId: "p1", typeId: "infantry", hex: col(2) }); // u3
     const first = attack(state, "u1", "u2");
     expect(first.events[0]!.damageTaken).not.toBeNull();
-    expect(preview(first.state, "u3", "u2").noCounterReason).toBe("already-countered");
+    expect(preview(first.state, "u3", "u2").counter).not.toBeNull();
     const second = attack(first.state, "u3", "u2");
-    expect(second.events[0]!.damageTaken).toBeNull();
-
-    const afterTurn = applyAction(second.state, rules, { type: "endTurn" });
-    if (!afterTurn.ok) throw new Error("endTurn failed");
-    expect(afterTurn.state.units.u2!.hasCountered).toBe(false);
+    expect(second.events[0]!.damageTaken).not.toBeNull();
   });
 
   it("removes destroyed units and frees their space", () => {
