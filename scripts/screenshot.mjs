@@ -1,6 +1,6 @@
 // Dev tool: captures a screenshot of the running client for visual checks.
 // Usage: node scripts/screenshot.mjs <url> <outFile> [step ...]
-// Steps run in order: move:x,y | click:x,y | sclick:x,y (shift) | dclick:x,y | rclick:x,y | wheel:deltaY | key:Name
+// Steps run in order: move:x,y | click:x,y | sclick:x,y (shift) | dclick:x,y | rclick:x,y | wheel:deltaY | key:Name | reload
 // Example: node scripts/screenshot.mjs http://localhost:5173 out.png move:300,250 wheel:-700 click:300,250
 import { chromium } from "playwright";
 
@@ -29,6 +29,7 @@ for (const step of steps) {
   }
   else if (action === "wheel") await page.mouse.wheel(0, a);
   else if (action === "key") await page.keyboard.press(arg);
+  else if (action === "reload") await page.reload({ waitUntil: "networkidle" });
   else throw new Error(`Unknown step "${step}"`);
   await page.waitForTimeout(150);
 }

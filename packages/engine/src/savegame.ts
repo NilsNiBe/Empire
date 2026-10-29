@@ -1,0 +1,82 @@
+import type { GameState } from "./state";
+import { ENGINE_VERSION } from "./version";
+
+/**
+ * Versioned save game format (design doc 12.1). Plain JSON, so saves can be
+ * stored anywhere (IndexedDB, files, cloud) and read by other implementations.
+ *
+ * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
+ * migration from the previous version to MIGRATIONS.
+ */
+export const SAVE_FORMAT_VERSION = 1;
+
+export type SaveGame = {
+  readonly formatVersion: number;
+  /** Engine that wrote the save; informational. */
+  readonly engineVersion: string;
+  /** ISO 8601 timestamp, supplied by the caller (the engine has no clock). */
+  readonly savedAt: string;
+  readonly scenarioId: string;
+  readonly state: GameState;
+};
+
+export type LoadResult =
+  | { readonly ok: true; readonly save: SaveGame }
+  | { readonly ok: false; readonly reason: "invalid-json" | "not-a-save" }
+  | { readonly ok: false; readonly reason: "unsupported-version"; readonly formatVersion: number };
+
+/** Upgrades raw save data from version N to N + 1, keyed by N. */
+const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {};
+
+export function createSaveGame(state: GameState, scenarioId: string, savedAt: string): SaveGame {
+  return { formatVersion: SAVE_FORMAT_VERSION, engineVersion: ENGINE_VERSION, savedAt, scenarioId, state };
+}
+
+export function serializeSaveGame(save: SaveGame): string {
+  return JSON.stringify(save);
+}
+
+export function parseSaveGame(json: string): LoadResult {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return { ok: false, reason: "invalid-json" };
+  }
+  if (!isRecord(raw) || typeof raw.formatVersion !== "number") return { ok: false, reason: "not-a-save" };
+
+  let version = raw.formatVersion;
+  if (!Number.isInteger(version) || version < 1 || version > SAVE_FORMAT_VERSION) {
+    return { ok: false, reason: "unsupported-version", formatVersion: version };
+  }
+  let data: Record<string, unknown> = raw;
+  while (version < SAVE_FORMAT_VERSION) {
+    const migrate = MIGRATIONS[version];
+    if (!migrate) return { ok: false, reason: "unsupported-version", formatVersion: raw.formatVersion };
+    data = migrate(data);
+    version += 1;
+  }
+
+  if (!looksLikeSave(data)) return { ok: false, reason: "not-a-save" };
+  return { ok: true, save: data as unknown as SaveGame };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Structural sanity check; deep validation would duplicate the type definitions. */
+function looksLikeSave(data: Record<string, unknown>): boolean {
+  const state = data.state;
+  return (
+    typeof data.scenarioId === "string" &&
+    typeof data.savedAt === "string" &&
+    isRecord(state) &&
+    isRecord(state.map) &&
+    Array.isArray(state.players) &&
+    isRecord(state.units) &&
+    typeof state.turn === "number" &&
+    typeof state.currentPlayerId === "string" &&
+    typeof state.rngState === "number"
+  );
+}

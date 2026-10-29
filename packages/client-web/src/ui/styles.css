@@ -263,3 +263,46 @@ body {
 .unit-list li.focused .unit-name {
   color: #ffd54a;
 }
+
+.save-panel summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.save-row {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.save-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid #3a4048;
+  border-radius: 4px;
+  background: #111418;
+  color: #e6e6e6;
+  font-size: 13px;
+}
+
+.save-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.save-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-top: 1px solid #2a2f36;
+}
+
+.save-list li > div {
+  flex: 1;
+  min-width: 0;
+}

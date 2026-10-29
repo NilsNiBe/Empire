@@ -39,9 +39,12 @@ Nothing ever depends on `client-web`.
 
 - `src/render/`: PixiJS map drawing. Reads engine state, never mutates it.
 - `src/ui/`: React panels. Sends actions to the engine.
-- `src/platform/` (added with save/load): interfaces for storage, settings and
-  later achievements/cloud saves, with a browser implementation (IndexedDB).
-  A desktop/Steam build swaps in a filesystem/Steamworks implementation.
+- `src/platform/`: host services behind interfaces. Today: `SaveStorage` with an
+  IndexedDB implementation (browser) and an in-memory one (tests, fallback); both pass
+  the same contract test. A desktop/Steam build provides its own `createPlatform`
+  (files, Steam Cloud, later achievements) without touching game or engine code.
+- Save games use the engine format in `engine/src/savegame.ts`: versioned JSON
+  (`formatVersion`) with a migration table for future state changes.
 
 ## Porting paths
 

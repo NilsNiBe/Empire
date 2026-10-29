@@ -6,15 +6,15 @@
  * data so that saves, replays and test fixtures can be shared with a future
  * implementation in another language.
  */
-export const ENGINE_VERSION = "0.10.0";
-
 export * from "./actions";
 export * from "./combat";
 export * from "./hex";
 export * from "./map";
 export * from "./movement";
 export * from "./rng";
+export * from "./savegame";
 export * from "./scenario";
 export * from "./state";
 export * from "./terrain";
 export * from "./units";
+export * from "./version";

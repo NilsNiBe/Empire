@@ -30,6 +30,8 @@ export const mapDisplay = {
 
 export type MapDisplay = typeof mapDisplay;
 
+export const scenarioId = testScenario.id;
+
 export const initialState = loadScenario(
   testScenario as unknown as ScenarioDefinition,
   testMap as unknown as MapDefinition,

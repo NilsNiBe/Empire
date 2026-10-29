@@ -9,10 +9,13 @@ import {
   unitsAt,
   type Action,
   type ActionResult,
+  type GameState,
   type Hex,
 } from "@empire/engine";
 import { describeCombat } from "../game/combatText";
-import { initialState, mapDisplay, rules } from "../game/content";
+import { initialState, mapDisplay, rules, scenarioId } from "../game/content";
+import { AUTOSAVE_ID, defaultSaveName, storeGame } from "../game/saves";
+import { createBrowserPlatform } from "../platform";
 import { describeRejection } from "../game/moveText";
 import { attackableHexes, attackTargetFor } from "../game/orders";
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
@@ -22,6 +25,7 @@ import { GameCanvas } from "./GameCanvas";
 import { GroupPanel } from "./GroupPanel";
 import { HexDetail } from "./HexDetail";
 import { MovePanel } from "./MovePanel";
+import { SavePanel } from "./SavePanel";
 import { TileInfo } from "./TileInfo";
 import { TurnBar } from "./TurnBar";
 import { UnitInfo } from "./UnitInfo";
@@ -29,21 +33,39 @@ import { UnitInfo } from "./UnitInfo";
 const NO_HOVER: MapClick = { hex: null, unitId: null, shiftKey: false };
 const SINGLE_UNIT_ATTACK = "Select a single unit to attack; groups can only move together.";
 
+/** Host platform services (save storage, later e.g. Steam features). */
+const platform = createBrowserPlatform();
+
 export function App() {
   const [state, setState] = useState(initialState);
   const [hover, setHover] = useState<MapClick>(NO_HOVER);
   const [selection, setSelection] = useState<Selection>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [lastCombat, setLastCombat] = useState<string | null>(null);
+  /** Bumped after autosaves so the save list refreshes. */
+  const [savesVersion, setSavesVersion] = useState(0);
+
+  /** Replaces the whole game (load or new game) and clears all UI state tied to the old one. */
+  const replaceGame = useCallback((next: GameState) => {
+    setState(next);
+    setSelection(null);
+    setHover(NO_HOVER);
+    setLastCombat(null);
+    setLastError(null);
+  }, []);
 
   const endTurn = useCallback(() => {
-    setState((s) => {
-      const result = applyAction(s, rules, { type: "endTurn" });
-      return result.ok ? result.state : s;
-    });
+    const result = applyAction(state, rules, { type: "endTurn" });
+    if (!result.ok) return;
+    setState(result.state);
     setSelection(null);
     setLastCombat(null);
-  }, []);
+    const slot = { id: AUTOSAVE_ID, name: defaultSaveName(result.state), autosave: true };
+    storeGame(platform.saves, result.state, scenarioId, slot).then(
+      () => setSavesVersion((v) => v + 1),
+      (e: unknown) => setLastError(`Autosave failed: ${e}`),
+    );
+  }, [state]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -177,6 +199,8 @@ export function App() {
   return (
     <div className="app">
       <GameCanvas
+        // A different map needs a new renderer; same-map loads just update the state.
+        key={state.map.id}
         state={state}
         rules={rules}
         display={mapDisplay}
@@ -191,6 +215,14 @@ export function App() {
         <h1>Empire Reimagined</h1>
         <p className="muted">Engine v{ENGINE_VERSION}</p>
         <TurnBar state={state} playerColors={mapDisplay.playerColors} onEndTurn={endTurn} />
+        <SavePanel
+          platform={platform}
+          state={state}
+          scenarioId={scenarioId}
+          savesVersion={savesVersion}
+          onLoad={replaceGame}
+          onNewGame={() => replaceGame(initialState)}
+        />
         {lastCombat && <p className="combat-log">{lastCombat}</p>}
 
         {detailHex && unitsAt(state, detailHex).length > 0 && (
