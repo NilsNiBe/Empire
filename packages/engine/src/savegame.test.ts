@@ -1,9 +1,4 @@
 import { describe, expect, it } from "vitest";
-import combatRules from "@empire/data/combat.json";
-import cityRules from "@empire/data/cities.json";
-import technologyRules from "@empire/data/technologies.json";
-import terrainRules from "@empire/data/terrain.json";
-import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
 import testScenario from "@empire/data/scenarios/test-scenario.json";
 import { applyAction, type Action } from "./actions";
@@ -11,9 +6,10 @@ import { offsetToHex } from "./hex";
 import type { MapDefinition } from "./map";
 import { createSaveGame, parseSaveGame, SAVE_FORMAT_VERSION, serializeSaveGame } from "./savegame";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
-import type { GameRules, GameState } from "./state";
+import type { GameState } from "./state";
+import { testRules } from "./testing";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules, technologies: technologyRules };
+const rules = testRules;
 const start = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
 const at = (col: number, row: number) => offsetToHex({ col, row });
 

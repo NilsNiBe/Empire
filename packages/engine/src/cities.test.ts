@@ -1,9 +1,4 @@
 import { describe, expect, it } from "vitest";
-import combatRules from "@empire/data/combat.json";
-import cityRules from "@empire/data/cities.json";
-import technologyRules from "@empire/data/technologies.json";
-import terrainRules from "@empire/data/terrain.json";
-import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
 import testScenario from "@empire/data/scenarios/test-scenario.json";
 import { applyAction } from "./actions";
@@ -12,9 +7,10 @@ import { offsetToHex, type Hex } from "./hex";
 import type { MapDefinition } from "./map";
 import { planMove } from "./movement";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
-import type { GameRules, GameState } from "./state";
+import type { GameState } from "./state";
+import { testRules } from "./testing";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules, technologies: technologyRules };
+const rules = testRules;
 const mapDef = testMap as unknown as MapDefinition;
 const scenario = testScenario as unknown as ScenarioDefinition;
 const start = loadScenario(scenario, mapDef, rules);

@@ -1,0 +1,18 @@
+/**
+ * Test-only helpers: the real rule data from packages/data. Not exported from
+ * index.ts; engine code itself always receives rules as parameters.
+ */
+import combatRules from "@empire/data/combat.json";
+import cityRules from "@empire/data/cities.json";
+import technologyRules from "@empire/data/technologies.json";
+import terrainRules from "@empire/data/terrain.json";
+import unitRules from "@empire/data/units.json";
+import type { GameRules } from "./state";
+
+export const testRules: GameRules = {
+  terrain: terrainRules,
+  units: unitRules,
+  combat: combatRules,
+  cities: cityRules,
+  technologies: technologyRules,
+};

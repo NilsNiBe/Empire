@@ -1,9 +1,4 @@
 import { describe, expect, it } from "vitest";
-import combatRules from "@empire/data/combat.json";
-import cityRules from "@empire/data/cities.json";
-import technologyRules from "@empire/data/technologies.json";
-import terrainRules from "@empire/data/terrain.json";
-import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
 import testScenario from "@empire/data/scenarios/test-scenario.json";
 import { applyAction, type Action, type GameEvent } from "./actions";
@@ -18,14 +13,9 @@ import {
   turnsToResearch,
   validateTechnologyRules,
 } from "./technology";
+import { testRules } from "./testing";
 
-const rules: GameRules = {
-  terrain: terrainRules,
-  units: unitRules,
-  combat: combatRules,
-  cities: cityRules,
-  technologies: technologyRules,
-};
+const rules = testRules;
 const scenario = testScenario as unknown as ScenarioDefinition;
 const start = loadScenario(scenario, testMap as unknown as MapDefinition, rules);
 const ROUND: Action[] = [{ type: "endTurn" }, { type: "endTurn" }];
