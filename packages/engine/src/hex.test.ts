@@ -6,6 +6,7 @@ import {
   hexKey,
   hexNeighbors,
   hexRing,
+  hexRound,
   hexToOffset,
   offsetToHex,
   parseHexKey,
@@ -30,6 +31,24 @@ describe("hexDistance", () => {
     expect(hexDistance(hex(0, 0), hex(3, -3))).toBe(3);
     expect(hexDistance(hex(0, 0), hex(2, 1))).toBe(3);
     expect(hexDistance(hex(2, 1), hex(0, 0))).toBe(3);
+  });
+});
+
+describe("hexRound", () => {
+  it("keeps integer coordinates", () => {
+    expect(hexRound(2, -3)).toEqual(hex(2, -3));
+  });
+
+  it("rounds points inside a hex to that hex", () => {
+    expect(hexRound(0.3, 0.2)).toEqual(hex(0, 0));
+    expect(hexRound(0.9, -0.1)).toEqual(hex(1, 0));
+    expect(hexRound(-0.2, 0.1)).toEqual(hex(0, 0));
+  });
+
+  it("never returns negative zero", () => {
+    const h = hexRound(-0.1, -0.1);
+    expect(Object.is(h.q, -0)).toBe(false);
+    expect(Object.is(h.r, -0)).toBe(false);
   });
 });
 

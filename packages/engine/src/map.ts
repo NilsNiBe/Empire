@@ -1,4 +1,4 @@
-import { hexDistance, hexKey, hexToOffset, offsetToHex, type Hex, type OffsetCoord } from "./hex";
+import { hexDistance, hexKey, hexToOffset, offsetToHex, parseHexKey, type Hex, type OffsetCoord } from "./hex";
 import type { TerrainRules, TerrainType } from "./terrain";
 
 type OffsetPair = readonly [number, number];
@@ -41,6 +41,12 @@ export function edgeKey(a: Hex, b: Hex): string {
   const ka = hexKey(a);
   const kb = hexKey(b);
   return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+}
+
+export function parseEdgeKey(key: string): [Hex, Hex] {
+  const parts = key.split("|");
+  if (parts.length !== 2) throw new Error(`Invalid edge key: "${key}"`);
+  return [parseHexKey(parts[0]!), parseHexKey(parts[1]!)];
 }
 
 export function loadMap(def: MapDefinition, rules: TerrainRules): GameMap {

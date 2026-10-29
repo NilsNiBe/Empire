@@ -38,3 +38,36 @@ body {
   color: #8a929c;
   font-size: 12px;
 }
+
+.panel {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #2a2f36;
+  border-radius: 6px;
+  background: #1b2026;
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.stats dt {
+  color: #8a929c;
+}
+
+.stats dd {
+  margin: 0;
+}
+
+.hint {
+  margin-top: 16px;
+}

@@ -1,4 +1,15 @@
-import { Application } from "pixi.js";
+import { Application, Container, Graphics } from "pixi.js";
+import { getTile, hexEquals, parseEdgeKey, type GameMap, type Hex } from "@empire/engine";
+import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
+
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 3;
+/** Pointer travel (px) before a press counts as a drag instead of a click. */
+const DRAG_THRESHOLD = 4;
+
+export type MapRendererOptions = {
+  onHoverHex?: (hex: Hex | null) => void;
+};
 
 /**
  * Owns the Pixi application that draws the world map.
@@ -8,8 +19,22 @@ import { Application } from "pixi.js";
  */
 export class MapRenderer {
   private readonly app = new Application();
+  private readonly world = new Container();
+  private readonly terrainLayer = new Graphics();
+  private readonly riverLayer = new Graphics();
+  private readonly hoverLayer = new Graphics();
   private initialized = false;
   private destroyed = false;
+  private hovered: Hex | null = null;
+  private drag: { lastX: number; lastY: number; distance: number } | null = null;
+
+  constructor(
+    private readonly map: GameMap,
+    private readonly terrainColors: Readonly<Record<string, string>>,
+    private readonly options: MapRendererOptions = {},
+  ) {
+    this.world.addChild(this.terrainLayer, this.riverLayer, this.hoverLayer);
+  }
 
   async mount(host: HTMLElement): Promise<void> {
     await this.app.init({ resizeTo: host, background: "#1b1f24", antialias: true });
@@ -19,6 +44,10 @@ export class MapRenderer {
     }
     this.initialized = true;
     host.appendChild(this.app.canvas);
+    this.app.stage.addChild(this.world);
+    this.drawMap();
+    this.fitToView();
+    this.attachInput(this.app.canvas);
   }
 
   destroy(): void {
@@ -27,4 +56,115 @@ export class MapRenderer {
       this.app.destroy(true, { children: true });
     }
   }
+
+  private drawMap(): void {
+    const g = this.terrainLayer;
+    for (const tile of this.map.tiles) {
+      const corners = hexCorners(hexToPixel(tile.hex));
+      g.poly(corners)
+        .fill(this.terrainColors[tile.terrainId] ?? "#ff00ff")
+        .stroke({ width: 1, color: 0x1b1f24, alpha: 0.5 });
+    }
+
+    const rivers = this.riverLayer;
+    for (const key of Object.keys(this.map.riverEdges)) {
+      const [a, b] = parseEdgeKey(key);
+      const [p1, p2] = sharedEdge(a, b);
+      rivers.moveTo(p1.x, p1.y).lineTo(p2.x, p2.y);
+    }
+    rivers.stroke({ width: 5, color: 0x3a7bd5, cap: "round" });
+  }
+
+  private drawHover(): void {
+    const g = this.hoverLayer;
+    g.clear();
+    if (this.hovered) {
+      g.poly(hexCorners(hexToPixel(this.hovered)))
+        .fill({ color: 0xffffff, alpha: 0.15 })
+        .stroke({ width: 3, color: 0xffffff });
+    }
+  }
+
+  private fitToView(): void {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const tile of this.map.tiles) {
+      const { x, y } = hexToPixel(tile.hex);
+      minX = Math.min(minX, x - HEX_SIZE);
+      minY = Math.min(minY, y - HEX_SIZE);
+      maxX = Math.max(maxX, x + HEX_SIZE);
+      maxY = Math.max(maxY, y + HEX_SIZE);
+    }
+    const { width, height } = this.app.screen;
+    const scale = clamp(Math.min(width / (maxX - minX), height / (maxY - minY)) * 0.95, MIN_ZOOM, MAX_ZOOM);
+    this.world.scale.set(scale);
+    this.world.position.set(
+      (width - (maxX - minX) * scale) / 2 - minX * scale,
+      (height - (maxY - minY) * scale) / 2 - minY * scale,
+    );
+  }
+
+  private screenToWorld(x: number, y: number): Point {
+    const scale = this.world.scale.x;
+    return { x: (x - this.world.x) / scale, y: (y - this.world.y) / scale };
+  }
+
+  private attachInput(canvas: HTMLCanvasElement): void {
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        const before = this.screenToWorld(e.offsetX, e.offsetY);
+        const scale = clamp(this.world.scale.x * Math.exp(-e.deltaY * 0.0015), MIN_ZOOM, MAX_ZOOM);
+        this.world.scale.set(scale);
+        this.world.position.set(e.offsetX - before.x * scale, e.offsetY - before.y * scale);
+      },
+      { passive: false },
+    );
+
+    canvas.addEventListener("pointerdown", (e) => {
+      this.drag = { lastX: e.clientX, lastY: e.clientY, distance: 0 };
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (this.drag) {
+        const dx = e.clientX - this.drag.lastX;
+        const dy = e.clientY - this.drag.lastY;
+        this.drag = { lastX: e.clientX, lastY: e.clientY, distance: this.drag.distance + Math.hypot(dx, dy) };
+        if (this.drag.distance > DRAG_THRESHOLD) {
+          this.world.position.set(this.world.x + dx, this.world.y + dy);
+          canvas.style.cursor = "grabbing";
+        }
+      }
+      this.setHovered(this.hexAt(e.offsetX, e.offsetY));
+    });
+
+    const endDrag = () => {
+      this.drag = null;
+      canvas.style.cursor = "";
+    };
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("pointerleave", () => this.setHovered(null));
+  }
+
+  private hexAt(x: number, y: number): Hex | null {
+    const h = pixelToHex(this.screenToWorld(x, y));
+    return getTile(this.map, h) ? h : null;
+  }
+
+  private setHovered(h: Hex | null): void {
+    const same = h === null || this.hovered === null ? h === this.hovered : hexEquals(h, this.hovered);
+    if (same) return;
+    this.hovered = h;
+    this.drawHover();
+    this.options.onHoverHex?.(h);
+  }
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }

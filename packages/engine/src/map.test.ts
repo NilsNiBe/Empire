@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import terrainRules from "@empire/data/terrain.json";
 import testMap from "@empire/data/maps/test-map.json";
 import { offsetToHex } from "./hex";
-import { getTile, hasRiverBetween, isOnMap, loadMap, MapValidationError, type MapDefinition } from "./map";
+import {
+  edgeKey,
+  getTile,
+  hasRiverBetween,
+  isOnMap,
+  loadMap,
+  MapValidationError,
+  parseEdgeKey,
+  type MapDefinition,
+} from "./map";
 
 const testMapDef = testMap as unknown as MapDefinition;
 
@@ -66,6 +75,14 @@ describe("map queries", () => {
     expect(hasRiverBetween(map, a, b)).toBe(true);
     expect(hasRiverBetween(map, b, a)).toBe(true);
     expect(hasRiverBetween(map, b, c)).toBe(false);
+  });
+
+  it("parseEdgeKey reverses edgeKey", () => {
+    const a = offsetToHex({ col: 0, row: 0 });
+    const b = offsetToHex({ col: 1, row: 0 });
+    const [first, second] = parseEdgeKey(edgeKey(b, a));
+    expect([first, second]).toContainEqual(a);
+    expect([first, second]).toContainEqual(b);
   });
 
   it("test map river separates west and east along its whole length", () => {

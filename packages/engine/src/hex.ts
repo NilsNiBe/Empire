@@ -46,6 +46,24 @@ export function hexDistance(a: Hex, b: Hex): number {
   return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
 }
 
+/** Rounds fractional axial coordinates to the hex that contains them. */
+export function hexRound(q: number, r: number): Hex {
+  const s = -q - r;
+  let rq = Math.round(q);
+  let rr = Math.round(r);
+  const rs = Math.round(s);
+  const dq = Math.abs(rq - q);
+  const dr = Math.abs(rr - r);
+  const ds = Math.abs(rs - s);
+  if (dq > dr && dq > ds) {
+    rq = -rr - rs;
+  } else if (dr > ds) {
+    rr = -rq - rs;
+  }
+  // "+ 0" turns -0 into 0 so keys and equality checks stay stable.
+  return { q: rq + 0, r: rr + 0 };
+}
+
 export function hexKey(h: Hex): HexKey {
   return `${h.q},${h.r}`;
 }
