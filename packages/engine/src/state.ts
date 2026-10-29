@@ -1,3 +1,4 @@
+import type { City } from "./cities";
 import { hexEquals, hexKey, type Hex } from "./hex";
 import { getTile, type GameMap } from "./map";
 import type { CombatRules } from "./combat";
@@ -14,6 +15,7 @@ export type GameState = {
   readonly map: GameMap;
   readonly players: readonly Player[];
   readonly units: Readonly<Record<string, Unit>>;
+  readonly cities: Readonly<Record<string, City>>;
   /** Counter for deterministic unit ids ("u1", "u2", ...). */
   readonly nextUnitId: number;
   /** Starts at 1 and increases once every player has ended their turn. */
@@ -34,7 +36,7 @@ export type GameRules = {
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, nextUnitId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0 };
+  return { map, players, units: {}, cities: {}, nextUnitId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0 };
 }
 
 /** Units on a hex in stable order (by creation). */

@@ -27,7 +27,7 @@ is approved; each iteration ends with tests, an update of this file and a git co
 |---|---|---|---|
 | 10 | Command group (design doc 4.2) | Double-click selects all own units of a hex, shift-click adds/removes units (map and detail view), groups across hexes; moveGroup: each unit pays its own path, all must arrive, destination must fit the whole group, all or nothing; rejections name every blocked unit | Done |
 | 11 | Save/load | Versioned save format with migrations in the engine; platform layer with SaveStorage (IndexedDB + in-memory, shared contract test); save, load, delete, new game, autosave at end of turn | Done |
-| 12 | Cities as objects | Owner, capture by entering, capital | Open |
+| 12 | Cities as objects | Cities live in the game state (name, owner, capital) and are listed in the scenario, one per city tile; ending a move in an enemy city without defenders captures it (passing through does not); owner frame, capital star and name label on the map; save format v2 with migration | Done |
 | 13 | Production | Cities build units over several turns | Open |
 | 14 | Victory condition | Capture the enemy capital; a full match is playable | Open |
 | 15 | Two to three technologies | E.g. unlock tanks | Open |

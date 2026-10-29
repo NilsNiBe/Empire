@@ -1,3 +1,4 @@
+import { addCity, checkCityTiles } from "./cities";
 import { offsetToHex } from "./hex";
 import { loadMap, type MapDefinition } from "./map";
 import { createGameState, placeUnit, type GameRules, type GameState, type Player } from "./state";
@@ -19,6 +20,15 @@ export type ScenarioDefinition = {
     readonly hp?: number;
     readonly experience?: Experience;
   }[];
+  /** One entry per city tile of the map. */
+  readonly cities: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly ownerId: string;
+    /** Offset coordinates [col, row]. */
+    readonly at: readonly [number, number];
+    readonly capital?: boolean;
+  }[];
 };
 
 export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rules: GameRules): GameState {
@@ -33,6 +43,16 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
 
   const players = def.players.map(({ id, name }) => ({ id, name }));
   let state = createGameState(loadMap(mapDef, rules.terrain), players, def.seed);
+  for (const c of def.cities) {
+    state = addCity(state, {
+      id: c.id,
+      name: c.name,
+      ownerId: c.ownerId,
+      hex: offsetToHex({ col: c.at[0], row: c.at[1] }),
+      capital: c.capital ?? false,
+    });
+  }
+  checkCityTiles(state);
   for (const u of def.units) {
     state = placeUnit(state, rules, {
       ownerId: u.ownerId,

@@ -7,6 +7,12 @@
     { "id": "p1", "name": "Red", "color": "#c0392b" },
     { "id": "p2", "name": "Blue", "color": "#2e6fd1" }
   ],
+  "cities": [
+    { "id": "c1", "name": "Redhold", "ownerId": "p1", "at": [2, 1], "capital": true },
+    { "id": "c2", "name": "Westford", "ownerId": "p1", "at": [6, 7] },
+    { "id": "c3", "name": "Bluecrest", "ownerId": "p2", "at": [13, 7], "capital": true },
+    { "id": "c4", "name": "Eastmere", "ownerId": "p2", "at": [11, 2] }
+  ],
   "units": [
     { "ownerId": "p1", "typeId": "infantry", "at": [3, 1] },
     { "ownerId": "p1", "typeId": "infantry", "at": [3, 1], "hp": 6 },

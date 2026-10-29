@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import combatRules from "@empire/data/combat.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
-import { applyAction, type ActionResult } from "./actions";
+import { applyAction, type CombatEvent } from "./actions";
 import { autoTarget, previewAttack, type AttackPreview } from "./combat";
 import { offsetToHex } from "./hex";
 import { loadMap } from "./map";
@@ -30,10 +30,14 @@ function preview(state: GameState, attackerId = "u1", targetId = "u2"): AttackPr
   return p;
 }
 
-function attack(state: GameState, attackerId = "u1", targetId = "u2"): Extract<ActionResult, { ok: true }> {
+function attack(
+  state: GameState,
+  attackerId = "u1",
+  targetId = "u2",
+): { readonly state: GameState; readonly events: readonly CombatEvent[] } {
   const result = applyAction(state, rules, { type: "attack", attackerId, targetId });
   if (!result.ok) throw new Error(`Rejected: ${result.rejection.reason}`);
-  return result;
+  return { state: result.state, events: result.events.filter((e) => e.type === "combat") };
 }
 
 describe("effective values (design doc 6.2)", () => {

@@ -12,7 +12,7 @@ import {
   type GameState,
   type Hex,
 } from "@empire/engine";
-import { describeCombat } from "../game/combatText";
+import { describeEvent } from "../game/eventText";
 import { initialState, mapDisplay, rules, scenarioId } from "../game/content";
 import { AUTOSAVE_ID, defaultSaveName, storeGame } from "../game/saves";
 import { createBrowserPlatform } from "../platform";
@@ -41,7 +41,7 @@ export function App() {
   const [hover, setHover] = useState<MapClick>(NO_HOVER);
   const [selection, setSelection] = useState<Selection>(null);
   const [lastError, setLastError] = useState<string | null>(null);
-  const [lastCombat, setLastCombat] = useState<string | null>(null);
+  const [eventLog, setEventLog] = useState<string | null>(null);
   /** Bumped after autosaves so the save list refreshes. */
   const [savesVersion, setSavesVersion] = useState(0);
 
@@ -50,7 +50,7 @@ export function App() {
     setState(next);
     setSelection(null);
     setHover(NO_HOVER);
-    setLastCombat(null);
+    setEventLog(null);
     setLastError(null);
   }, []);
 
@@ -59,7 +59,7 @@ export function App() {
     if (!result.ok) return;
     setState(result.state);
     setSelection(null);
-    setLastCombat(null);
+    setEventLog(null);
     const slot = { id: AUTOSAVE_ID, name: defaultSaveName(result.state), autosave: true };
     storeGame(platform.saves, result.state, scenarioId, slot).then(
       () => setSavesVersion((v) => v + 1),
@@ -166,6 +166,7 @@ export function App() {
       if (result.ok) {
         setState(result.state);
         setLastError(null);
+        if (result.events.length > 0) setEventLog(result.events.map((e) => describeEvent(e, state, rules)).join(" "));
       } else {
         setLastError(describeRejection(result.rejection, unitName));
       }
@@ -188,8 +189,7 @@ export function App() {
       }
       const target = attackTargetFor(state, rules, singleUnit, hex, unitId);
       if (!target) return;
-      const result = runAction({ type: "attack", attackerId: singleUnit.id, targetId: target.id });
-      if (result.ok) setLastCombat(result.events.map((e) => describeCombat(e, state, rules)).join(" "));
+      runAction({ type: "attack", attackerId: singleUnit.id, targetId: target.id });
     },
     [state, commandable, commandableIds, singleUnit, runAction],
   );
@@ -223,7 +223,7 @@ export function App() {
           onLoad={replaceGame}
           onNewGame={() => replaceGame(initialState)}
         />
-        {lastCombat && <p className="combat-log">{lastCombat}</p>}
+        {eventLog && <p className="combat-log">{eventLog}</p>}
 
         {detailHex && unitsAt(state, detailHex).length > 0 && (
           <HexDetail
@@ -274,7 +274,8 @@ export function App() {
           Left-click selects, shift-click adds or removes a unit, double-click selects all your units on a hex.
           Right-click moves the selection or attacks an adjacent enemy with a single unit. Esc clears, Enter ends the
           turn. Scroll to zoom, drag to pan. Blue unit markers: filled dot = full movement points, ring = partly used,
-          none = no movement points left.
+          none = no movement points left. End a move in an undefended enemy city to capture it; the star marks a
+          capital.
         </p>
       </aside>
     </div>

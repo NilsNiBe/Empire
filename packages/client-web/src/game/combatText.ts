@@ -1,4 +1,4 @@
-import { getUnitType, type FactorKind, type GameEvent, type GameRules, type GameState } from "@empire/engine";
+import { getUnitType, type CombatEvent, type FactorKind, type GameRules, type GameState } from "@empire/engine";
 
 export const FACTOR_LABELS: Readonly<Record<FactorKind, string>> = {
   strength: "Strength (HP)",
@@ -15,7 +15,7 @@ export function formatRange(min: number, max: number): string {
 }
 
 /** One-line summary of a combat event; `before` is the state the attack was made in. */
-export function describeCombat(event: GameEvent, before: GameState, rules: GameRules): string {
+export function describeCombat(event: CombatEvent, before: GameState, rules: GameRules): string {
   const name = (unitId: string) => {
     const unit = before.units[unitId];
     return unit ? getUnitType(rules.units, unit.typeId).name : unitId;

@@ -60,6 +60,14 @@ describe("save games", () => {
     expect(parseSaveGame(JSON.stringify({ ...save, formatVersion: 0 }))).toMatchObject({ reason: "unsupported-version" });
   });
 
+  it("migrates version 1 saves, which had no cities", () => {
+    const { cities: _cities, ...stateV1 } = start;
+    const v1 = JSON.stringify({ ...createSaveGame(start, "test-scenario", "x"), formatVersion: 1, state: stateV1 });
+    const loaded = parseSaveGame(v1);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.save.state).toEqual({ ...start, cities: {} });
+  });
+
   it("rejects broken or foreign data", () => {
     expect(parseSaveGame("{not json")).toEqual({ ok: false, reason: "invalid-json" });
     expect(parseSaveGame("[1,2,3]")).toEqual({ ok: false, reason: "not-a-save" });

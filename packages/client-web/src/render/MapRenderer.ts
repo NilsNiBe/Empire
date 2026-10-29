@@ -1,4 +1,4 @@
-import { Application, Container, Graphics } from "pixi.js";
+import { Application, Container, Graphics, Text } from "pixi.js";
 import {
   getTile,
   getUnitType,
@@ -24,6 +24,8 @@ const SELECTION_COLOR = 0xffd54a;
 const ATTACK_COLOR = 0xff5a4f;
 /** Same light blue as reachable hexes: blue means movement. */
 const MOVES_MARKER_COLOR = 0x9be7ff;
+const CITY_FRAME_WIDTH = 3;
+const CAPITAL_STAR_COLOR = 0xffd54a;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -71,11 +73,14 @@ export class MapRenderer {
   private readonly world = new Container();
   private readonly terrainLayer = new Graphics();
   private readonly riverLayer = new Graphics();
+  private readonly cityLayer = new Graphics();
   private readonly targetLayer = new Graphics();
   private readonly unitLayer = new Graphics();
   private readonly selectionLayer = new Graphics();
   private readonly pathLayer = new Graphics();
   private readonly hoverLayer = new Graphics();
+  /** City names and capital stars, drawn above units so they stay readable. */
+  private readonly cityLabels = new Container();
   private initialized = false;
   private destroyed = false;
   private hovered: Hex | null = null;
@@ -93,11 +98,13 @@ export class MapRenderer {
     this.world.addChild(
       this.terrainLayer,
       this.riverLayer,
+      this.cityLayer,
       this.targetLayer,
       this.unitLayer,
       this.selectionLayer,
       this.pathLayer,
       this.hoverLayer,
+      this.cityLabels,
     );
   }
 
@@ -115,6 +122,7 @@ export class MapRenderer {
     host.appendChild(this.app.canvas);
     this.app.stage.addChild(this.world);
     this.drawMap();
+    this.drawCities();
     this.drawUnits();
     this.fitToView();
     this.attachInput(this.app.canvas);
@@ -130,6 +138,7 @@ export class MapRenderer {
   /** Redraws units for a new state; the map itself is static and the camera is kept. */
   setState(state: GameState): void {
     this.state = state;
+    this.drawCities();
     this.drawUnits();
     this.drawSelection();
   }
@@ -160,6 +169,37 @@ export class MapRenderer {
       rivers.moveTo(p1.x, p1.y).lineTo(p2.x, p2.y);
     }
     rivers.stroke({ width: 5, color: 0x3a7bd5, cap: "round" });
+  }
+
+  /** Owner frame, building icon and label per city; owners change, so this is redrawn with the state. */
+  private drawCities(): void {
+    const g = this.cityLayer;
+    g.clear();
+    for (const child of this.cityLabels.removeChildren()) child.destroy();
+    const stars = new Graphics();
+    this.cityLabels.addChild(stars);
+
+    for (const city of Object.values(this.state.cities)) {
+      const center = hexToPixel(city.hex);
+      const color = this.display.playerColors[city.ownerId] ?? "#888888";
+      g.poly(hexCorners(center, HEX_SIZE - CITY_FRAME_WIDTH / 2 - 1)).stroke({ width: CITY_FRAME_WIDTH, color });
+      // Simple skyline, visible while no units stand in the city.
+      for (const [dx, w, h] of [[-9, 6, 10], [-3, 7, 15], [4, 6, 8]] as const) {
+        g.rect(center.x + dx, center.y + 6 - h, w, h).fill(0x5a5f66);
+      }
+
+      if (city.capital) {
+        stars.star(center.x, center.y - HEX_SIZE + 9, 5, 5, 2.2).fill(CAPITAL_STAR_COLOR).stroke({ width: 1, color: 0x111111 });
+      }
+      const label = new Text({
+        text: city.name,
+        style: { fontFamily: "system-ui, sans-serif", fontSize: 9, fontWeight: "600", fill: 0xffffff, stroke: { color: 0x111111, width: 3 } },
+        resolution: 4,
+      });
+      label.anchor.set(0.5, 0.5);
+      label.position.set(center.x, center.y + HEX_SIZE - 9);
+      this.cityLabels.addChild(label);
+    }
   }
 
   private drawUnits(): void {

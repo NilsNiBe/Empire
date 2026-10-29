@@ -7,6 +7,7 @@
  * implementation in another language.
  */
 export * from "./actions";
+export * from "./cities";
 export * from "./combat";
 export * from "./hex";
 export * from "./map";

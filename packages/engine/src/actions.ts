@@ -1,3 +1,4 @@
+import { captureCity, type CityCapturedEvent } from "./cities";
 import { checkAttack, counterDamage, damageRange, effectiveAttack, effectiveDefense, pickOutcome, type AttackRejection } from "./combat";
 import type { Hex } from "./hex";
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
@@ -13,11 +14,13 @@ import { getUnitType, type Unit } from "./units";
 export type Action =
   | { readonly type: "moveUnit"; readonly unitId: string; readonly to: Hex }
   | { readonly type: "moveGroup"; readonly unitIds: readonly string[]; readonly to: Hex }
-  | { readonly type: "attack";readonly attackerId: string; readonly targetId: string }
+  | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
   | { readonly type: "endTurn" };
 
 /** What happened as a result of an action; plain data for logs and UI messages. */
-export type GameEvent = {
+export type GameEvent = CombatEvent | CityCapturedEvent;
+
+export type CombatEvent = {
   readonly type: "combat";
   readonly attackerId: string;
   readonly targetId: string;
@@ -47,7 +50,7 @@ export function applyAction(state: GameState, rules: GameRules, action: Action):
       const plan = planMove(state, rules, action.unitId, action.to);
       if (!plan.ok) return reject(plan);
       const moved = { ...unit!, hex: action.to, movesLeft: unit!.movesLeft - plan.cost };
-      return { ok: true, state: { ...state, units: { ...state.units, [moved.id]: moved } }, events: [] };
+      return { ok: true, ...captureCity({ ...state, units: { ...state.units, [moved.id]: moved } }, moved.ownerId, action.to) };
     }
     case "moveGroup": {
       if (action.unitIds.some((id) => state.units[id] && state.units[id].ownerId !== state.currentPlayerId)) {
@@ -60,7 +63,7 @@ export function applyAction(state: GameState, rules: GameRules, action: Action):
         const unit = units[move.unitId]!;
         units[move.unitId] = { ...unit, hex: action.to, movesLeft: unit.movesLeft - move.cost };
       }
-      return { ok: true, state: { ...state, units }, events: [] };
+      return { ok: true, ...captureCity({ ...state, units }, state.currentPlayerId, action.to) };
     }
     case "attack": {
       const attacker = state.units[action.attackerId];
@@ -117,7 +120,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
     delete units[attacker.id];
   }
 
-  const event: GameEvent = {
+  const event: CombatEvent = {
     type: "combat",
     attackerId: attacker.id,
     targetId: target.id,

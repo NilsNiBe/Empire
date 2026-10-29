@@ -8,7 +8,7 @@ import { ENGINE_VERSION } from "./version";
  * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
  * migration from the previous version to MIGRATIONS.
  */
-export const SAVE_FORMAT_VERSION = 1;
+export const SAVE_FORMAT_VERSION = 2;
 
 export type SaveGame = {
   readonly formatVersion: number;
@@ -26,7 +26,10 @@ export type LoadResult =
   | { readonly ok: false; readonly reason: "unsupported-version"; readonly formatVersion: number };
 
 /** Upgrades raw save data from version N to N + 1, keyed by N. */
-const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {};
+const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {
+  // v2 added city objects. Version 1 saves predate them; their city tiles stay unowned.
+  1: (raw) => (isRecord(raw.state) ? { ...raw, state: { cities: {}, ...raw.state } } : raw),
+};
 
 export function createSaveGame(state: GameState, scenarioId: string, savedAt: string): SaveGame {
   return { formatVersion: SAVE_FORMAT_VERSION, engineVersion: ENGINE_VERSION, savedAt, scenarioId, state };
@@ -75,6 +78,7 @@ function looksLikeSave(data: Record<string, unknown>): boolean {
     isRecord(state.map) &&
     Array.isArray(state.players) &&
     isRecord(state.units) &&
+    isRecord(state.cities) &&
     typeof state.turn === "number" &&
     typeof state.currentPlayerId === "string" &&
     typeof state.rngState === "number"

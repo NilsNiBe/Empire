@@ -1,4 +1,5 @@
 import {
+  cityAt,
   getTile,
   getUnitType,
   hasRiverBetween,
@@ -29,12 +30,23 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
   const { col, row } = hexToOffset(hex);
   const riverSides = hexNeighbors(hex).filter((n) => hasRiverBetween(state.map, hex, n)).length;
   const units = unitsAt(state, hex);
+  const city = cityAt(state, hex);
   const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? id;
 
   return (
     <section className="panel">
-      <h2>{terrain?.name ?? tile.terrainId}</h2>
+      <h2>{city ? city.name : (terrain?.name ?? tile.terrainId)}</h2>
       <dl className="stats">
+        {city && (
+          <>
+            <dt>Owner</dt>
+            <dd>
+              <span className="swatch" style={{ background: playerColors[city.ownerId] }} />
+              {playerName(city.ownerId)}
+              {city.capital && " ★ capital"}
+            </dd>
+          </>
+        )}
         <dt>Movement cost</dt>
         <dd>{terrain?.moveCost}</dd>
         <dt>Defense bonus</dt>
