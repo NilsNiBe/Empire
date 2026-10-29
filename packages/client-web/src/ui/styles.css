@@ -145,3 +145,43 @@ body {
 .move-blocked {
   color: #ff8a80;
 }
+
+.turn-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid;
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: #1b2026;
+}
+
+.turn-label {
+  color: #8a929c;
+  font-size: 12px;
+}
+
+.turn-player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.end-turn {
+  padding: 8px 14px;
+  border: 1px solid #ffd54a;
+  border-radius: 4px;
+  background: #2a2f36;
+  color: #ffd54a;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.end-turn:hover {
+  background: #3a3f46;
+}

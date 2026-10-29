@@ -15,6 +15,10 @@ export type GameState = {
   readonly units: Readonly<Record<string, Unit>>;
   /** Counter for deterministic unit ids ("u1", "u2", ...). */
   readonly nextUnitId: number;
+  /** Starts at 1 and increases once every player has ended their turn. */
+  readonly turn: number;
+  /** Player whose turn it is (alternating turns, design doc 5.3). */
+  readonly currentPlayerId: string;
 };
 
 /** Static rule data loaded from packages/data. Not part of the saved state. */
@@ -24,7 +28,9 @@ export type GameRules = {
 };
 
 export function createGameState(map: GameMap, players: readonly Player[]): GameState {
-  return { map, players, units: {}, nextUnitId: 1 };
+  const first = players[0];
+  if (!first) throw new RuleError("A game needs at least one player");
+  return { map, players, units: {}, nextUnitId: 1, turn: 1, currentPlayerId: first.id };
 }
 
 /** Units on a hex in stable order (by creation). */

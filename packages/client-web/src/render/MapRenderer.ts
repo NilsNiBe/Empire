@@ -177,6 +177,11 @@ export class MapRenderer {
         const barY = y + box.height + bar.gap;
         g.rect(x, barY, box.width, bar.height).fill(0x222222);
         g.rect(x, barY, box.width * hpRatio, bar.height).fill(hpColor(hpRatio));
+
+        // Marker for units of the current player that can still move.
+        if (unit.ownerId === this.state.currentPlayerId && unit.movesLeft > 0) {
+          g.circle(x + box.width, y, 2.5).fill(SELECTION_COLOR).stroke({ width: 0.8, color: 0x111111 });
+        }
       }
     }
   }
