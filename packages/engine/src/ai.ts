@@ -14,6 +14,7 @@ import {
 } from "./combat";
 import { hexDistance, hexEquals, hexesInRange, hexKey, hexNeighbors, type Hex } from "./hex";
 import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
+import { buyCost, checkBuy, playerBudget, treasury } from "./economy";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
 import { checkBuildDepot, supplyReport } from "./supply";
@@ -35,7 +36,12 @@ import { getUnitType, type Unit, type UnitType } from "./units";
  * position hold, reinforce empty cities, advance on the nearest enemy city.
  */
 export function nextAiAction(state: GameState, rules: GameRules): Action {
-  return researchAction(state, rules) ?? productionAction(state, rules) ?? unitAction(state, rules) ?? { type: "endTurn" };
+  return (
+    researchAction(state, rules) ??
+    productionAction(state, rules) ??
+    economyAction(state, rules) ??
+    unitAction(state, rules) ?? { type: "endTurn" }
+  );
 }
 
 /** Enemy units within this distance make a city keep its garrison. */
@@ -55,6 +61,30 @@ function researchAction(state: GameState, rules: GameRules): Action | null {
     Math.max(0, ...techUnlocks.map((id) => unitStrength(getUnitType(rules.units, id))));
   const best = maxBy(options, (t) => strength(t.unlocks) * 1000 - t.cost);
   return best ? { type: "setResearch", techId: best.id } : null;
+}
+
+/** Gold kept back for emergencies. */
+const GOLD_RESERVE = 10;
+
+/**
+ * Province seats where administration eats a city's income; buying units for
+ * cities that are threatened and empty, keeping a reserve.
+ */
+function economyAction(state: GameState, rules: GameRules): Action | null {
+  const me = state.currentPlayerId;
+  const budget = playerBudget(state, rules, me);
+  const costly = budget.cities.find((c) => c.net < 0 && c.admin >= 3);
+  if (costly) return { type: "setProvinceSeat", cityId: costly.cityId, seat: true };
+
+  const gold = treasury(state, me);
+  const urgent = ownCities(state, me).find(
+    (c) =>
+      enemyNear(state, c.hex, me) &&
+      militaryAt(state, rules, c.hex, me).length === 0 &&
+      !checkBuy(state, rules, c.id) &&
+      gold - buyCost(rules, c) >= GOLD_RESERVE,
+  );
+  return urgent ? { type: "buyUnit", cityId: urgent.id } : null;
 }
 
 function productionAction(state: GameState, rules: GameRules): Action | null {

@@ -73,7 +73,7 @@ describe("city production", () => {
     const round2 = play(state, ROUND);
     const produced = unitsAt(round2.state, REDHOLD);
     expect(produced).toMatchObject([{ ownerId: "p1", typeId: "infantry", movesLeft: 3, currentHp: 10 }]);
-    expect(round2.events).toEqual([{ type: "unitProduced", cityId: "c1", unitId: produced[0]!.id, unitTypeId: "infantry" }]);
+    expect(round2.events.filter((e) => e.type !== "budget")).toEqual([{ type: "unitProduced", cityId: "c1", unitId: produced[0]!.id, unitTypeId: "infantry" }]);
     expect(round2.state.cities.c1).toMatchObject({ producing: "infantry", progress: 2 });
   });
 
@@ -90,7 +90,7 @@ describe("city production", () => {
     expect(state.cities.c1!.progress).toBe(6);
 
     const result = play(state, ROUND);
-    expect(result.events).toEqual([
+    expect(result.events.filter((e) => e.type !== "budget")).toEqual([
       { type: "productionBlocked", cityId: "c1", unitTypeId: "infantry", needed: 2, free: 0 },
     ]);
     expect(result.state.cities.c1!.progress).toBe(6);

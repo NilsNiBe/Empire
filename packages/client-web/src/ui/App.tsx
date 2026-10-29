@@ -352,6 +352,8 @@ export function App() {
             city={detailCity}
             playerColors={mapDisplay.playerColors}
             onSetProduction={(cityId, unitTypeId) => runAction({ type: "setProduction", cityId, unitTypeId })}
+            onBuy={(cityId) => runAction({ type: "buyUnit", cityId })}
+            onSetSeat={(cityId, seat) => runAction({ type: "setProvinceSeat", cityId, seat })}
           />
         )}
         {detailHex && unitsAt(state, detailHex).length > 0 && (

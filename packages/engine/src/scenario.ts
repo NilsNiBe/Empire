@@ -58,6 +58,7 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
       ownerId: c.ownerId,
       hex: offsetToHex({ col: c.at[0], row: c.at[1] }),
       capital: c.capital ?? false,
+      provinceSeat: false,
       producing: c.producing ?? null,
       progress: 0,
     });
@@ -71,7 +72,7 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
       return [p.id, { known: [...(p.technologies ?? [])], current: null, progress: 0 }];
     }),
   );
-  state = { ...state, research };
+  state = { ...state, research, treasury: Object.fromEntries(def.players.map((p) => [p.id, rules.economy.startingGold])) };
   const fortifications: Record<string, number> = {};
   for (const f of def.fortifications ?? []) {
     if (!Number.isInteger(f.level) || f.level < 1 || f.level >= rules.combat.fortificationLevelsPercent.length) {

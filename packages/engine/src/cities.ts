@@ -32,6 +32,8 @@ export type City = {
   readonly hex: Hex;
   /** A player's capital; capturing it will be the first victory condition (design doc 10.8). */
   readonly capital: boolean;
+  /** Province seat: an administrative center besides the capital (economy.ts). */
+  readonly provinceSeat: boolean;
   /** Unit type being built, or null when idle. */
   readonly producing: string | null;
   /** Production points collected towards the current unit. */
@@ -120,7 +122,7 @@ export function captureCity(
     newOwnerId: playerId,
   };
   // Work in progress belongs to the old owner and is lost; a captured capital is nobody's capital.
-  const captured: City = { ...city, ownerId: playerId, capital: false, producing: null, progress: 0 };
+  const captured: City = { ...city, ownerId: playerId, capital: false, provinceSeat: false, producing: null, progress: 0 };
   return { state: { ...state, cities: { ...state.cities, [city.id]: captured } }, events: [event] };
 }
 
@@ -164,6 +166,7 @@ export function foundCity(
     ownerId: unit.ownerId,
     hex: unit.hex,
     capital: !hasCapital,
+    provinceSeat: false,
     producing: null,
     progress: 0,
   };

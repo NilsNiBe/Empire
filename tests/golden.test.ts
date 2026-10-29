@@ -16,6 +16,7 @@ import {
 } from "@empire/engine";
 import combatRules from "@empire/data/combat.json";
 import cityRules from "@empire/data/cities.json";
+import economyRules from "@empire/data/economy.json";
 import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
@@ -42,6 +43,7 @@ const rules: GameRules = {
   cities: cityRules,
   technologies: technologyRules,
   supply: supplyRules,
+  economy: economyRules,
 };
 const SCENARIOS: Record<string, () => GameState> = {
   "test-scenario": () =>
@@ -89,11 +91,13 @@ const CASES: readonly GoldenCase[] = [
   },
   {
     name: "economy",
-    description: "Production with overflow, research completing a technology, then building the unlocked tank.",
+    description: "Production with overflow, a province seat, buying a unit, research completing a technology, then building the unlocked tank.",
     actions: [
       { type: "setProduction", cityId: "c1", unitTypeId: "infantry" },
       { type: "setProduction", cityId: "c2", unitTypeId: "cavalry" },
       { type: "setResearch", techId: "motorization" },
+      { type: "setProvinceSeat", cityId: "c2", seat: true },
+      { type: "buyUnit", cityId: "c1" },
       ...rounds(4),
       { type: "setProduction", cityId: "c1", unitTypeId: "tank" },
       ...rounds(3),

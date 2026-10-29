@@ -1,5 +1,8 @@
 import {
+  buyCost,
   canBuildUnit,
+  checkBuy,
+  playerBudget,
   cityProduction,
   getUnitType,
   requiredTech,
@@ -15,16 +18,21 @@ type Props = {
   city: City;
   playerColors: Readonly<Record<string, string>>;
   onSetProduction: (cityId: string, unitTypeId: string | null) => void;
+  onBuy: (cityId: string) => void;
+  onSetSeat: (cityId: string, seat: boolean) => void;
 };
 
 const SOURCE_LABELS = { base: "base", capital: "capital", terrain: "terrain" } as const;
 
-export function CityPanel({ state, rules, city, playerColors, onSetProduction }: Props) {
+export function CityPanel({ state, rules, city, playerColors, onSetProduction, onBuy, onSetSeat }: Props) {
   const owner = state.players.find((p) => p.id === city.ownerId);
   const own = city.ownerId === state.currentPlayerId;
   const production = cityProduction(state, rules, city);
   const current = city.producing ? getUnitType(rules.units, city.producing) : null;
   const turns = turnsToComplete(state, rules, city);
+  const budget = own ? playerBudget(state, rules, city.ownerId).cities.find((c) => c.cityId === city.id) : undefined;
+  const cost = buyCost(rules, city);
+  const buyProblem = own ? checkBuy(state, rules, city.id) : null;
 
   return (
     <section className="panel city-panel">
@@ -41,6 +49,20 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction }:
         </dd>
         {own && (
           <>
+            {budget && (
+              <>
+                <dt>Gold</dt>
+                <dd>
+                  {budget.net >= 0 ? "+" : ""}
+                  {budget.net}/turn{" "}
+                  <span className="muted">
+                    ({budget.income} income − {budget.admin} administration
+                    {budget.centerDistance > 0 && `, ${budget.centerDistance} hexes from a center`}
+                    {budget.seatUpkeep > 0 && ` − ${budget.seatUpkeep} seat upkeep`})
+                  </span>
+                </dd>
+              </>
+            )}
             <dt>Production</dt>
             <dd>
               {production.total}/turn{" "}
@@ -96,11 +118,23 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction }:
               );
             })}
           </ul>
-          {current && (
-            <button type="button" className="secondary-button" onClick={() => onSetProduction(city.id, null)}>
-              Stop production
-            </button>
-          )}
+          <div className="new-game-row">
+            {current && cost > 0 && (
+              <button type="button" className="secondary-button" disabled={buyProblem !== null} onClick={() => onBuy(city.id)}>
+                Buy for {cost} gold
+              </button>
+            )}
+            {current && (
+              <button type="button" className="secondary-button" onClick={() => onSetProduction(city.id, null)}>
+                Stop production
+              </button>
+            )}
+            {!city.capital && (
+              <button type="button" className="secondary-button" onClick={() => onSetSeat(city.id, !city.provinceSeat)}>
+                {city.provinceSeat ? "Remove province seat" : "Make province seat"}
+              </button>
+            )}
+          </div>
           <p className="muted">Progress is kept when you switch units and lost when the city is captured.</p>
         </>
       )}

@@ -95,6 +95,14 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "No connected track leads there.";
     case "rail-capacity":
       return `Rail capacity exhausted: needs ${rejection.needed}, ${rejection.left} left this turn.`;
+    case "nothing-to-buy":
+      return "The city is not building anything that could be bought.";
+    case "already-seat":
+      return "This city is already a province seat.";
+    case "capital-is-seat":
+      return "The capital is always an administrative center.";
+    case "not-enough-gold":
+      return `Not enough gold: costs ${rejection.cost}, you have ${rejection.gold}.`;
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

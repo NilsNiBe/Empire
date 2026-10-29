@@ -55,3 +55,9 @@ See design document ch. 13 (tactical depth, empire management, long-term strateg
 | 24 | Railways | map railways (lines of adjacent tiles → railEdges); test map: Redhold–Westford and Eastmere–Bluecrest; railMove: unit that has not moved, on track, rides any distance along connected track without enemy units, ends its turn (no attack afterwards); capacity 12 space points per player and turn (terrain.json), reset each turn; track drawn with ties, violet rail destinations, right-click uses the rail where marching cannot reach, rail panel with capacity; AI takes the rail when it ends at least two hexes closer; save format v9 | Done |
 
 **Phase 2 complete.** Known simplifications: path previews still respect hidden enemies, the AI sees through the fog, rails cannot be built or destroyed yet (infrastructure projects are phase 3), simultaneous attacks on full hexes and advancing after combat remain open (design doc 6.5).
+
+## Phase 3 – Empire management (design doc 13)
+
+| # | Iteration | Acceptance | Status |
+|---|---|---|---|
+| 25 | Treasury, administration, province seats | economy.json: start 20 gold, city income 3 (+3 capital), administration 1 + 1 per 4 hexes to the nearest center (capital or province seat), seat upkeep 2, buying 2 gold per missing production point; income at the start of the owner's turn (budget event); buyUnit finishes the current unit for the next turn; setProvinceSeat; budget breakdown per city, gold and income in the turn bar, buy and seat buttons; AI seats costly cities and buys defenders for threatened empty cities (keeps 10 gold); save format v10 | Done |

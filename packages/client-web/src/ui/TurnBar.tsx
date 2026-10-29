@@ -1,4 +1,13 @@
-import { availableTechs, researchOf, supplyDemand, supplyPool, type GameRules, type GameState } from "@empire/engine";
+import {
+  availableTechs,
+  playerBudget,
+  researchOf,
+  supplyDemand,
+  supplyPool,
+  treasury,
+  type GameRules,
+  type GameState,
+} from "@empire/engine";
 
 type Props = {
   state: GameState;
@@ -42,6 +51,8 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
   ).length;
   const researchIdle =
     researchOf(state, state.currentPlayerId).current === null && availableTechs(state, rules, state.currentPlayerId).length > 0;
+  const gold = treasury(state, state.currentPlayerId);
+  const net = playerBudget(state, rules, state.currentPlayerId).net;
   const pool = supplyPool(state, rules, state.currentPlayerId);
   const demand = supplyDemand(state, rules, state.currentPlayerId);
   const idleCities = Object.values(state.cities).filter(
@@ -58,6 +69,10 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
         </div>
         <div className="muted">
           {readyUnits} {readyUnits === 1 ? "unit" : "units"} can still move
+        </div>
+        <div className={gold < 0 ? "turn-warning" : "muted"}>
+          Gold {gold} ({net >= 0 ? "+" : ""}
+          {net}/turn)
         </div>
         <div className={demand > pool ? "turn-warning" : "muted"}>
           Supply {demand} / {pool}

@@ -1,0 +1,9 @@
+{
+  "startingGold": 20,
+  "cityIncome": 3,
+  "capitalIncome": 3,
+  "adminBaseCost": 1,
+  "adminDistanceStep": 4,
+  "provinceSeatUpkeep": 2,
+  "goldPerProductionPoint": 2
+}

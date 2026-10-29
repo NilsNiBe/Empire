@@ -9,7 +9,7 @@ export function visibleEvents(events: readonly GameEvent[], after: GameState): G
   const isAi = (playerId: string | undefined) => after.players.find((p) => p.id === playerId)?.controller === "ai";
   return events.filter((e) => {
     if (e.type === "unitProduced" || e.type === "productionBlocked") return !isAi(after.cities[e.cityId]?.ownerId);
-    if (e.type === "techResearched") return !isAi(e.playerId);
+    if (e.type === "techResearched" || e.type === "budget") return !isAi(e.playerId);
     return true;
   });
 }
@@ -38,6 +38,8 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${playerName(before, event.ownerId)} built a supply depot.`;
     case "depotDestroyed":
       return `A supply depot of ${playerName(before, event.ownerId)} was destroyed.`;
+    case "budget":
+      return `Treasury of ${playerName(before, event.playerId)}: ${event.gold} gold (${event.net >= 0 ? "+" : ""}${event.net}).`;
     case "techResearched":
       return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
     case "playerDefeated":

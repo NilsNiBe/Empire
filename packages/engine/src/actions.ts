@@ -41,6 +41,7 @@ import {
   type ShellRejection,
 } from "./fortification";
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
+import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type EconomyRejection, type GoldChangedEvent } from "./economy";
 import { checkRailMove, railMove, type RailRejection } from "./rail";
 import { nextRandom } from "./rng";
 import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
@@ -67,6 +68,8 @@ export type Action =
   | { readonly type: "holdPosition"; readonly unitId: string }
   | { readonly type: "shellFortification"; readonly unitId: string; readonly hex: Hex }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
+  | { readonly type: "buyUnit"; readonly cityId: string }
+  | { readonly type: "setProvinceSeat"; readonly cityId: string; readonly seat: boolean }
   | { readonly type: "setResearch"; readonly techId: string | null }
   | { readonly type: "endTurn" };
 
@@ -80,6 +83,7 @@ export type GameEvent =
   | TechResearchedEvent
   | FortificationChangedEvent
   | DepotEvent
+  | GoldChangedEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
 
@@ -109,6 +113,7 @@ export type ActionRejection =
   | ShellRejection
   | DepotRejection
   | RailRejection
+  | EconomyRejection
   | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
 
 export type ActionResult =
@@ -217,6 +222,16 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const city = { ...state.cities[action.cityId]!, producing: action.unitTypeId };
       return { ok: true, state: { ...state, cities: { ...state.cities, [city.id]: city } }, events: [] };
     }
+    case "buyUnit": {
+      const rejection = checkBuy(state, rules, action.cityId);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: buy(state, rules, action.cityId), events: [] };
+    }
+    case "setProvinceSeat": {
+      const rejection = checkProvinceSeat(state, action.cityId, action.seat);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: setProvinceSeat(state, action.cityId, action.seat), events: [] };
+    }
     case "setResearch": {
       const rejection = checkSetResearch(state, rules, action.techId);
       if (rejection) return reject(rejection);
@@ -317,7 +332,8 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     turn: wrapped ? state.turn + 1 : state.turn,
     railCapacityUsed: 0,
   };
-  const production = runProduction(passed, rules, next.id);
+  const income = collectIncome(passed, rules, next.id);
+  const production = runProduction(income.state, rules, next.id);
   const research = runResearch(production.state, rules, next.id);
-  return { state: research.state, events: [...production.events, ...research.events] };
+  return { state: research.state, events: [...income.events, ...production.events, ...research.events] };
 }

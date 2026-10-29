@@ -19,7 +19,7 @@ function row(units: readonly UnitSpec[], width = 10): GameState {
   ]);
   state = {
     ...state,
-    cities: { c1: { id: "c1", name: "A", ownerId: "p1", hex: col(0), capital: false, producing: null, progress: 0 } },
+    cities: { c1: { id: "c1", name: "A", ownerId: "p1", hex: col(0), capital: false, provinceSeat: false, producing: null, progress: 0 } },
   };
   for (const spec of units) state = placeUnit(state, rules, spec);
   return state;

@@ -31,6 +31,7 @@ describe("founding cities", () => {
       ownerId: "p1",
       hex: at(5, 3),
       capital: false,
+      provinceSeat: false,
       producing: null,
       progress: 0,
     });
