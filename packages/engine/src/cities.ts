@@ -1,6 +1,7 @@
 import { hexDistance, hexEquals, hexKey, hexNeighbors, hexToOffset, type Hex } from "./hex";
 import { getTile } from "./map";
 import { canFit, placeUnit, type GameRules, type GameState } from "./state";
+import { canBuildUnit, requiredTech } from "./technology";
 import { getUnitType, RuleError } from "./units";
 
 /** Terrain id of city tiles; movement and defense of a city come from this terrain (design doc 3.2). */
@@ -211,7 +212,8 @@ export function turnsToComplete(state: GameState, rules: GameRules, city: City):
 
 export type ProductionRejection =
   | { readonly ok: false; readonly reason: "unknown-city" | "not-your-city" }
-  | { readonly ok: false; readonly reason: "unknown-unit-type"; readonly unitTypeId: string };
+  | { readonly ok: false; readonly reason: "unknown-unit-type"; readonly unitTypeId: string }
+  | { readonly ok: false; readonly reason: "tech-missing"; readonly unitTypeId: string; readonly techId: string };
 
 export function checkSetProduction(
   state: GameState,
@@ -224,6 +226,9 @@ export function checkSetProduction(
   if (city.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-city" };
   if (unitTypeId !== null && !rules.units.unitTypes.some((t) => t.id === unitTypeId)) {
     return { ok: false, reason: "unknown-unit-type", unitTypeId };
+  }
+  if (unitTypeId !== null && !canBuildUnit(state, rules, city.ownerId, unitTypeId)) {
+    return { ok: false, reason: "tech-missing", unitTypeId, techId: requiredTech(rules, unitTypeId)!.id };
   }
   return null;
 }

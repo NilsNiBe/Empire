@@ -1,5 +1,6 @@
 import { addCity, checkCityTiles } from "./cities";
 import { offsetToHex } from "./hex";
+import { getTechnology } from "./technology";
 import { loadMap, type MapDefinition } from "./map";
 import { createGameState, placeUnit, type GameRules, type GameState, type Player } from "./state";
 import { RuleError, type Experience } from "./units";
@@ -11,7 +12,10 @@ export type ScenarioDefinition = {
   readonly mapId: string;
   /** Random seed; the same seed and actions always replay identically. */
   readonly seed?: number;
-  readonly players: readonly Player[];
+  readonly players: readonly (Player & {
+    /** Technologies known at the start. */
+    readonly technologies?: readonly string[];
+  })[];
   readonly units: readonly {
     readonly ownerId: string;
     readonly typeId: string;
@@ -57,6 +61,15 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
     });
   }
   checkCityTiles(state);
+  const research = Object.fromEntries(
+    def.players.map((p) => {
+      for (const t of p.technologies ?? []) {
+        if (!getTechnology(rules, t)) throw new RuleError(`Unknown technology "${t}" for player "${p.id}"`);
+      }
+      return [p.id, { known: [...(p.technologies ?? [])], current: null, progress: 0 }];
+    }),
+  );
+  state = { ...state, research };
   state = { ...state, nextCityId: def.cities.length + 1 };
   for (const u of def.units) {
     state = placeUnit(state, rules, {

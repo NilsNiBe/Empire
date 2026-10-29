@@ -1,4 +1,13 @@
-import { cityProduction, getUnitType, turnsToComplete, type City, type GameRules, type GameState } from "@empire/engine";
+import {
+  canBuildUnit,
+  cityProduction,
+  getUnitType,
+  requiredTech,
+  turnsToComplete,
+  type City,
+  type GameRules,
+  type GameState,
+} from "@empire/engine";
 
 type Props = {
   state: GameState;
@@ -63,11 +72,13 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction }:
             {rules.units.unitTypes.map((type) => {
               const needed = Math.max(0, type.productionCost - city.progress);
               const buildTurns = Math.max(1, Math.ceil(needed / production.total));
+              const locked = !canBuildUnit(state, rules, city.ownerId, type.id);
               return (
                 <li key={type.id}>
                   <button
                     type="button"
                     className={type.id === city.producing ? "build-option active" : "build-option"}
+                    disabled={locked}
                     onClick={(e) => {
                       onSetProduction(city.id, type.id);
                       // Keep Enter free for ending the turn.
@@ -76,7 +87,9 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction }:
                   >
                     <span>{type.name}</span>
                     <span className="muted">
-                      {type.productionCost} · {buildTurns} {buildTurns === 1 ? "turn" : "turns"}
+                      {locked
+                        ? `needs ${requiredTech(rules, type.id)?.name}`
+                        : `${type.productionCost} · ${buildTurns} ${buildTurns === 1 ? "turn" : "turns"}`}
                     </span>
                   </button>
                 </li>

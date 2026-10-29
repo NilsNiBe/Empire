@@ -1,12 +1,13 @@
-import type { GameState } from "@empire/engine";
+import { availableTechs, researchOf, type GameRules, type GameState } from "@empire/engine";
 
 type Props = {
   state: GameState;
+  rules: GameRules;
   playerColors: Readonly<Record<string, string>>;
   onEndTurn: () => void;
 };
 
-export function TurnBar({ state, playerColors, onEndTurn }: Props) {
+export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
   if (state.winnerId !== null) {
     const winner = state.players.find((p) => p.id === state.winnerId);
     return (
@@ -26,6 +27,8 @@ export function TurnBar({ state, playerColors, onEndTurn }: Props) {
   const readyUnits = Object.values(state.units).filter(
     (u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0,
   ).length;
+  const researchIdle =
+    researchOf(state, state.currentPlayerId).current === null && availableTechs(state, rules, state.currentPlayerId).length > 0;
   const idleCities = Object.values(state.cities).filter(
     (c) => c.ownerId === state.currentPlayerId && c.producing === null,
   ).length;
@@ -41,6 +44,7 @@ export function TurnBar({ state, playerColors, onEndTurn }: Props) {
         <div className="muted">
           {readyUnits} {readyUnits === 1 ? "unit" : "units"} can still move
         </div>
+        {researchIdle && <div className="turn-warning">No research chosen</div>}
         {idleCities > 0 && (
           <div className="turn-warning">
             {idleCities} {idleCities === 1 ? "city builds" : "cities build"} nothing

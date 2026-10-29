@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import combatRules from "@empire/data/combat.json";
 import cityRules from "@empire/data/cities.json";
+import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
 import { applyAction, type CombatEvent } from "./actions";
@@ -9,7 +10,7 @@ import { offsetToHex } from "./hex";
 import { loadMap } from "./map";
 import { createGameState, placeUnit, usedSpace, type GameRules, type GameState, type UnitSpec } from "./state";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules };
+const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules, technologies: technologyRules };
 const players = [
   { id: "p1", name: "Red" },
   { id: "p2", name: "Blue" },

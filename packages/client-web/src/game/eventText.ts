@@ -1,4 +1,4 @@
-import { getUnitType, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
+import { getTechnology, getUnitType, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
 import { describeCombat } from "./combatText";
 
 /** One-line summary of any game event; `before` is the state the action was made in. */
@@ -14,6 +14,8 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${cityName(before, event.cityId)} built ${getUnitType(rules.units, event.unitTypeId).name}.`;
     case "productionBlocked":
       return `${cityName(before, event.cityId)} finished ${getUnitType(rules.units, event.unitTypeId).name} but has no room (needs ${event.needed}, ${event.free} free).`;
+    case "techResearched":
+      return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
     case "playerDefeated":
       return event.cause === "capital-lost"
         ? `${playerName(before, event.playerId)} lost the capital and is defeated.`

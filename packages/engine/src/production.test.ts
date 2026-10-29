@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import combatRules from "@empire/data/combat.json";
 import cityRules from "@empire/data/cities.json";
+import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
@@ -12,7 +13,7 @@ import type { MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import { unitsAt, type GameRules, type GameState } from "./state";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules };
+const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules, technologies: technologyRules };
 const start = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
 const at = (col: number, row: number) => offsetToHex({ col, row });
 const REDHOLD = at(2, 1);
@@ -100,7 +101,7 @@ describe("city production", () => {
   });
 
   it("loses the work in progress when the city is captured", () => {
-    let state = play(start, [{ type: "endTurn" }, { type: "setProduction", cityId: "c4", unitTypeId: "tank" }]).state;
+    let state = play(start, [{ type: "endTurn" }, { type: "setProduction", cityId: "c4", unitTypeId: "cavalry" }]).state;
     // Blue collects production at the start of its next turn, then Red moves again.
     state = play(state, [...ROUND, { type: "endTurn" }]).state;
     expect(state.cities.c4!.progress).toBeGreaterThan(0);

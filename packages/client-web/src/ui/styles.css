@@ -391,3 +391,18 @@ body {
   align-items: center;
   margin-top: 16px;
 }
+
+.build-option:disabled {
+  color: #6b727b;
+  cursor: default;
+}
+
+.build-option:disabled:hover {
+  background: #22272e;
+}
+
+.panel > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}

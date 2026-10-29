@@ -1,0 +1,78 @@
+import {
+  availableTechs,
+  getTechnology,
+  getUnitType,
+  researchOf,
+  researchPerTurn,
+  turnsToResearch,
+  type GameRules,
+  type GameState,
+} from "@empire/engine";
+
+type Props = {
+  state: GameState;
+  rules: GameRules;
+  onSetResearch: (techId: string | null) => void;
+};
+
+/** Research of the player to move (design doc 13, phase 1: two to three technologies). */
+export function ResearchPanel({ state, rules, onSetResearch }: Props) {
+  const playerId = state.currentPlayerId;
+  const research = researchOf(state, playerId);
+  const current = research.current ? getTechnology(rules, research.current) : undefined;
+  const perTurn = researchPerTurn(state, rules, playerId);
+  const turns = turnsToResearch(state, rules, playerId);
+  const unitNames = (ids: readonly string[]) => ids.map((id) => getUnitType(rules.units, id).name).join(", ");
+  const options = availableTechs(state, rules, playerId);
+
+  return (
+    <details className="panel research-panel">
+      <summary>
+        Research: {current ? `${current.name} (${turns} ${turns === 1 ? "turn" : "turns"})` : "nothing"} · {perTurn}/turn
+      </summary>
+      {current ? (
+        <>
+          <div className="progress">
+            <div className="progress-fill" style={{ width: `${Math.min(100, (100 * research.progress) / current.cost)}%` }} />
+          </div>
+          <p className="muted">
+            {current.name}: {research.progress}/{current.cost}, unlocks {unitNames(current.unlocks)}
+          </p>
+        </>
+      ) : (
+        <p className="muted">{research.progress} points collected; they count towards the next technology.</p>
+      )}
+      {options.length > 0 ? (
+        <ul className="build-list">
+          {options.map((tech) => {
+            const needed = Math.max(0, tech.cost - research.progress);
+            const techTurns = perTurn > 0 ? Math.max(1, Math.ceil(needed / perTurn)) : null;
+            return (
+              <li key={tech.id}>
+                <button
+                  type="button"
+                  className={tech.id === research.current ? "build-option active" : "build-option"}
+                  onClick={(e) => {
+                    onSetResearch(tech.id);
+                    e.currentTarget.blur();
+                  }}
+                  title={`Unlocks ${unitNames(tech.unlocks)}`}
+                >
+                  <span>{tech.name}</span>
+                  <span className="muted">
+                    {tech.cost} · {techTurns === null ? "–" : `${techTurns} ${techTurns === 1 ? "turn" : "turns"}`}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="muted">Every technology is known.</p>
+      )}
+      {research.known.length > 0 && (
+        <p className="muted">Known: {research.known.map((id) => getTechnology(rules, id)?.name ?? id).join(", ")}</p>
+      )}
+    </details>
+  );
+}

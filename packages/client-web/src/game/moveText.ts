@@ -1,4 +1,7 @@
-import type { ActionRejection } from "@empire/engine";
+import { getTechnology, type ActionRejection } from "@empire/engine";
+import { rules } from "./content";
+
+const techName = (techId: string) => getTechnology(rules, techId)?.name ?? techId;
 
 /**
  * Player-facing explanation of why an action was rejected (design doc 11.2).
@@ -52,6 +55,14 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "There is already a city here.";
     case "too-close-to-city":
       return `Too close to another city: keep at least ${rejection.minDistance} hexes apart.`;
+    case "tech-missing":
+      return `Needs the technology ${techName(rejection.techId)}.`;
+    case "unknown-tech":
+      return `Unknown technology "${rejection.techId}".`;
+    case "already-known":
+      return "This technology is already known.";
+    case "prerequisites-missing":
+      return `Research ${rejection.missing.map(techName).join(", ")} first.`;
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

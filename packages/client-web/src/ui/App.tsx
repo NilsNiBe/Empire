@@ -28,6 +28,7 @@ import { GameCanvas } from "./GameCanvas";
 import { GroupPanel } from "./GroupPanel";
 import { HexDetail } from "./HexDetail";
 import { MovePanel } from "./MovePanel";
+import { ResearchPanel } from "./ResearchPanel";
 import { SavePanel } from "./SavePanel";
 import { TileInfo } from "./TileInfo";
 import { TurnBar } from "./TurnBar";
@@ -222,7 +223,7 @@ export function App() {
       <aside className="sidebar">
         <h1>Empire Reimagined</h1>
         <p className="muted">Engine v{ENGINE_VERSION}</p>
-        <TurnBar state={state} playerColors={mapDisplay.playerColors} onEndTurn={endTurn} />
+        <TurnBar state={state} rules={rules} playerColors={mapDisplay.playerColors} onEndTurn={endTurn} />
         <SavePanel
           platform={platform}
           state={state}
@@ -231,6 +232,9 @@ export function App() {
           onLoad={replaceGame}
           onNewGame={() => replaceGame(initialState)}
         />
+        {state.winnerId === null && (
+          <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
+        )}
         {eventLog && <p className="combat-log">{eventLog}</p>}
 
         {detailCity && (

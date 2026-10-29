@@ -16,6 +16,7 @@ import type { Hex } from "./hex";
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
 import { nextRandom } from "./rng";
 import type { GameRules, GameState } from "./state";
+import { checkSetResearch, runResearch, setResearch, type ResearchRejection, type TechResearchedEvent } from "./technology";
 import { getUnitType, type Unit } from "./units";
 import { applyVictoryRules, isDefeated, type GameWonEvent, type PlayerDefeatedEvent } from "./victory";
 
@@ -30,6 +31,7 @@ export type Action =
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
   | { readonly type: "foundCity"; readonly unitId: string; readonly name: string }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
+  | { readonly type: "setResearch"; readonly techId: string | null }
   | { readonly type: "endTurn" };
 
 /** What happened as a result of an action; plain data for logs and UI messages. */
@@ -39,6 +41,7 @@ export type GameEvent =
   | CityFoundedEvent
   | UnitProducedEvent
   | ProductionBlockedEvent
+  | TechResearchedEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
 
@@ -59,6 +62,7 @@ export type ActionRejection =
   | AttackRejection
   | ProductionRejection
   | FoundCityRejection
+  | ResearchRejection
   | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
 
 export type ActionResult =
@@ -115,6 +119,11 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       if (rejection) return reject(rejection);
       const city = { ...state.cities[action.cityId]!, producing: action.unitTypeId };
       return { ok: true, state: { ...state, cities: { ...state.cities, [city.id]: city } }, events: [] };
+    }
+    case "setResearch": {
+      const rejection = checkSetResearch(state, rules, action.techId);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: setResearch(state, action.techId), events: [] };
     }
     case "endTurn":
       return { ok: true, ...endTurn(state, rules) };
@@ -176,7 +185,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
   return { ok: true, state: { ...state, units, rngState: rng }, events: [event] };
 }
 
-/** Passes the turn to the next player, refreshes that player's units and runs their cities' production. */
+/** Passes the turn to the next player, refreshes that player's units and runs their production and research. */
 function endTurn(state: GameState, rules: GameRules): { state: GameState; events: readonly GameEvent[] } {
   // Defeated players are skipped; the turn counter advances whenever the order wraps around.
   let nextIndex = state.players.findIndex((p) => p.id === state.currentPlayerId);
@@ -199,5 +208,7 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     currentPlayerId: next.id,
     turn: wrapped ? state.turn + 1 : state.turn,
   };
-  return runProduction(passed, rules, next.id);
+  const production = runProduction(passed, rules, next.id);
+  const research = runResearch(production.state, rules, next.id);
+  return { state: research.state, events: [...production.events, ...research.events] };
 }

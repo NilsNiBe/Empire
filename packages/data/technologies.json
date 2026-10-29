@@ -1,0 +1,7 @@
+{
+  "technologies": [
+    { "id": "ballistics", "name": "Ballistics", "cost": 16, "requires": [], "unlocks": ["artillery"] },
+    { "id": "motorization", "name": "Motorization", "cost": 24, "requires": [], "unlocks": ["tank"] },
+    { "id": "heavy_armor", "name": "Heavy Armor", "cost": 36, "requires": ["motorization"], "unlocks": ["heavy_tank"] }
+  ]
+}
