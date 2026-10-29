@@ -34,6 +34,8 @@ export type Unit = {
   readonly typeId: string;
   readonly hex: Hex;
   readonly currentHp: number;
+  /** Movement points left this turn. */
+  readonly movesLeft: number;
   readonly experience: Experience;
 };
 

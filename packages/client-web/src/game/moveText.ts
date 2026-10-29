@@ -1,0 +1,21 @@
+import type { ActionRejection } from "@empire/engine";
+
+/** Player-facing explanation of why an action was rejected (design doc 11.2). */
+export function describeRejection(rejection: ActionRejection): string {
+  switch (rejection.reason) {
+    case "unknown-unit":
+      return "Unit no longer exists.";
+    case "off-map":
+      return "Outside the map.";
+    case "same-hex":
+      return "The unit is already here.";
+    case "unreachable":
+      return "No path: enemy units block every route.";
+    case "too-far":
+      return `Too far: needs ${rejection.cost} MP, ${rejection.movesLeft} left.`;
+    case "enemy-occupied":
+      return "Enemy units hold this hex.";
+    case "no-space":
+      return `Not enough space: needs ${rejection.needed}, ${rejection.free} free.`;
+  }
+}

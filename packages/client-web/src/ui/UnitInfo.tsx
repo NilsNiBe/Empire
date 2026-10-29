@@ -38,7 +38,9 @@ export function UnitInfo({ state, rules, unit, playerColor }: Props) {
           {type.range} {type.range === 1 ? "hex" : "hexes"}
         </dd>
         <dt>Movement</dt>
-        <dd>{type.movementPoints}</dd>
+        <dd>
+          {unit.movesLeft} / {type.movementPoints} MP
+        </dd>
         <dt>Supply / turn</dt>
         <dd>{type.supplyCost}</dd>
         <dt>Experience</dt>

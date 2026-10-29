@@ -32,6 +32,15 @@ export type MapClick = {
 export type MapRendererOptions = {
   onHoverHex?: (hex: Hex | null) => void;
   onClick?: (click: MapClick) => void;
+  /** Right click on a map hex (used for move orders). */
+  onSecondaryClick?: (hex: Hex) => void;
+};
+
+export type MoveOverlay = {
+  /** Hexes the selected unit can end its move on. */
+  readonly targets: readonly Hex[];
+  /** Previewed path including start and destination, or null. */
+  readonly path: readonly Hex[] | null;
 };
 
 export type MapRendererDisplay = {
@@ -50,22 +59,33 @@ export class MapRenderer {
   private readonly world = new Container();
   private readonly terrainLayer = new Graphics();
   private readonly riverLayer = new Graphics();
+  private readonly targetLayer = new Graphics();
   private readonly unitLayer = new Graphics();
   private readonly selectionLayer = new Graphics();
+  private readonly pathLayer = new Graphics();
   private readonly hoverLayer = new Graphics();
   private initialized = false;
   private destroyed = false;
   private hovered: Hex | null = null;
   private selection: Selection = null;
+  private moveOverlay: MoveOverlay = { targets: [], path: null };
   private drag: { lastX: number; lastY: number; distance: number } | null = null;
 
   constructor(
-    private readonly state: GameState,
+    private state: GameState,
     private readonly rules: GameRules,
     private readonly display: MapRendererDisplay,
     private readonly options: MapRendererOptions = {},
   ) {
-    this.world.addChild(this.terrainLayer, this.riverLayer, this.unitLayer, this.selectionLayer, this.hoverLayer);
+    this.world.addChild(
+      this.terrainLayer,
+      this.riverLayer,
+      this.targetLayer,
+      this.unitLayer,
+      this.selectionLayer,
+      this.pathLayer,
+      this.hoverLayer,
+    );
   }
 
   private get map(): GameMap {
@@ -94,9 +114,21 @@ export class MapRenderer {
     }
   }
 
+  /** Redraws units for a new state; the map itself is static and the camera is kept. */
+  setState(state: GameState): void {
+    this.state = state;
+    this.drawUnits();
+    this.drawSelection();
+  }
+
   setSelection(selection: Selection): void {
     this.selection = selection;
     this.drawSelection();
+  }
+
+  setMoveOverlay(overlay: MoveOverlay): void {
+    this.moveOverlay = overlay;
+    this.drawMoveOverlay();
   }
 
   private drawMap(): void {
@@ -167,6 +199,23 @@ export class MapRenderer {
           color: SELECTION_COLOR,
         });
       }
+    }
+  }
+
+  private drawMoveOverlay(): void {
+    const targets = this.targetLayer;
+    targets.clear();
+    for (const h of this.moveOverlay.targets) {
+      targets.poly(hexCorners(hexToPixel(h), HEX_SIZE - 2)).fill({ color: 0x9be7ff, alpha: 0.35 });
+    }
+
+    const path = this.pathLayer;
+    path.clear();
+    const points = this.moveOverlay.path?.map((h) => hexToPixel(h));
+    if (points && points.length > 1) {
+      path.poly(points.flatMap((p) => [p.x, p.y]), false).stroke({ width: 3, color: SELECTION_COLOR, alpha: 0.9 });
+      const end = points[points.length - 1]!;
+      path.circle(end.x, end.y, 5).fill(SELECTION_COLOR);
     }
   }
 
@@ -241,11 +290,16 @@ export class MapRenderer {
       const wasClick = this.drag !== null && this.drag.distance <= DRAG_THRESHOLD;
       this.drag = null;
       canvas.style.cursor = "";
-      if (wasClick && e.button === 0) {
+      if (!wasClick) return;
+      const hex = this.hexAt(e.offsetX, e.offsetY);
+      if (e.button === 0) {
         const p = this.screenToWorld(e.offsetX, e.offsetY);
-        this.options.onClick?.({ hex: this.hexAt(e.offsetX, e.offsetY), unitId: unitAtPoint(this.state, this.rules, p) });
+        this.options.onClick?.({ hex, unitId: unitAtPoint(this.state, this.rules, p) });
+      } else if (e.button === 2 && hex) {
+        this.options.onSecondaryClick?.(hex);
       }
     });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointercancel", () => {
       this.drag = null;
       canvas.style.cursor = "";

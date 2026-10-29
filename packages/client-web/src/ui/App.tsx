@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
-import { ENGINE_VERSION, unitsAt, type Hex } from "@empire/engine";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { applyAction, ENGINE_VERSION, moveTargets, planMove, unitsAt, type Hex } from "@empire/engine";
 import { initialState, mapDisplay, rules } from "../game/content";
+import { describeRejection } from "../game/moveText";
 import { selectedHex, type Selection } from "../game/selection";
-import type { MapClick } from "../render/MapRenderer";
+import type { MapClick, MoveOverlay } from "../render/MapRenderer";
 import { GameCanvas } from "./GameCanvas";
 import { HexDetail } from "./HexDetail";
+import { MovePanel } from "./MovePanel";
 import { TileInfo } from "./TileInfo";
 import { UnitInfo } from "./UnitInfo";
 
 export function App() {
-  const [state] = useState(initialState);
+  const [state, setState] = useState(initialState);
   const [hoveredHex, setHoveredHex] = useState<Hex | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -21,14 +24,43 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => setLastError(null), [selection]);
+
+  const selectedUnit = selection?.kind === "unit" ? state.units[selection.unitId] : undefined;
+  const detailHex = selectedHex(state, selection);
+
+  const movePlan = useMemo(
+    () => (selectedUnit && hoveredHex ? planMove(state, rules, selectedUnit.id, hoveredHex) : null),
+    [state, selectedUnit, hoveredHex],
+  );
+
+  const moveOverlay = useMemo<MoveOverlay>(
+    () => ({
+      targets: selectedUnit ? moveTargets(state, rules, selectedUnit.id).map((t) => t.hex) : [],
+      path: movePlan?.ok ? movePlan.path : null,
+    }),
+    [state, selectedUnit, movePlan],
+  );
+
   const handleMapClick = useCallback(({ hex, unitId }: MapClick) => {
     if (unitId) setSelection({ kind: "unit", unitId });
     else if (hex) setSelection({ kind: "hex", hex });
     else setSelection(null);
   }, []);
 
-  const detailHex = selectedHex(state, selection);
-  const selectedUnit = selection?.kind === "unit" ? state.units[selection.unitId] : undefined;
+  const handleSecondaryClick = useCallback(
+    (to: Hex) => {
+      if (!selectedUnit) return;
+      const result = applyAction(state, rules, { type: "moveUnit", unitId: selectedUnit.id, to });
+      if (result.ok) {
+        setState(result.state);
+        setLastError(null);
+      } else {
+        setLastError(describeRejection(result.rejection));
+      }
+    },
+    [state, selectedUnit],
+  );
 
   return (
     <div className="app">
@@ -37,8 +69,10 @@ export function App() {
         rules={rules}
         display={mapDisplay}
         selection={selection}
+        moveOverlay={moveOverlay}
         onHoverHex={setHoveredHex}
         onClick={handleMapClick}
+        onSecondaryClick={handleSecondaryClick}
       />
       <aside className="sidebar">
         <h1>Empire Reimagined</h1>
@@ -54,6 +88,7 @@ export function App() {
             onSelectUnit={(unitId) => setSelection({ kind: "unit", unitId })}
           />
         )}
+        {selectedUnit && <MovePanel unit={selectedUnit} plan={movePlan} lastError={lastError} />}
         {selectedUnit && (
           <UnitInfo
             state={state}
@@ -69,7 +104,10 @@ export function App() {
           playerColors={mapDisplay.playerColors}
           hex={hoveredHex ?? detailHex}
         />
-        <p className="muted hint">Click a unit or tile to select it, Esc to clear. Scroll to zoom, drag to pan.</p>
+        <p className="muted hint">
+          Left-click selects a unit or tile, right-click moves the selected unit, Esc clears. Scroll to zoom, drag to
+          pan.
+        </p>
       </aside>
     </div>
   );

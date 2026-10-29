@@ -132,3 +132,16 @@ body {
 .capitalize {
   text-transform: capitalize;
 }
+
+.panel p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.move-ok {
+  color: #9be7ff;
+}
+
+.move-blocked {
+  color: #ff8a80;
+}

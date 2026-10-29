@@ -96,6 +96,7 @@ export function placeUnit(state: GameState, rules: GameRules, spec: UnitSpec): G
     typeId: spec.typeId,
     hex: spec.hex,
     currentHp,
+    movesLeft: type.movementPoints,
     experience: spec.experience ?? "recruit",
   };
   return { ...state, units: { ...state.units, [unit.id]: unit }, nextUnitId: state.nextUnitId + 1 };
