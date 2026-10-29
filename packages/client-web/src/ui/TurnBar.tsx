@@ -1,4 +1,4 @@
-import { availableTechs, researchOf, type GameRules, type GameState } from "@empire/engine";
+import { availableTechs, researchOf, supplyDemand, supplyPool, type GameRules, type GameState } from "@empire/engine";
 
 type Props = {
   state: GameState;
@@ -42,6 +42,8 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
   ).length;
   const researchIdle =
     researchOf(state, state.currentPlayerId).current === null && availableTechs(state, rules, state.currentPlayerId).length > 0;
+  const pool = supplyPool(state, rules, state.currentPlayerId);
+  const demand = supplyDemand(state, rules, state.currentPlayerId);
   const idleCities = Object.values(state.cities).filter(
     (c) => c.ownerId === state.currentPlayerId && c.producing === null,
   ).length;
@@ -56,6 +58,9 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
         </div>
         <div className="muted">
           {readyUnits} {readyUnits === 1 ? "unit" : "units"} can still move
+        </div>
+        <div className={demand > pool ? "turn-warning" : "muted"}>
+          Supply {demand} / {pool}
         </div>
         {researchIdle && <div className="turn-warning">No research chosen</div>}
         {idleCities > 0 && (

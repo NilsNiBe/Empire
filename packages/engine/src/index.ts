@@ -18,6 +18,7 @@ export * from "./rng";
 export * from "./savegame";
 export * from "./scenario";
 export * from "./state";
+export * from "./supply";
 export * from "./technology";
 export * from "./terrain";
 export * from "./units";

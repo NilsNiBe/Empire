@@ -16,6 +16,7 @@ import {
 } from "@empire/engine";
 import combatRules from "@empire/data/combat.json";
 import cityRules from "@empire/data/cities.json";
+import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
@@ -40,6 +41,7 @@ const rules: GameRules = {
   combat: combatRules,
   cities: cityRules,
   technologies: technologyRules,
+  supply: supplyRules,
 };
 const SCENARIOS: Record<string, () => GameState> = {
   "test-scenario": () =>

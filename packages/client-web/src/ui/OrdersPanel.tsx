@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import {
+  checkBuildDepot,
   checkFortify,
   checkHold,
   checkShell,
@@ -43,6 +44,15 @@ export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props)
       key: "f",
       label: `Fortify (level ${fortificationLevel(state, unit.hex)} → ${fortificationLevel(state, unit.hex) + 1})`,
       action: { type: "fortify", unitId: unit.id },
+      problem: problem && describeRejection(problem),
+    });
+  }
+  if (type.canBuildDepot) {
+    const problem = checkBuildDepot(state, rules, unit.id);
+    orders.push({
+      key: "d",
+      label: "Build supply depot",
+      action: { type: "buildDepot", unitId: unit.id },
       problem: problem && describeRejection(problem),
     });
   }

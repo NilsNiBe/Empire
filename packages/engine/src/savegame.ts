@@ -8,7 +8,7 @@ import { ENGINE_VERSION } from "./version";
  * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
  * migration from the previous version to MIGRATIONS.
  */
-export const SAVE_FORMAT_VERSION = 7;
+export const SAVE_FORMAT_VERSION = 8;
 
 export type SaveGame = {
   readonly formatVersion: number;
@@ -42,6 +42,8 @@ const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Reco
   // v7 added fortifications and holding position.
   6: (raw) =>
     updateState(raw, (state) => ({ fortifications: {}, ...state, units: mapRecord(state.units, (u) => ({ holding: false, ...u })) })),
+  // v8 added supply and depots.
+  7: (raw) => updateState(raw, (state) => ({ depots: {}, ...state, units: mapRecord(state.units, (u) => ({ supply: "full", ...u })) })),
 };
 
 function updateState(raw: Record<string, unknown>, update: (state: Record<string, unknown>) => Record<string, unknown>) {

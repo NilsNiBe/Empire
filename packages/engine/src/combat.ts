@@ -25,7 +25,7 @@ export type CombatRules = FortificationRules & {
   readonly classModifiersPercent: Readonly<Record<string, Readonly<Record<string, number>>>>;
 };
 
-export type FactorKind = "strength" | "experience" | "terrain" | "fortification" | "position" | "targetClass";
+export type FactorKind = "strength" | "experience" | "terrain" | "fortification" | "position" | "supply" | "targetClass";
 export type Factor = { readonly kind: FactorKind; readonly multiplier: number };
 
 /** Base value, the multipliers applied to it, and the result. */
@@ -107,6 +107,7 @@ export function effectiveAttack(
   return combine(kind === "ranged" ? (type.rangedAttack ?? 0) : type.attack, [
     factor("strength", strengthFactor(rules, unit, hp)),
     factor("experience", experienceFactor(rules, unit)),
+    factor("supply", rules.supply.effects[unit.supply].attackPercent / 100),
     factor("targetClass", classModifier(rules, unit, target)),
   ]);
 }
@@ -119,6 +120,7 @@ export function effectiveDefense(state: GameState, rules: GameRules, unit: Unit,
     factor("terrain", 1 + (terrain?.defenseBonusPercent ?? 0) / 100),
     factor("fortification", 1 + fortificationPercent(state, rules, unit.hex) / 100),
     factor("position", 1 + (unit.holding ? rules.combat.holdPositionPercent : 0) / 100),
+    factor("supply", rules.supply.effects[unit.supply].defensePercent / 100),
     factor("experience", experienceFactor(rules, unit)),
   ]);
 }

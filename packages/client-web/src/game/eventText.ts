@@ -34,6 +34,10 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
         ? `Pioneers raised the fortification to level ${event.level}.`
         : `Artillery shelled a fortification down to level ${event.level}.`;
     }
+    case "depotBuilt":
+      return `${playerName(before, event.ownerId)} built a supply depot.`;
+    case "depotDestroyed":
+      return `A supply depot of ${playerName(before, event.ownerId)} was destroyed.`;
     case "techResearched":
       return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
     case "playerDefeated":

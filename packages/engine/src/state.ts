@@ -3,6 +3,7 @@ import { hexEquals, hexKey, type Hex } from "./hex";
 import { getTile, type GameMap } from "./map";
 import type { CombatRules } from "./combat";
 import type { HexKey } from "./hex";
+import type { SupplyRules } from "./supply";
 import type { PlayerResearch, TechnologyRules } from "./technology";
 import type { TerrainRules } from "./terrain";
 import { getUnitType, RuleError, type Experience, type Unit, type UnitRules } from "./units";
@@ -31,6 +32,8 @@ export type GameState = {
   readonly cities: Readonly<Record<string, City>>;
   /** Fortification level per hex (fortification.ts); missing hexes are unfortified. */
   readonly fortifications: Readonly<Record<HexKey, number>>;
+  /** Supply depots per hex with their owner (supply.ts). */
+  readonly depots: Readonly<Record<HexKey, string>>;
   /** Counter for deterministic unit ids ("u1", "u2", ...). */
   readonly nextUnitId: number;
   /** Counter for ids of founded cities ("c1", "c2", ...); ids taken by the scenario are skipped. */
@@ -56,12 +59,13 @@ export type GameRules = {
   readonly combat: CombatRules;
   readonly cities: CityRules;
   readonly technologies: TechnologyRules;
+  readonly supply: SupplyRules;
 };
 
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, fortifications: {}, nextUnitId: 1, nextCityId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, defeatedPlayerIds: [], winnerId: null };
+  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, defeatedPlayerIds: [], winnerId: null };
 }
 
 /** Units on a hex in stable order (by creation). */
@@ -136,6 +140,7 @@ export function placeUnit(state: GameState, rules: GameRules, spec: UnitSpec): G
     movesLeft: type.movementPoints,
     experience: spec.experience ?? "recruit",
     holding: false,
+    supply: "full",
   };
   return { ...state, units: { ...state.units, [unit.id]: unit }, nextUnitId: state.nextUnitId + 1 };
 }

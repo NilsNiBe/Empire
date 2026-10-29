@@ -42,6 +42,7 @@ import {
 } from "./fortification";
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
 import { nextRandom } from "./rng";
+import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
 import type { GameRules, GameState } from "./state";
 import { checkSetResearch, runResearch, setResearch, type ResearchRejection, type TechResearchedEvent } from "./technology";
 import { getUnitType, type Unit } from "./units";
@@ -60,6 +61,7 @@ export type Action =
   | { readonly type: "groupAttack"; readonly unitIds: readonly string[]; readonly hex: Hex }
   | { readonly type: "foundCity"; readonly unitId: string; readonly name: string }
   | { readonly type: "fortify"; readonly unitId: string }
+  | { readonly type: "buildDepot"; readonly unitId: string }
   | { readonly type: "holdPosition"; readonly unitId: string }
   | { readonly type: "shellFortification"; readonly unitId: string; readonly hex: Hex }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
@@ -75,6 +77,7 @@ export type GameEvent =
   | ProductionBlockedEvent
   | TechResearchedEvent
   | FortificationChangedEvent
+  | DepotEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
 
@@ -102,6 +105,7 @@ export type ActionRejection =
   | FortificationRejection
   | HoldRejection
   | ShellRejection
+  | DepotRejection
   | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
 
 export type ActionResult =
@@ -126,7 +130,7 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const plan = planMove(state, rules, action.unitId, action.to);
       if (!plan.ok) return reject(plan);
       const moved = { ...unit!, hex: action.to, movesLeft: unit!.movesLeft - plan.cost, holding: false };
-      return { ok: true, ...captureCity({ ...state, units: { ...state.units, [moved.id]: moved } }, moved.ownerId, action.to) };
+      return { ok: true, ...arrive({ ...state, units: { ...state.units, [moved.id]: moved } }, moved.ownerId, action.to) };
     }
     case "moveGroup": {
       if (action.unitIds.some((id) => state.units[id] && state.units[id].ownerId !== state.currentPlayerId)) {
@@ -139,7 +143,7 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
         const unit = units[move.unitId]!;
         units[move.unitId] = { ...unit, hex: action.to, movesLeft: unit.movesLeft - move.cost, holding: false };
       }
-      return { ok: true, ...captureCity({ ...state, units }, state.currentPlayerId, action.to) };
+      return { ok: true, ...arrive({ ...state, units }, state.currentPlayerId, action.to) };
     }
     case "attack": {
       const attacker = state.units[action.attackerId];
@@ -184,6 +188,11 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       if (rejection) return reject(rejection);
       return { ok: true, ...fortify(state, action.unitId) };
     }
+    case "buildDepot": {
+      const rejection = checkBuildDepot(state, rules, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...buildDepot(state, action.unitId) };
+    }
     case "holdPosition": {
       const rejection = checkHold(state, rules, action.unitId);
       if (rejection) return reject(rejection);
@@ -208,6 +217,13 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
     case "endTurn":
       return { ok: true, ...endTurn(state, rules) };
   }
+}
+
+/** Effects of ending a move on `h`: enemy cities are captured, enemy depots destroyed. */
+function arrive(state: GameState, playerId: string, h: Hex): { state: GameState; events: GameEvent[] } {
+  const capture = captureCity(state, playerId, h);
+  const depot = destroyDepot(capture.state, playerId, h);
+  return { state: depot.state, events: [...capture.events, ...depot.events] };
 }
 
 function reject(rejection: ActionRejection): ActionResult {
@@ -278,14 +294,16 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
   } while (isDefeated(state, state.players[nextIndex]!.id));
   const next = state.players[nextIndex]!;
 
+  // Supply and healing are settled once per full round (design doc 8.5).
+  const settled = wrapped ? applySupply(state, rules) : state;
   const units: Record<string, Unit> = {};
-  for (const unit of Object.values(state.units)) {
+  for (const unit of Object.values(settled.units)) {
     const movesLeft = unit.ownerId === next.id ? getUnitType(rules.units, unit.typeId).movementPoints : unit.movesLeft;
     units[unit.id] = { ...unit, movesLeft };
   }
 
   const passed: GameState = {
-    ...state,
+    ...settled,
     units,
     currentPlayerId: next.id,
     turn: wrapped ? state.turn + 1 : state.turn,

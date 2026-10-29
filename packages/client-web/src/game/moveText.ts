@@ -85,6 +85,10 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "No enemy units on this hex.";
     case "no-attackers":
       return "None of the selected units can strike this hex.";
+    case "cannot-build-depot":
+      return "Only pioneers can build supply depots.";
+    case "depot-exists":
+      return "There is already a depot here.";
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

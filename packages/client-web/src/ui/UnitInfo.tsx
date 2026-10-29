@@ -1,13 +1,15 @@
-import { getUnitType, type GameRules, type GameState, type Unit } from "@empire/engine";
+import { getUnitType, type GameRules, type GameState, type Unit, type UnitSupply } from "@empire/engine";
 
 type Props = {
   state: GameState;
   rules: GameRules;
   unit: Unit;
   playerColor: string | undefined;
+  /** Supply forecast for the next round end (own units only). */
+  next?: UnitSupply;
 };
 
-export function UnitInfo({ state, rules, unit, playerColor }: Props) {
+export function UnitInfo({ state, rules, unit, playerColor, next }: Props) {
   const type = getUnitType(rules.units, unit.typeId);
   const owner = state.players.find((p) => p.id === unit.ownerId)?.name ?? unit.ownerId;
 
@@ -29,6 +31,17 @@ export function UnitInfo({ state, rules, unit, playerColor }: Props) {
             <dd>Holding position</dd>
           </>
         )}
+        <dt>Supply</dt>
+        <dd>
+          <span className={`supply-${unit.supply}`}>{unit.supply}</span>
+          {next && (
+            <span className="muted">
+              {" "}
+              · next round {next.status} ({next.received}/{next.need}
+              {next.distance === null ? ", cut off" : `, ${next.distance} from network`})
+            </span>
+          )}
+        </dd>
         <dt>Class</dt>
         <dd className="capitalize">{type.targetClass}</dd>
         <dt>Attack</dt>

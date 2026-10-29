@@ -12,9 +12,10 @@ import {
   type DamageRange,
   type StrikeKind,
 } from "./combat";
-import { hexDistance, hexEquals, hexesInRange, hexNeighbors, type Hex } from "./hex";
+import { hexDistance, hexEquals, hexesInRange, hexKey, hexNeighbors, type Hex } from "./hex";
 import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
 import { getTile } from "./map";
+import { checkBuildDepot, supplyReport } from "./supply";
 import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
 import { availableTechs, canBuildUnit, researchOf } from "./technology";
@@ -114,9 +115,30 @@ function settlerAction(state: GameState, rules: GameRules, unit: Unit): Action |
   return site ? moveTowards(state, rules, unit, site) : null;
 }
 
-/** Pioneers work on the fortifications of the own city closest to the enemy. */
+/**
+ * Pioneers first extend supply towards units that are cut off (a depot at the
+ * edge of the network), otherwise fortify the own city closest to the enemy.
+ */
 function pioneerAction(state: GameState, rules: GameRules, unit: Unit): Action | null {
   const me = unit.ownerId;
+  const report = supplyReport(state, rules, me);
+  const cutOff = Object.values(state.units).filter(
+    (u) => u.ownerId === me && report.units[u.id]?.distance === null && getUnitType(rules.units, u.typeId).attack > 0,
+  );
+  const here = report.network.get(hexKey(unit.hex));
+  if (cutOff.length > 0 && here !== undefined) {
+    if (here >= rules.supply.supplyRange - 2 && !checkBuildDepot(state, rules, unit.id)) {
+      return { type: "buildDepot", unitId: unit.id };
+    }
+    // Walk towards the cut-off units without leaving the network, so the depot links up.
+    const front = minBy(cutOff, (u) => hexDistance(u.hex, unit.hex))!;
+    const closer = moveTargets(state, rules, unit.id).filter(
+      (r) => report.network.has(hexKey(r.hex)) && hexDistance(r.hex, front.hex) < hexDistance(unit.hex, front.hex),
+    );
+    const step = minBy(closer, (r) => hexDistance(r.hex, front.hex) * 100 + r.cost);
+    if (step) return { type: "moveUnit", unitId: unit.id, to: step.hex };
+  }
+
   const enemyCities = Object.values(state.cities).filter((c) => c.ownerId !== me);
   const exposure = (h: Hex) => Math.min(Infinity, ...enemyCities.map((c) => hexDistance(c.hex, h)));
   const site = minBy(

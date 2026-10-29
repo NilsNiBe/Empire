@@ -9,6 +9,7 @@ import {
 } from "@empire/engine";
 import combatRules from "@empire/data/combat.json";
 import cityRules from "@empire/data/cities.json";
+import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
@@ -18,7 +19,7 @@ import testScenario from "@empire/data/scenarios/test-scenario.json";
 /** Terrain rules plus client-only display fields from terrain.json. */
 export type TerrainDisplay = TerrainType & { readonly color: string };
 
-export const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules, technologies: technologyRules };
+export const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules, technologies: technologyRules, supply: supplyRules };
 
 export const terrainById: Readonly<Record<string, TerrainDisplay>> = Object.fromEntries(
   terrainRules.terrains.map((t) => [t.id, t]),

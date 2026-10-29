@@ -11,6 +11,8 @@ import {
   planGroupAttack,
   planGroupMove,
   setController,
+  supplyNetwork,
+  supplyReport,
   unitsAt,
   viewForPlayer,
   visibleHexes,
@@ -74,6 +76,11 @@ export function App() {
   const visible = useMemo(() => (viewerId ? visibleHexes(game, rules, viewerId) : null), [game, viewerId]);
   /** Hotseat: the next human must confirm before their side of the map is shown. */
   const [handoverTo, setHandoverTo] = useState<string | null>(null);
+  const [showSupply, setShowSupply] = useState(false);
+  const supplyOverlay = useMemo(
+    () => (showSupply && viewerId ? new Set(supplyNetwork(state, rules, viewerId).keys()) : null),
+    [showSupply, state, viewerId],
+  );
   const [hover, setHover] = useState<MapClick>(NO_HOVER);
   const [selection, setSelection] = useState<Selection>(null);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -280,6 +287,7 @@ export function App() {
         rules={rules}
         display={mapDisplay}
         fog={visible}
+        supplyOverlay={supplyOverlay}
         selection={selection}
         moveOverlay={moveOverlay}
         onHover={setHover}
@@ -313,6 +321,10 @@ export function App() {
         {state.winnerId === null && !aiToMove && (
           <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
         )}
+        <label className="map-option">
+          <input type="checkbox" checked={showSupply} onChange={(e) => setShowSupply(e.target.checked)} />
+          Show supply network
+        </label>
         {eventLog.length > 0 && (
           <ul className="combat-log">
             {eventLog.map((text, i) => (
@@ -387,7 +399,13 @@ export function App() {
           />
         )}
         {focusUnit && (
-          <UnitInfo state={state} rules={rules} unit={focusUnit} playerColor={mapDisplay.playerColors[focusUnit.ownerId]} />
+          <UnitInfo
+            state={state}
+            rules={rules}
+            unit={focusUnit}
+            playerColor={mapDisplay.playerColors[focusUnit.ownerId]}
+            next={focusUnit.ownerId === viewerId ? supplyReport(state, rules, focusUnit.ownerId).units[focusUnit.id] : undefined}
+          />
         )}
 
         <TileInfo state={state} rules={rules} playerColors={mapDisplay.playerColors} hex={hoveredHex ?? detailHex} />
@@ -398,7 +416,7 @@ export function App() {
           none = no movement points left. End a move in an undefended enemy city to capture it; the star marks a
           capital; taking the enemy capital wins the game. Click a city to choose what it builds; select settlers
           and press B to found a city. H holds position, F lets pioneers fortify, S lets artillery shell the hovered
-          fortification.
+          fortification, D builds a supply depot. Corner marks on units: amber = limited supply, red = none.
         </p>
       </aside>
     </div>

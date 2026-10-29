@@ -443,3 +443,23 @@ ul.combat-log li + li {
   padding-left: 20px;
   font-size: 13px;
 }
+
+.map-option {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.supply-full {
+  color: #8bc34a;
+}
+
+.supply-limited {
+  color: #ffb74d;
+}
+
+.supply-none {
+  color: #ff8a80;
+}

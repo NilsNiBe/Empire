@@ -1,4 +1,5 @@
 import type { Hex } from "./hex";
+import type { SupplyStatus } from "./supply";
 
 export type UnitType = {
   readonly id: string;
@@ -22,6 +23,8 @@ export type UnitType = {
   readonly productionCost: number;
   /** Pioneers: can build field fortifications. */
   readonly canFortify?: boolean;
+  /** Pioneers: can build supply depots. */
+  readonly canBuildDepot?: boolean;
   /** Settlers: can found a city and is used up doing so. */
   readonly foundsCity?: boolean;
 };
@@ -49,6 +52,8 @@ export type Unit = {
   readonly experience: Experience;
   /** Holding position (design doc 5.2): defense bonus until the unit moves or attacks. */
   readonly holding: boolean;
+  /** Supply status for this round (supply.ts), updated at the end of every round. */
+  readonly supply: SupplyStatus;
 };
 
 export class RuleError extends Error {

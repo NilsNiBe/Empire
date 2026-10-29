@@ -30,6 +30,8 @@ const CAPITAL_STAR_COLOR = 0xffd54a;
 const CITY_BAR_WIDTH = 26;
 const FOG_COLOR = 0x0b0e12;
 const FORT_COLOR = 0x6b5434;
+const SUPPLY_COLORS = { limited: 0xffb74d, none: 0xe74c3c } as const;
+const NETWORK_COLOR = 0xfff3b0;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -79,6 +81,7 @@ export class MapRenderer {
   private readonly riverLayer = new Graphics();
   private readonly cityLayer = new Graphics();
   private readonly fogLayer = new Graphics();
+  private readonly networkLayer = new Graphics();
   private readonly targetLayer = new Graphics();
   private readonly unitLayer = new Graphics();
   private readonly selectionLayer = new Graphics();
@@ -105,6 +108,7 @@ export class MapRenderer {
       this.riverLayer,
       this.cityLayer,
       this.fogLayer,
+      this.networkLayer,
       this.targetLayer,
       this.unitLayer,
       this.selectionLayer,
@@ -161,6 +165,16 @@ export class MapRenderer {
     }
   }
 
+  /** Marks hexes reached by the viewer's supply network; null hides the overlay. */
+  setSupplyOverlay(network: ReadonlySet<string> | null): void {
+    const g = this.networkLayer;
+    g.clear();
+    for (const key of network ?? []) {
+      const { x, y } = hexToPixel(parseHexKey(key));
+      g.circle(x, y + HEX_SIZE * 0.55, 2.2).fill({ color: NETWORK_COLOR, alpha: 0.9 });
+    }
+  }
+
   setSelection(selection: Selection): void {
     this.selection = selection;
     this.drawSelection();
@@ -195,6 +209,16 @@ export class MapRenderer {
   private drawCities(): void {
     const g = this.cityLayer;
     g.clear();
+    // Supply depots: a crate in the owner's color near the upper left edge.
+    for (const [key, ownerId] of Object.entries(this.state.depots)) {
+      const center = hexToPixel(parseHexKey(key));
+      const x = center.x - HEX_SIZE * 0.55;
+      const y = center.y - HEX_SIZE * 0.5;
+      g.rect(x, y, 9, 9)
+        .fill(this.display.playerColors[ownerId] ?? "#888888")
+        .stroke({ width: 1, color: 0x111111 });
+      g.moveTo(x, y).lineTo(x + 9, y + 9).moveTo(x + 9, y).lineTo(x, y + 9).stroke({ width: 1, color: 0x111111 });
+    }
     // Fortifications: one sandbag block per level along the lower left edge.
     for (const [key, level] of Object.entries(this.state.fortifications)) {
       const center = hexToPixel(parseHexKey(key));
@@ -262,6 +286,11 @@ export class MapRenderer {
           if (s.kind === "line") g.poly(s.points.flatMap((p) => [p.x, p.y]), false).stroke(line);
           else if (s.kind === "dot") g.circle(s.cx, s.cy, s.r).fill(0xffffff);
           else g.ellipse(s.cx, s.cy, s.rx, s.ry).stroke(line);
+        }
+
+        // Supply shortage: amber (limited) or red (none) corner at the lower left.
+        if (unit.supply !== "full") {
+          g.poly([x, y + box.height, x, y + box.height - 5, x + 5, y + box.height]).fill(SUPPLY_COLORS[unit.supply]);
         }
 
         const hpRatio = unit.currentHp / getUnitType(this.rules.units, unit.typeId).maxHp;

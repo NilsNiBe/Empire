@@ -9,6 +9,8 @@ type Props = {
   display: MapRendererDisplay;
   /** Hexes the viewer sees; everything else is shaded. Null shows the whole map. */
   fog: ReadonlySet<string> | null;
+  /** Hexes of the viewer's supply network to mark, or null. */
+  supplyOverlay: ReadonlySet<string> | null;
   selection: Selection;
   moveOverlay: MoveOverlay;
   onHover: (hover: MapClick) => void;
@@ -18,7 +20,7 @@ type Props = {
 };
 
 export function GameCanvas(props: Props) {
-  const { state, rules, display, fog, selection, moveOverlay } = props;
+  const { state, rules, display, fog, supplyOverlay, selection, moveOverlay } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<MapRenderer | null>(null);
   // Latest props for the renderer's callbacks and initial drawing, without recreating it.
@@ -33,6 +35,7 @@ export function GameCanvas(props: Props) {
       onSecondaryClick: (c) => latest.current.onSecondaryClick(c),
     });
     renderer.setFog(latest.current.fog);
+    renderer.setSupplyOverlay(latest.current.supplyOverlay);
     renderer.setSelection(latest.current.selection);
     renderer.setMoveOverlay(latest.current.moveOverlay);
     rendererRef.current = renderer;
@@ -45,6 +48,7 @@ export function GameCanvas(props: Props) {
 
   useEffect(() => rendererRef.current?.setState(state), [state]);
   useEffect(() => rendererRef.current?.setFog(fog), [fog]);
+  useEffect(() => rendererRef.current?.setSupplyOverlay(supplyOverlay), [supplyOverlay]);
   useEffect(() => rendererRef.current?.setSelection(selection), [selection]);
   useEffect(() => rendererRef.current?.setMoveOverlay(moveOverlay), [moveOverlay]);
 

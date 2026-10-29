@@ -1,0 +1,13 @@
+{
+  "citySupply": 8,
+  "capitalSupply": 12,
+  "supplyRange": 5,
+  "limitedFromPercent": 50,
+  "effects": {
+    "full": { "attackPercent": 100, "defensePercent": 100 },
+    "limited": { "attackPercent": 80, "defensePercent": 90 },
+    "none": { "attackPercent": 60, "defensePercent": 75 }
+  },
+  "healPerRound": 1,
+  "cityHealPerRound": 2
+}
