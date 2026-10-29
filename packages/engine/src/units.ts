@@ -21,6 +21,8 @@ export type UnitType = {
   readonly supplyCost: number;
   /** Production points a city needs to build one unit. */
   readonly productionCost: number;
+  /** Strategic resources the owner needs to build this type (resources.ts). */
+  readonly requiresResources?: readonly string[];
   /** Pioneers: can build field fortifications. */
   readonly canFortify?: boolean;
   /** Pioneers: can build supply depots. */

@@ -1,6 +1,7 @@
 import { hexDistance, hexEquals, hexKey, hexNeighbors, hexToOffset, type Hex } from "./hex";
 import { getTile } from "./map";
 import { canFit, placeUnit, type GameRules, type GameState } from "./state";
+import { missingResources } from "./resources";
 import { cityStability } from "./stability";
 import { canBuildUnit, requiredTech } from "./technology";
 import { getUnitType, RuleError } from "./units";
@@ -58,14 +59,23 @@ export type UnitProducedEvent = {
   readonly unitTypeId: string;
 };
 
-/** A finished unit waits because the city hex has no room; nothing is lost. */
-export type ProductionBlockedEvent = {
-  readonly type: "productionBlocked";
-  readonly cityId: string;
-  readonly unitTypeId: string;
-  readonly needed: number;
-  readonly free: number;
-};
+/** A finished unit waits because the city hex has no room or a resource is missing; nothing is lost. */
+export type ProductionBlockedEvent =
+  | {
+      readonly type: "productionBlocked";
+      readonly cause: "no-space";
+      readonly cityId: string;
+      readonly unitTypeId: string;
+      readonly needed: number;
+      readonly free: number;
+    }
+  | {
+      readonly type: "productionBlocked";
+      readonly cause: "resources";
+      readonly cityId: string;
+      readonly unitTypeId: string;
+      readonly missing: readonly string[];
+    };
 
 export type CityFoundedEvent = {
   readonly type: "cityFounded";
@@ -250,7 +260,8 @@ export function turnsToComplete(state: GameState, rules: GameRules, city: City):
 export type ProductionRejection =
   | { readonly ok: false; readonly reason: "unknown-city" | "not-your-city" }
   | { readonly ok: false; readonly reason: "unknown-unit-type"; readonly unitTypeId: string }
-  | { readonly ok: false; readonly reason: "tech-missing"; readonly unitTypeId: string; readonly techId: string };
+  | { readonly ok: false; readonly reason: "tech-missing"; readonly unitTypeId: string; readonly techId: string }
+  | { readonly ok: false; readonly reason: "resource-missing"; readonly unitTypeId: string; readonly missing: readonly string[] };
 
 export function checkSetProduction(
   state: GameState,
@@ -267,6 +278,8 @@ export function checkSetProduction(
   if (unitTypeId !== null && !canBuildUnit(state, rules, city.ownerId, unitTypeId)) {
     return { ok: false, reason: "tech-missing", unitTypeId, techId: requiredTech(rules, unitTypeId)!.id };
   }
+  const missing = unitTypeId === null ? [] : missingResources(state, rules, city.ownerId, unitTypeId);
+  if (missing.length > 0) return { ok: false, reason: "resource-missing", unitTypeId: unitTypeId!, missing };
   return null;
 }
 
@@ -289,7 +302,11 @@ export function runProduction(
     const unitTypeId = city.producing!;
     const cost = getUnitType(rules.units, unitTypeId).productionCost;
     let progress = city.progress + cityProduction(next, rules, city).total;
-    if (progress >= cost) {
+    const missing = progress >= cost ? missingResources(next, rules, playerId, unitTypeId) : [];
+    if (missing.length > 0) {
+      progress = cost;
+      events.push({ type: "productionBlocked", cause: "resources", cityId: city.id, unitTypeId, missing });
+    } else if (progress >= cost) {
       const fit = canFit(next, rules, unitTypeId, playerId, city.hex);
       if (fit.ok) {
         const unitId = `u${next.nextUnitId}`;
@@ -299,7 +316,7 @@ export function runProduction(
       } else {
         progress = cost;
         const { needed, free } = fit.reason === "no-space" ? fit : { needed: 0, free: 0 };
-        events.push({ type: "productionBlocked", cityId: city.id, unitTypeId, needed, free });
+        events.push({ type: "productionBlocked", cause: "no-space", cityId: city.id, unitTypeId, needed, free });
       }
     }
     next = { ...next, cities: { ...next.cities, [city.id]: { ...city, progress } } };

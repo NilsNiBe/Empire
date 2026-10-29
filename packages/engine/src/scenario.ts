@@ -69,6 +69,9 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
     });
   }
   checkCityTiles(state);
+  for (const id of Object.values(state.map.resources)) {
+    if (!rules.resources.resources.some((r) => r.id === id)) throw new RuleError(`Unknown resource "${id}" on map "${mapDef.id}"`);
+  }
   const research = Object.fromEntries(
     def.players.map((p) => {
       for (const t of p.technologies ?? []) {

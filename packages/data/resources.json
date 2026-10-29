@@ -1,0 +1,11 @@
+{
+  "resources": [
+    { "id": "horses", "name": "Horses", "kind": "strategic", "color": "#b07a3c" },
+    { "id": "iron", "name": "Iron", "kind": "strategic", "color": "#7d8a99" },
+    { "id": "oil", "name": "Oil", "kind": "strategic", "color": "#222222" },
+    { "id": "wine", "name": "Wine", "kind": "luxury", "color": "#8e2f6b" },
+    { "id": "spices", "name": "Spices", "kind": "luxury", "color": "#d98b1e" }
+  ],
+  "cityRadius": 1,
+  "luxuryStabilityBonus": 5
+}

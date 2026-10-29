@@ -5,6 +5,7 @@ import type { CombatRules } from "./combat";
 import type { EconomyRules } from "./economy";
 import type { HexKey } from "./hex";
 import type { RailProject } from "./infrastructure";
+import type { ResourceRules } from "./resources";
 import type { StabilityRules } from "./stability";
 import type { SupplyRules } from "./supply";
 import type { PlayerResearch, TechnologyRules } from "./technology";
@@ -72,6 +73,7 @@ export type GameRules = {
   readonly supply: SupplyRules;
   readonly economy: EconomyRules;
   readonly stability: StabilityRules;
+  readonly resources: ResourceRules;
 };
 
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {

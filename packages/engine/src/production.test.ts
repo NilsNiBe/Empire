@@ -91,7 +91,7 @@ describe("city production", () => {
 
     const result = play(state, ROUND);
     expect(result.events.filter((e) => e.type !== "budget")).toEqual([
-      { type: "productionBlocked", cityId: "c1", unitTypeId: "infantry", needed: 2, free: 0 },
+      { type: "productionBlocked", cause: "no-space", cityId: "c1", unitTypeId: "infantry", needed: 2, free: 0 },
     ]);
     expect(result.state.cities.c1!.progress).toBe(6);
   });

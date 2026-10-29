@@ -1,9 +1,11 @@
+import { resourceName } from "../game/moveText";
 import { LEVEL_COLORS, STABILITY_SOURCE_LABELS } from "../game/stabilityText";
 import {
   buyCost,
   canBuildUnit,
   checkBuy,
   cityStability,
+  missingResources,
   playerBudget,
   cityProduction,
   getUnitType,
@@ -126,7 +128,13 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
             {rules.units.unitTypes.map((type) => {
               const needed = Math.max(0, type.productionCost - city.progress);
               const buildTurns = Math.max(1, Math.ceil(needed / production.total));
-              const locked = !canBuildUnit(state, rules, city.ownerId, type.id);
+              const missing = missingResources(state, rules, city.ownerId, type.id);
+              const lockReason = !canBuildUnit(state, rules, city.ownerId, type.id)
+                ? requiredTech(rules, type.id)?.name
+                : missing.length > 0
+                  ? missing.map(resourceName).join(", ")
+                  : null;
+              const locked = lockReason !== null;
               return (
                 <li key={type.id}>
                   <button
@@ -142,7 +150,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
                     <span>{type.name}</span>
                     <span className="muted">
                       {locked
-                        ? `needs ${requiredTech(rules, type.id)?.name}`
+                        ? `needs ${lockReason}`
                         : `${type.productionCost} · ${buildTurns} ${buildTurns === 1 ? "turn" : "turns"}`}
                     </span>
                   </button>

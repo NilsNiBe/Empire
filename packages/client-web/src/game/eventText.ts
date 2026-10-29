@@ -1,4 +1,4 @@
-import { getTechnology, getUnitType, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
+import { getResource, getTechnology, getUnitType, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
 import { describeCombat } from "./combatText";
 
 /**
@@ -28,8 +28,12 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${playerName(before, event.ownerId)} founded ${event.name}.`;
     case "unitProduced":
       return `${cityName(before, event.cityId)} built ${getUnitType(rules.units, event.unitTypeId).name}.`;
-    case "productionBlocked":
-      return `${cityName(before, event.cityId)} finished ${getUnitType(rules.units, event.unitTypeId).name} but has no room (needs ${event.needed}, ${event.free} free).`;
+    case "productionBlocked": {
+      const unit = getUnitType(rules.units, event.unitTypeId).name;
+      return event.cause === "no-space"
+        ? `${cityName(before, event.cityId)} finished ${unit} but has no room (needs ${event.needed}, ${event.free} free).`
+        : `${cityName(before, event.cityId)} finished ${unit} but lacks ${event.missing.map((id) => getResource(rules, id)?.name ?? id).join(", ")}.`;
+    }
     case "fortificationChanged": {
       const unit = before.units[event.unitId];
       const built = unit !== undefined && getUnitType(rules.units, unit.typeId).canFortify === true;

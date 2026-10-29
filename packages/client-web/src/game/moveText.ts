@@ -1,7 +1,8 @@
-import { getTechnology, type ActionRejection } from "@empire/engine";
+import { getResource, getTechnology, type ActionRejection } from "@empire/engine";
 import { rules } from "./content";
 
 const techName = (techId: string) => getTechnology(rules, techId)?.name ?? techId;
+export const resourceName = (id: string) => getResource(rules, id)?.name ?? id;
 
 /**
  * Player-facing explanation of why an action was rejected (design doc 11.2).
@@ -113,6 +114,8 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return `At most ${rejection.max} projects can run at the same time.`;
     case "unknown-project":
       return "This project no longer exists.";
+    case "resource-missing":
+      return `Missing resources: ${rejection.missing.map(resourceName).join(", ")}.`;
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

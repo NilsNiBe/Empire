@@ -18,6 +18,7 @@ import { buyCost, checkBuy, playerBudget, treasury } from "./economy";
 import { planRailProject } from "./infrastructure";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
+import { missingResources } from "./resources";
 import { checkBuildDepot, supplyReport } from "./supply";
 import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
@@ -112,7 +113,9 @@ function productionAction(state: GameState, rules: GameRules): Action | null {
 /** What the AI (and a city governor) would build in `city` now. */
 export function chooseProduction(state: GameState, rules: GameRules, city: City): UnitType {
   const me = city.ownerId;
-  const buildable = rules.units.unitTypes.filter((t) => canBuildUnit(state, rules, me, t.id));
+  const buildable = rules.units.unitTypes.filter(
+    (t) => canBuildUnit(state, rules, me, t.id) && missingResources(state, rules, me, t.id).length === 0,
+  );
   const military = buildable.filter((t) => t.attack > 0);
   const settlers = buildable.find((t) => t.foundsCity);
   const fastest = minBy(military, (t) => t.productionCost)!;

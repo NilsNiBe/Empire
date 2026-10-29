@@ -8,17 +8,23 @@ import { offsetToHex, type Hex } from "./hex";
 import type { MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import { cityStability } from "./stability";
-import type { GameState } from "./state";
+import type { GameRules, GameState } from "./state";
 import { testRules as rules } from "./testing";
 
 const start = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
 const at = (col: number, row: number) => offsetToHex({ col, row });
+/** Without luxuries, so a disloyal city in debt stays in crisis while its loyalty slowly recovers. */
+const noLuxury: GameRules = { ...rules, resources: { ...rules.resources, luxuryStabilityBonus: 0 } };
 const ROUND: Action[] = [{ type: "endTurn" }, { type: "endTurn" }];
 
-function play(state: GameState, actions: readonly Action[]): { state: GameState; events: GameEvent[] } {
+function play(
+  state: GameState,
+  actions: readonly Action[],
+  withRules: GameRules = rules,
+): { state: GameState; events: GameEvent[] } {
   const events: GameEvent[] = [];
   for (const action of actions) {
-    const result = applyAction(state, rules, action);
+    const result = applyAction(state, withRules, action);
     if (!result.ok) throw new Error(`Rejected ${action.type}: ${result.rejection.reason}`);
     state = result.state;
     events.push(...result.events);
@@ -37,14 +43,15 @@ function captured(): GameState {
 
 describe("stability (design doc 10.5)", () => {
   it("is a visible sum of named parts", () => {
-    // Westford: base 60, garrison +10, 7 hexes from the capital: (7 - 3) × -3.
+    // Westford: base 60, garrison +10, 7 hexes from the capital: (7 - 3) × -3, wine nearby +5.
     expect(cityStability(start, rules, start.cities.c2!)).toMatchObject({
       parts: [
         { source: "base", amount: 60 },
         { source: "garrison", amount: 10 },
         { source: "distance", amount: -12 },
+        { source: "luxury", amount: 5 },
       ],
-      value: 58,
+      value: 63,
       level: { id: "content" },
     });
   });
@@ -61,17 +68,17 @@ describe("stability (design doc 10.5)", () => {
     // Deep in debt and without the garrison, the far-away captured city falls into crisis.
     const state = { ...captured(), treasury: { p1: -100, p2: 20 } };
     const crisis = teleport(state, "u15", at(10, 2));
-    const stability = cityStability(crisis, rules, crisis.cities.c4!);
+    const stability = cityStability(crisis, noLuxury, crisis.cities.c4!);
     expect(stability.level.id).toBe("crisis");
-    expect(cityProduction(crisis, rules, crisis.cities.c4!).total).toBe(0);
-    expect(playerBudget(crisis, rules, "p1").cities.find((c) => c.cityId === "c4")!.income).toBe(0);
+    expect(cityProduction(crisis, noLuxury, crisis.cities.c4!).total).toBe(0);
+    expect(playerBudget(crisis, noLuxury, "p1").cities.find((c) => c.cityId === "c4")!.income).toBe(0);
   });
 
   it("announces separation and then returns an ungarrisoned city in crisis to its original owner", () => {
     let state = teleport({ ...captured(), treasury: { p1: -100, p2: 20 } }, "u15", at(10, 2));
     const events: GameEvent[] = [];
     for (let round = 0; round < 3; round++) {
-      const result = play(state, ROUND);
+      const result = play(state, ROUND, noLuxury);
       state = { ...result.state, treasury: { ...result.state.treasury, p1: -100 } };
       events.push(...result.events);
     }

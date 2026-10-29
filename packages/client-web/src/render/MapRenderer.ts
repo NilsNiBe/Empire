@@ -259,6 +259,24 @@ export class MapRenderer {
         .stroke({ width: 1, color: 0x111111 });
       g.moveTo(x, y).lineTo(x + 9, y + 9).moveTo(x + 9, y).lineTo(x, y + 9).stroke({ width: 1, color: 0x111111 });
     }
+    // Resources: a diamond in the resource color with its initial, at the upper right.
+    for (const [key, resourceId] of Object.entries(this.map.resources)) {
+      const center = hexToPixel(parseHexKey(key));
+      const resource = this.rules.resources.resources.find((r) => r.id === resourceId);
+      const x = center.x + HEX_SIZE * 0.45;
+      const y = center.y - HEX_SIZE * 0.45;
+      g.poly([x, y - 6, x + 6, y, x, y + 6, x - 6, y])
+        .fill(resource?.color ?? "#888888")
+        .stroke({ width: 1, color: 0xffffff });
+      const letter = new Text({
+        text: (resource?.name ?? resourceId).charAt(0),
+        style: { fontFamily: "system-ui, sans-serif", fontSize: 7, fontWeight: "700", fill: 0xffffff },
+        resolution: 4,
+      });
+      letter.anchor.set(0.5, 0.5);
+      letter.position.set(x, y + 0.5);
+      this.cityLabels.addChild(letter);
+    }
     // Fortifications: one sandbag block per level along the lower left edge.
     for (const [key, level] of Object.entries(this.state.fortifications)) {
       const center = hexToPixel(parseHexKey(key));

@@ -17,6 +17,7 @@ export * from "./infrastructure";
 export * from "./map";
 export * from "./movement";
 export * from "./rail";
+export * from "./resources";
 export * from "./rng";
 export * from "./savegame";
 export * from "./scenario";

@@ -13,6 +13,8 @@ export type MapDefinition = {
   readonly rows: readonly string[];
   /** Each river is a list of edges; an edge separates two adjacent tiles. */
   readonly rivers: readonly (readonly (readonly [OffsetPair, OffsetPair])[])[];
+  /** Resource deposits on tiles. */
+  readonly resources?: readonly { readonly at: OffsetPair; readonly id: string }[];
   /** Each railway is a line of adjacent tiles. */
   readonly railways?: readonly (readonly OffsetPair[])[];
 };
@@ -34,6 +36,8 @@ export type GameMap = {
   readonly riverEdges: Readonly<Record<string, true>>;
   /** Track between adjacent hexes, keyed like riverEdges. */
   readonly railEdges: Readonly<Record<string, true>>;
+  /** Resource id per hex (resources.ts). */
+  readonly resources: Readonly<Record<string, string>>;
 };
 
 export class MapValidationError extends Error {
@@ -116,7 +120,14 @@ export function loadMap(def: MapDefinition, rules: TerrainRules): GameMap {
     }
   }
 
-  return { id: def.id, name: def.name, width: def.width, height: def.height, tiles, riverEdges, railEdges };
+  const resources: Record<string, string> = {};
+  for (const { at, id } of def.resources ?? []) {
+    const offset = { col: at[0], row: at[1] };
+    if (!inBounds(offset)) throw new MapValidationError(`Resource ${id} at [${at[0]},${at[1]}] is outside map "${def.id}"`);
+    resources[hexKey(offsetToHex(offset))] = id;
+  }
+
+  return { id: def.id, name: def.name, width: def.width, height: def.height, tiles, riverEdges, railEdges, resources };
 }
 
 export function isOnMap(map: GameMap, h: Hex): boolean {

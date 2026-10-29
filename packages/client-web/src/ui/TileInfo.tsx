@@ -1,6 +1,8 @@
 import {
   cityAt,
   fortificationLevel,
+  getResource,
+  hexKey,
   fortificationPercent,
   getTile,
   getUnitType,
@@ -33,6 +35,8 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
   const riverSides = hexNeighbors(hex).filter((n) => hasRiverBetween(state.map, hex, n)).length;
   const units = unitsAt(state, hex);
   const city = cityAt(state, hex);
+  const resourceId = state.map.resources[hexKey(hex)];
+  const resource = resourceId ? getResource(rules, resourceId) : undefined;
   const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? id;
 
   return (
@@ -53,6 +57,14 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
         <dd>{terrain?.moveCost}</dd>
         <dt>Defense bonus</dt>
         <dd>+{terrain?.defenseBonusPercent}%</dd>
+        {resource && (
+          <>
+            <dt>Resource</dt>
+            <dd>
+              {resource.name} <span className="muted">({resource.kind})</span>
+            </dd>
+          </>
+        )}
         {fortificationLevel(state, hex) > 0 && (
           <>
             <dt>Fortification</dt>
