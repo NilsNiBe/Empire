@@ -156,7 +156,7 @@ function bestAttack(state: GameState, rules: GameRules, unit: Unit): Action | nu
 
   let best: { action: Action; score: number } | null = null;
   for (const { target, kind } of candidates) {
-    const attack = effectiveAttack(rules, unit, unit.currentHp, kind).total;
+    const attack = effectiveAttack(rules, unit, target, unit.currentHp, kind).total;
     const strike = damageRange(rules, attack, effectiveDefense(state, rules, target).total, target.currentHp);
     const counterWith = counterKind(rules, unit, target, kind);
     const dealt = expected(strike);

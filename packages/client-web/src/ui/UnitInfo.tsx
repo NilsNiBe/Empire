@@ -23,6 +23,8 @@ export function UnitInfo({ state, rules, unit, playerColor }: Props) {
         <dd>
           {unit.currentHp} / {type.maxHp}
         </dd>
+        <dt>Class</dt>
+        <dd className="capitalize">{type.targetClass}</dd>
         <dt>Attack</dt>
         <dd>{type.attack}</dd>
         <dt>Defense</dt>

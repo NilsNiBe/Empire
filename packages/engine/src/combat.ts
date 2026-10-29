@@ -20,9 +20,11 @@ export type CombatRules = {
   readonly damageVariance: readonly { readonly delta: number; readonly chancePercent: number }[];
   /** Movement points a unit must have left to attack; attacking ends its turn. */
   readonly minMovesToAttack: number;
+  /** Attack modifier by attacker class, then target class; missing pairs are 100 %. */
+  readonly classModifiersPercent: Readonly<Record<string, Readonly<Record<string, number>>>>;
 };
 
-export type FactorKind = "strength" | "experience" | "terrain";
+export type FactorKind = "strength" | "experience" | "terrain" | "targetClass";
 export type Factor = { readonly kind: FactorKind; readonly multiplier: number };
 
 /** Base value, the multipliers applied to it, and the result. */
@@ -82,12 +84,29 @@ function experienceFactor(rules: GameRules, unit: Unit): number {
   return 1 + rules.combat.experienceBonusPercent[unit.experience] / 100;
 }
 
-/** Effective attack; `hp` overrides current HP (used for counterattacks after damage). */
-export function effectiveAttack(rules: GameRules, unit: Unit, hp = unit.currentHp, kind: StrikeKind = "melee"): CombatValue {
+/** Attack multiplier of `attacker` against `target` from their target classes. */
+export function classModifier(rules: GameRules, attacker: Unit, target: Unit): number {
+  const from = getUnitType(rules.units, attacker.typeId).targetClass;
+  const to = getUnitType(rules.units, target.typeId).targetClass;
+  return (rules.combat.classModifiersPercent[from]?.[to] ?? 100) / 100;
+}
+
+/**
+ * Effective attack of `unit` against `target`; `hp` overrides current HP (used for
+ * counterattacks after damage).
+ */
+export function effectiveAttack(
+  rules: GameRules,
+  unit: Unit,
+  target: Unit,
+  hp = unit.currentHp,
+  kind: StrikeKind = "melee",
+): CombatValue {
   const type = getUnitType(rules.units, unit.typeId);
   return combine(kind === "ranged" ? (type.rangedAttack ?? 0) : type.attack, [
     factor("strength", strengthFactor(rules, unit, hp)),
     factor("experience", experienceFactor(rules, unit)),
+    factor("targetClass", classModifier(rules, unit, target)),
   ]);
 }
 
@@ -196,7 +215,7 @@ export function counterKind(rules: GameRules, attacker: Unit, target: Unit, kind
 function previewStrike(state: GameState, rules: GameRules, attacker: Unit, target: Unit, kind: StrikeKind): AttackPreview {
   const attackerId = attacker.id;
   const targetId = target.id;
-  const attack = effectiveAttack(rules, attacker, attacker.currentHp, kind);
+  const attack = effectiveAttack(rules, attacker, target, attacker.currentHp, kind);
   const defense = effectiveDefense(state, rules, target);
   const damage = damageRange(rules, attack.total, defense.total, target.currentHp);
   const destroyChancePercent = damage.outcomes
@@ -228,20 +247,23 @@ export function counterDamage(
   targetHp: number,
   kind: StrikeKind = "melee",
 ): DamageRange {
-  const attack = effectiveAttack(rules, target, targetHp, kind);
+  const attack = effectiveAttack(rules, target, attacker, targetHp, kind);
   const defense = effectiveDefense(state, rules, attacker);
   return damageRange(rules, attack.total, defense.total, attacker.currentHp);
 }
 
-/** Enemy unit on `h` that is easiest to hit (lowest effective defense; ties by creation order). */
+/**
+ * Enemy unit on `h` that is easiest to hit: lowest effective defense divided by the
+ * attacker's class modifier against it (ties by creation order).
+ */
 export function autoTarget(state: GameState, rules: GameRules, attackerId: string, h: Hex): Unit | null {
   const attacker = state.units[attackerId];
   if (!attacker) return null;
-  let best: { unit: Unit; defense: number } | null = null;
+  let best: { unit: Unit; resistance: number } | null = null;
   for (const unit of unitsAt(state, h)) {
     if (unit.ownerId === attacker.ownerId) continue;
-    const defense = effectiveDefense(state, rules, unit).total;
-    if (!best || defense < best.defense) best = { unit, defense };
+    const resistance = effectiveDefense(state, rules, unit).total / classModifier(rules, attacker, unit);
+    if (!best || resistance < best.resistance) best = { unit, resistance };
   }
   return best?.unit ?? null;
 }

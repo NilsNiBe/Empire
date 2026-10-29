@@ -3,6 +3,8 @@ import type { Hex } from "./hex";
 export type UnitType = {
   readonly id: string;
   readonly name: string;
+  /** Target class for attack modifiers (design doc 6.4), e.g. infantry, armor. */
+  readonly targetClass: string;
   /** Internal space points occupied in a hex. Never depends on HP. */
   readonly spaceCost: number;
   readonly maxHp: number;

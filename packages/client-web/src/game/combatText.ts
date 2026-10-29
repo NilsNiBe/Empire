@@ -4,6 +4,7 @@ export const FACTOR_LABELS: Readonly<Record<FactorKind, string>> = {
   strength: "Strength (HP)",
   experience: "Experience",
   terrain: "Terrain",
+  targetClass: "Target class",
 };
 
 export function formatMultiplier(multiplier: number): string {

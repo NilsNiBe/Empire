@@ -1,12 +1,12 @@
 {
   "hexCapacity": 12,
   "unitTypes": [
-    { "id": "infantry", "name": "Infantry", "spaceCost": 2, "maxHp": 10, "attack": 6, "defense": 6, "range": 1, "movementPoints": 3, "sight": 2, "supplyCost": 1, "productionCost": 6 },
-    { "id": "pioneers", "name": "Pioneers", "spaceCost": 2, "maxHp": 8, "attack": 3, "defense": 4, "range": 1, "movementPoints": 3, "sight": 2, "supplyCost": 1, "productionCost": 6 },
-    { "id": "cavalry", "name": "Cavalry", "spaceCost": 3, "maxHp": 10, "attack": 7, "defense": 4, "range": 1, "movementPoints": 5, "sight": 3, "supplyCost": 2, "productionCost": 8 },
-    { "id": "artillery", "name": "Artillery", "spaceCost": 4, "maxHp": 10, "attack": 2, "defense": 3, "rangedAttack": 8, "range": 2, "movementPoints": 2, "sight": 2, "supplyCost": 2, "productionCost": 10 },
-    { "id": "tank", "name": "Tank", "spaceCost": 4, "maxHp": 12, "attack": 10, "defense": 8, "range": 1, "movementPoints": 5, "sight": 2, "supplyCost": 3, "productionCost": 12 },
-    { "id": "heavy_tank", "name": "Heavy Tank", "spaceCost": 6, "maxHp": 14, "attack": 12, "defense": 10, "range": 1, "movementPoints": 4, "sight": 2, "supplyCost": 3, "productionCost": 18 },
-    { "id": "settlers", "name": "Settlers", "spaceCost": 2, "maxHp": 6, "attack": 0, "defense": 2, "range": 1, "movementPoints": 2, "sight": 1, "supplyCost": 1, "productionCost": 10, "foundsCity": true }
+    { "id": "infantry", "name": "Infantry", "targetClass": "infantry", "spaceCost": 2, "maxHp": 10, "attack": 6, "defense": 6, "range": 1, "movementPoints": 3, "sight": 2, "supplyCost": 1, "productionCost": 6 },
+    { "id": "pioneers", "name": "Pioneers", "targetClass": "infantry", "spaceCost": 2, "maxHp": 8, "attack": 3, "defense": 4, "range": 1, "movementPoints": 3, "sight": 2, "supplyCost": 1, "productionCost": 6 },
+    { "id": "cavalry", "name": "Cavalry", "targetClass": "mounted", "spaceCost": 3, "maxHp": 10, "attack": 7, "defense": 4, "range": 1, "movementPoints": 5, "sight": 3, "supplyCost": 2, "productionCost": 8 },
+    { "id": "artillery", "name": "Artillery", "targetClass": "artillery", "spaceCost": 4, "maxHp": 10, "attack": 2, "defense": 3, "rangedAttack": 8, "range": 2, "movementPoints": 2, "sight": 2, "supplyCost": 2, "productionCost": 10 },
+    { "id": "tank", "name": "Tank", "targetClass": "armor", "spaceCost": 4, "maxHp": 12, "attack": 10, "defense": 8, "range": 1, "movementPoints": 5, "sight": 2, "supplyCost": 3, "productionCost": 12 },
+    { "id": "heavy_tank", "name": "Heavy Tank", "targetClass": "armor", "spaceCost": 6, "maxHp": 14, "attack": 12, "defense": 10, "range": 1, "movementPoints": 4, "sight": 2, "supplyCost": 3, "productionCost": 18 },
+    { "id": "settlers", "name": "Settlers", "targetClass": "civilian", "spaceCost": 2, "maxHp": 6, "attack": 0, "defense": 2, "range": 1, "movementPoints": 2, "sight": 1, "supplyCost": 1, "productionCost": 10, "foundsCity": true }
   ]
 }

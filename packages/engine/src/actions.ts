@@ -170,7 +170,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
 
   const strike = damageRange(
     rules,
-    effectiveAttack(rules, attacker, attacker.currentHp, kind).total,
+    effectiveAttack(rules, attacker, target, attacker.currentHp, kind).total,
     effectiveDefense(state, rules, target).total,
     target.currentHp,
   );
