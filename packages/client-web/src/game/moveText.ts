@@ -69,6 +69,8 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return `Out of range: ${rejection.distance} hexes, range ${rejection.range}.`;
     case "moved-this-turn":
       return "Artillery cannot fire after moving this turn.";
+    case "not-visible":
+      return "No unit or city of yours sees the target.";
     case "no-line-of-sight":
       return "No line of sight: mountains block the shot.";
     case "group-no-space":

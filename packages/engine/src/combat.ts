@@ -1,5 +1,6 @@
-import { hexDistance, hexLine, type Hex } from "./hex";
+import { hexDistance, type Hex } from "./hex";
 import { getTile } from "./map";
+import { canSee, lineOfSightBlocker } from "./vision";
 import { unitsAt, type GameRules, type GameState } from "./state";
 import { getUnitType, type Experience, type Unit } from "./units";
 
@@ -57,7 +58,7 @@ export type AttackPreview = {
 export type BombardRejection =
   | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "cannot-bombard" }
   | { readonly ok: false; readonly reason: "out-of-range"; readonly distance: number; readonly range: number }
-  | { readonly ok: false; readonly reason: "moved-this-turn" }
+  | { readonly ok: false; readonly reason: "moved-this-turn" | "not-visible" }
   | { readonly ok: false; readonly reason: "no-line-of-sight"; readonly blockedAt: Hex };
 
 export type AttackRejection =
@@ -146,17 +147,6 @@ export function previewAttack(
   return previewStrike(state, rules, state.units[attackerId]!, state.units[targetId]!, "melee");
 }
 
-/** First hex between `from` and `to` (both excluded) whose terrain blocks sight, or null for a clear line. */
-export function lineOfSightBlocker(state: GameState, rules: GameRules, from: Hex, to: Hex): Hex | null {
-  const between = hexLine(from, to).slice(1, -1);
-  return (
-    between.find((h) => {
-      const terrainId = getTile(state.map, h)?.terrainId;
-      return rules.terrain.terrains.find((t) => t.id === terrainId)?.blocksSight === true;
-    }) ?? null
-  );
-}
-
 /**
  * Whether `attacker` may bombard `target` (design doc 7.1): needs a ranged attack,
  * the target within range and in sight, and no movement this turn. Ignores whose turn it is.
@@ -173,6 +163,8 @@ export function checkBombard(state: GameState, rules: GameRules, attackerId: str
   if (attacker.movesLeft < type.movementPoints) return { ok: false, reason: "moved-this-turn" };
   const blockedAt = lineOfSightBlocker(state, rules, attacker.hex, target.hex);
   if (blockedAt) return { ok: false, reason: "no-line-of-sight", blockedAt };
+  // Fire needs a scouted target (design doc 7.1): some unit or city of the shooter must see it.
+  if (!canSee(state, rules, attacker.ownerId, target.hex)) return { ok: false, reason: "not-visible" };
   return null;
 }
 

@@ -18,6 +18,8 @@ export type CityRules = {
   readonly capitalResearch: number;
   /** Minimum hex distance between two cities when founding one. */
   readonly minCityDistance: number;
+  /** Hexes a city sees around itself. */
+  readonly citySight: number;
   /** Names offered for new cities, in order; see suggestCityName. */
   readonly cityNames: readonly string[];
 };

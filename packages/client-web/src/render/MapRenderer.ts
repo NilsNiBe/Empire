@@ -27,6 +27,7 @@ const MOVES_MARKER_COLOR = 0x9be7ff;
 const CITY_FRAME_WIDTH = 3;
 const CAPITAL_STAR_COLOR = 0xffd54a;
 const CITY_BAR_WIDTH = 26;
+const FOG_COLOR = 0x0b0e12;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -75,6 +76,7 @@ export class MapRenderer {
   private readonly terrainLayer = new Graphics();
   private readonly riverLayer = new Graphics();
   private readonly cityLayer = new Graphics();
+  private readonly fogLayer = new Graphics();
   private readonly targetLayer = new Graphics();
   private readonly unitLayer = new Graphics();
   private readonly selectionLayer = new Graphics();
@@ -100,6 +102,7 @@ export class MapRenderer {
       this.terrainLayer,
       this.riverLayer,
       this.cityLayer,
+      this.fogLayer,
       this.targetLayer,
       this.unitLayer,
       this.selectionLayer,
@@ -144,6 +147,16 @@ export class MapRenderer {
     this.drawCities();
     this.drawUnits();
     this.drawSelection();
+  }
+
+  /** Shades hexes outside `visible` (fog of war); null removes the fog. */
+  setFog(visible: ReadonlySet<string> | null): void {
+    const g = this.fogLayer;
+    g.clear();
+    if (!visible) return;
+    for (const tile of this.map.tiles) {
+      if (!visible.has(hexKey(tile.hex))) g.poly(hexCorners(hexToPixel(tile.hex))).fill({ color: FOG_COLOR, alpha: 0.38 });
+    }
   }
 
   setSelection(selection: Selection): void {

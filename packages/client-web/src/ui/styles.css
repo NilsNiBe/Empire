@@ -433,3 +433,7 @@ ul.combat-log li + li {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.handover-overlay {
+  background: #111418;
+}

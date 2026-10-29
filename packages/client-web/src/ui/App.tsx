@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   applyAction,
+  cityAt,
   ENGINE_VERSION,
   getUnitType,
   groupMoveTargets,
   isAiPlayer,
   nextAiAction,
-  setController,
   planGroupMove,
-  cityAt,
+  setController,
   unitsAt,
+  viewForPlayer,
+  visibleHexes,
   type Action,
   type ActionResult,
   type GameEvent,
@@ -29,6 +31,7 @@ import { CityPanel } from "./CityPanel";
 import { FoundCityPanel } from "./FoundCityPanel";
 import { GameCanvas } from "./GameCanvas";
 import { GroupPanel } from "./GroupPanel";
+import { HandoverScreen } from "./HandoverScreen";
 import { HexDetail } from "./HexDetail";
 import { MovePanel } from "./MovePanel";
 import { ResearchPanel } from "./ResearchPanel";
@@ -48,8 +51,22 @@ const LOG_LENGTH = 12;
 /** Host platform services (save storage, later e.g. Steam features). */
 const platform = createBrowserPlatform();
 
+/** The human whose view is shown: the one to move, or the one waiting while the AI plays. */
+function viewerOf(game: GameState): string | null {
+  const humans = game.players.filter((p) => p.controller !== "ai" && !game.defeatedPlayerIds.includes(p.id));
+  return (humans.find((p) => p.id === game.currentPlayerId) ?? humans[0])?.id ?? null;
+}
+
 export function App() {
-  const [state, setState] = useState(initialState);
+  /** The full game; only actions, saves and the AI see all of it. */
+  const [game, setGame] = useState(initialState);
+  /** Whose eyes the screen shows (fog of war); null when no human plays. */
+  const viewerId = viewerOf(game);
+  /** What the viewer knows: enemy units outside their vision are left out. Everything on screen uses this. */
+  const state = useMemo(() => (viewerId ? viewForPlayer(game, rules, viewerId) : game), [game, viewerId]);
+  const visible = useMemo(() => (viewerId ? visibleHexes(game, rules, viewerId) : null), [game, viewerId]);
+  /** Hotseat: the next human must confirm before their side of the map is shown. */
+  const [handoverTo, setHandoverTo] = useState<string | null>(null);
   const [hover, setHover] = useState<MapClick>(NO_HOVER);
   const [selection, setSelection] = useState<Selection>(null);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -59,14 +76,15 @@ export function App() {
 
   /** Replaces the whole game (load or new game) and clears all UI state tied to the old one. */
   const replaceGame = useCallback((next: GameState) => {
-    setState(next);
+    setGame(next);
+    setHandoverTo(null);
     setSelection(null);
     setHover(NO_HOVER);
     setEventLog([]);
     setLastError(null);
   }, []);
 
-  const aiToMove = state.winnerId === null && isAiPlayer(state, state.currentPlayerId);
+  const aiToMove = game.winnerId === null && isAiPlayer(game, game.currentPlayerId);
 
   /** Log texts for what an action did; `append` keeps earlier messages (used during AI turns). */
   const logEvents = useCallback((events: readonly GameEvent[], before: GameState, after: GameState, append: boolean) => {
@@ -86,30 +104,31 @@ export function App() {
   }, []);
 
   const endTurn = useCallback(() => {
-    if (aiToMove) return;
-    const result = applyAction(state, rules, { type: "endTurn" });
+    if (aiToMove || handoverTo) return;
+    const result = applyAction(game, rules, { type: "endTurn" });
     if (!result.ok) return;
-    setState(result.state);
+    setGame(result.state);
     setSelection(null);
     setEventLog([]);
-    logEvents(result.events, state, result.state, false);
+    logEvents(result.events, game, result.state, false);
     autosave(result.state);
-  }, [state, aiToMove, logEvents, autosave]);
+    if (!isAiPlayer(result.state, result.state.currentPlayerId)) setHandoverTo(result.state.currentPlayerId);
+  }, [game, aiToMove, handoverTo, logEvents, autosave]);
 
   // The AI plays one action per tick until its turn ends.
   useEffect(() => {
     if (!aiToMove) return;
     const timer = window.setTimeout(() => {
-      let result = applyAction(state, rules, nextAiAction(state, rules));
+      let result = applyAction(game, rules, nextAiAction(game, rules));
       // A rejected AI action would be an engine bug; end the turn rather than stall the game.
-      if (!result.ok) result = applyAction(state, rules, { type: "endTurn" });
+      if (!result.ok) result = applyAction(game, rules, { type: "endTurn" });
       if (!result.ok) return;
-      setState(result.state);
-      logEvents(result.events, state, result.state, true);
-      if (result.state.currentPlayerId !== state.currentPlayerId) autosave(result.state);
+      setGame(result.state);
+      logEvents(result.events, game, result.state, true);
+      if (result.state.currentPlayerId !== game.currentPlayerId) autosave(result.state);
     }, AI_STEP_MS);
     return () => window.clearTimeout(timer);
-  }, [state, aiToMove, logEvents, autosave]);
+  }, [game, aiToMove, logEvents, autosave]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -206,17 +225,17 @@ export function App() {
 
   const runAction = useCallback(
     (action: Action): ActionResult => {
-      const result = applyAction(state, rules, action);
+      const result = applyAction(game, rules, action);
       if (result.ok) {
-        setState(result.state);
+        setGame(result.state);
         setLastError(null);
-        logEvents(result.events, state, result.state, false);
+        logEvents(result.events, game, result.state, false);
       } else {
         setLastError(describeRejection(result.rejection, unitName));
       }
       return result;
     },
-    [state, unitName, logEvents],
+    [game, unitName, logEvents],
   );
 
   const handleSecondaryClick = useCallback(
@@ -248,6 +267,7 @@ export function App() {
         state={state}
         rules={rules}
         display={mapDisplay}
+        fog={visible}
         selection={selection}
         moveOverlay={moveOverlay}
         onHover={setHover}
@@ -255,6 +275,13 @@ export function App() {
         onDoubleClick={handleDoubleClick}
         onSecondaryClick={handleSecondaryClick}
       />
+      {handoverTo && game.winnerId === null && (
+        <HandoverScreen
+          playerName={game.players.find((p) => p.id === handoverTo)?.name ?? handoverTo}
+          color={mapDisplay.playerColors[handoverTo]}
+          onStart={() => setHandoverTo(null)}
+        />
+      )}
       {state.winnerId !== null && (
         <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(newGame(true))} />
       )}
@@ -264,12 +291,12 @@ export function App() {
         <TurnBar state={state} rules={rules} playerColors={mapDisplay.playerColors} onEndTurn={endTurn} />
         <SavePanel
           platform={platform}
-          state={state}
+          state={game}
           scenarioId={scenarioId}
           savesVersion={savesVersion}
           onLoad={replaceGame}
           onNewGame={(blueIsAi) => replaceGame(newGame(blueIsAi))}
-          onSetAi={(playerId, ai) => setState((s) => setController(s, playerId, ai ? "ai" : "human"))}
+          onSetAi={(playerId, ai) => setGame((g) => setController(g, playerId, ai ? "ai" : "human"))}
         />
         {state.winnerId === null && !aiToMove && (
           <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />

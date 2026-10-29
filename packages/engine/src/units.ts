@@ -13,6 +13,8 @@ export type UnitType = {
   /** Attack range in hexes; 1 means adjacent only. */
   readonly range: number;
   readonly movementPoints: number;
+  /** Hexes the unit sees around itself (vision.ts). */
+  readonly sight: number;
   readonly supplyCost: number;
   /** Production points a city needs to build one unit. */
   readonly productionCost: number;

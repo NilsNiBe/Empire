@@ -125,10 +125,10 @@ export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, o
       </div>
       <div className="new-game-row">
         <button type="button" className="secondary-button" onClick={() => newGame(true)}>
-          {confirming === "new-ai" ? "Click again to discard the current game" : "New game vs AI"}
+          {confirming === "new-ai" ? "Discard game?" : "New game vs AI"}
         </button>
         <button type="button" className="secondary-button" onClick={() => newGame(false)}>
-          {confirming === "new-hotseat" ? "Click again to discard the current game" : "New hotseat game"}
+          {confirming === "new-hotseat" ? "Discard game?" : "New hotseat game"}
         </button>
       </div>
     </details>

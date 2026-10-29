@@ -9,6 +9,8 @@ export type TerrainType = {
   readonly productionYield: number;
   /** Blocks lines of sight passing through the tile (design doc 7.1), e.g. mountains. */
   readonly blocksSight?: boolean;
+  /** Extra sight for units standing on this terrain (hills, mountains). */
+  readonly sightBonus?: number;
 };
 
 export type TerrainRules = {

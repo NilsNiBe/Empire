@@ -4,6 +4,7 @@
   "baseResearch": 2,
   "capitalResearch": 2,
   "minCityDistance": 3,
+  "citySight": 2,
   "cityNames": [
     "Northgate", "Ashford", "Millbrook", "Stonebridge", "Highmoor", "Lakeside", "Oakvale", "Riverton", "Fairhaven", "Greywall", "Kingsport", "Elmstead", "Brightwater", "Thornbury", "Windmere", "Copperhill"
   ]
