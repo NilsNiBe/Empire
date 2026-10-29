@@ -1,18 +1,33 @@
+import { effectTotal, type Effect } from "./effects";
 import type { GameRules, GameState } from "./state";
 
 /** A technology from packages/data/technologies.json. */
 export type Technology = {
   readonly id: string;
   readonly name: string;
+  /** 1-based index into TechnologyRules.epochs. */
+  readonly epoch: number;
   /** Research points needed. */
   readonly cost: number;
   /** Technologies that must be known first. */
   readonly requires: readonly string[];
   /** Unit types that can only be built once this technology is known. */
   readonly unlocks: readonly string[];
+  /** Permanent bonuses for the player who knows it (effects.ts). */
+  readonly effects?: readonly Effect[];
 };
 
-export type TechnologyRules = { readonly technologies: readonly Technology[] };
+export type TechnologyRules = {
+  /** Names of the historical epochs, in order. */
+  readonly epochs: readonly string[];
+  readonly technologies: readonly Technology[];
+};
+
+/** The latest epoch a player has reached through research (1 at the start). */
+export function playerEpoch(state: GameState, rules: GameRules, playerId: string): number {
+  const known = researchOf(state, playerId).known;
+  return Math.max(1, ...rules.technologies.technologies.filter((t) => known.includes(t.id)).map((t) => t.epoch));
+}
 
 /** Research status of one player. */
 export type PlayerResearch = {
@@ -55,9 +70,10 @@ export function canBuildUnit(state: GameState, rules: GameRules, playerId: strin
 
 /** Research points a player collects per turn: every owned city adds the base value, capitals more. */
 export function researchPerTurn(state: GameState, rules: GameRules, playerId: string): number {
+  const bonus = effectTotal(state, rules, playerId, "cityResearch");
   return Object.values(state.cities)
     .filter((c) => c.ownerId === playerId)
-    .reduce((sum, c) => sum + rules.cities.baseResearch + (c.capital ? rules.cities.capitalResearch : 0), 0);
+    .reduce((sum, c) => sum + rules.cities.baseResearch + (c.capital ? rules.cities.capitalResearch : 0) + bonus, 0);
 }
 
 /** Technologies the player could start now: not known, all prerequisites known. */

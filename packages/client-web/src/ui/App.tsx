@@ -10,6 +10,7 @@ import {
   nextAiAction,
   planGroupAttack,
   planGroupMove,
+  railCapacity,
   railCapacityLeft,
   railTargets,
   setController,
@@ -404,7 +405,7 @@ export function App() {
             <p className="muted">
               {hoverRail ? "Right-click to go by rail. " : "Violet hexes are reachable by rail. "}
               Uses the unit's whole turn (no attack afterwards). Capacity left this turn: {railCapacityLeft(state, rules)} of{" "}
-              {rules.terrain.railCapacityPerTurn} space points.
+              {railCapacity(state, rules, state.currentPlayerId)} space points.
             </p>
           </section>
         )}

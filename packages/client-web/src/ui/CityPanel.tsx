@@ -27,7 +27,13 @@ type Props = {
   onSetGovernor: (cityId: string, on: boolean) => void;
 };
 
-const SOURCE_LABELS = { base: "base", capital: "capital", terrain: "terrain", stability: "stability" } as const;
+const SOURCE_LABELS = {
+  base: "base",
+  capital: "capital",
+  terrain: "terrain",
+  technology: "technology",
+  stability: "stability",
+} as const;
 
 export function CityPanel({ state, rules, city, playerColors, onSetProduction, onBuy, onSetSeat, onSetGovernor }: Props) {
   const owner = state.players.find((p) => p.id === city.ownerId);

@@ -36,7 +36,7 @@ describe("technology data", () => {
     expect(validateTechnologyRules(rules)).toEqual([]);
     const broken: GameRules = {
       ...rules,
-      technologies: { technologies: [{ id: "x", name: "X", cost: 0, requires: ["y"], unlocks: ["dragon"] }] },
+      technologies: { epochs: ["Test"], technologies: [{ id: "x", name: "X", epoch: 1, cost: 0, requires: ["y"], unlocks: ["dragon"] }] },
     };
     expect(validateTechnologyRules(broken)).toEqual([
       "x: cost must be positive",
@@ -53,7 +53,13 @@ describe("research", () => {
   });
 
   it("offers only technologies whose prerequisites are known", () => {
-    expect(availableTechs(start, rules, "p1").map((t) => t.id)).toEqual(["ballistics", "motorization"]);
+    expect(availableTechs(start, rules, "p1").map((t) => t.id)).toEqual([
+      "ballistics",
+      "railway_engineering",
+      "banking",
+      "logistics",
+      "motorization",
+    ]);
     const rejected = applyAction(start, rules, { type: "setResearch", techId: "heavy_armor" });
     expect(rejected).toMatchObject({ ok: false, rejection: { reason: "prerequisites-missing", missing: ["motorization"] } });
     expect(applyAction(start, rules, { type: "setResearch", techId: "magic" })).toMatchObject({

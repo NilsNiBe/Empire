@@ -1,3 +1,4 @@
+import { effectTotal } from "./effects";
 import { hexesInRange, hexKey, hexLine, type Hex, type HexKey } from "./hex";
 import { getTile } from "./map";
 import type { GameRules, GameState } from "./state";
@@ -32,9 +33,10 @@ export function visibleHexes(state: GameState, rules: GameRules, playerId: strin
   const look = (from: Hex, sight: number) => {
     for (const h of hexesSeenFrom(state, rules, from, sight)) seen.add(hexKey(h));
   };
+  const bonus = effectTotal(state, rules, playerId, "sight");
   for (const unit of Object.values(state.units)) {
     if (unit.ownerId !== playerId) continue;
-    look(unit.hex, getUnitType(rules.units, unit.typeId).sight + (terrainOf(state, rules, unit.hex)?.sightBonus ?? 0));
+    look(unit.hex, getUnitType(rules.units, unit.typeId).sight + (terrainOf(state, rules, unit.hex)?.sightBonus ?? 0) + bonus);
   }
   for (const city of Object.values(state.cities)) {
     if (city.ownerId === playerId) look(city.hex, rules.cities.citySight);

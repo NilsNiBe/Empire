@@ -1,3 +1,4 @@
+import { effectTotal } from "./effects";
 import { hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { edgeKey } from "./map";
 import { canFit, unitsAt, type GameRules, type GameState } from "./state";
@@ -38,8 +39,13 @@ export function railNetworkFrom(state: GameState, playerId: string, from: Hex): 
   return seen;
 }
 
+/** Space points a player may move by rail per turn, including technology bonuses. */
+export function railCapacity(state: GameState, rules: GameRules, playerId: string): number {
+  return rules.terrain.railCapacityPerTurn + effectTotal(state, rules, playerId, "railCapacity");
+}
+
 export function railCapacityLeft(state: GameState, rules: GameRules): number {
-  return rules.terrain.railCapacityPerTurn - state.railCapacityUsed;
+  return railCapacity(state, rules, state.currentPlayerId) - state.railCapacityUsed;
 }
 
 export function checkRailMove(state: GameState, rules: GameRules, unitId: string, to: Hex): RailRejection | null {

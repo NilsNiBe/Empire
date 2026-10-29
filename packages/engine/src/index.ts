@@ -11,6 +11,7 @@ export * from "./ai";
 export * from "./cities";
 export * from "./combat";
 export * from "./economy";
+export * from "./effects";
 export * from "./fortification";
 export * from "./hex";
 export * from "./infrastructure";

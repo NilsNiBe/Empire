@@ -66,3 +66,9 @@ See design document ch. 13 (tactical depth, empire management, long-term strateg
 | 28 | Resources | resources.json: strategic horses, iron, oil and luxuries wine, spices; map deposits (test map: both sides get horses/iron/oil nearby, wine for Red, spices for Blue); access when the deposit is next to an own city or inside the own supply network and not held by enemy units; units require resources (cavalry horses, artillery iron, tank oil, heavy tank oil + iron), infantry needs none; setProduction rejects (resource-missing), finished units wait if access is lost (productionBlocked with cause); +5 stability per luxury; diamonds on the map, tile info, build list shows what is missing, resources in the turn bar; AI only builds what it can supply; save format v13 | Done |
 
 **Phase 3 complete.** Simplifications: one railway project type (no roads), governors use the AI's production choice, culture has no borders yet, resources are not traded.
+
+## Phase 4 – Long-term strategy (design doc 13)
+
+| # | Iteration | Acceptance | Status |
+|---|---|---|---|
+| 29 | Technology tree, epochs, effects | 12 technologies in 3 epochs (Industrial, Mechanized, Modern) with prerequisites; besides unit unlocks, data-driven effects (railCapacity, supplyRange, cityIncome, cityProduction, cityResearch, stability, adminStep, sight, healing) collected by effects.ts with their source and applied where the rules use them (rail, supply, healing, budget, production, research, stability, vision); epoch shown in the research summary, every technology lists what it gives | Done |

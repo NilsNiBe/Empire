@@ -1,3 +1,4 @@
+import { effectTotal } from "./effects";
 import { hexDistance, hexEquals, hexKey, hexNeighbors, hexToOffset, type Hex } from "./hex";
 import { getTile } from "./map";
 import { canFit, placeUnit, type GameRules, type GameState } from "./state";
@@ -228,7 +229,10 @@ export function suggestCityName(state: GameState, rules: GameRules): string {
   return rules.cities.cityNames.find((n) => !used.has(n)) ?? `City ${Object.keys(state.cities).length + 1}`;
 }
 
-export type ProductionPart = { readonly source: "base" | "capital" | "terrain" | "stability"; readonly amount: number };
+export type ProductionPart = {
+  readonly source: "base" | "capital" | "terrain" | "technology" | "stability";
+  readonly amount: number;
+};
 
 /** Production per turn with its sources, so the UI can explain the total (design doc 11.2). */
 export function cityProduction(
@@ -243,6 +247,8 @@ export function cityProduction(
     return sum + (rules.terrain.terrains.find((t) => t.id === tile?.terrainId)?.productionYield ?? 0);
   }, 0);
   if (terrain > 0) parts.push({ source: "terrain", amount: terrain });
+  const bonus = effectTotal(state, rules, city.ownerId, "cityProduction");
+  if (bonus > 0) parts.push({ source: "technology", amount: bonus });
   const gross = parts.reduce((sum, p) => sum + p.amount, 0);
   const lost = Math.ceil((gross * (100 - cityStability(state, rules, city).level.productionPercent)) / 100);
   if (lost > 0) parts.push({ source: "stability", amount: -lost });

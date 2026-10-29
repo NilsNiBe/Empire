@@ -1,3 +1,4 @@
+import { effectTotal } from "./effects";
 import { hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { stepCost } from "./movement";
 import type { GameRules, GameState } from "./state";
@@ -61,6 +62,7 @@ function spread(state: GameState, rules: GameRules, playerId: string, sources: r
   const frontier = [...cost.keys()];
   const done = new Set<HexKey>();
   const blocked = new Set(Object.values(state.units).filter((u) => u.ownerId !== playerId).map((u) => hexKey(u.hex)));
+  const range = rules.supply.supplyRange + effectTotal(state, rules, playerId, "supplyRange");
   while (frontier.length > 0) {
     let best = 0;
     for (let i = 1; i < frontier.length; i++) if (cost.get(frontier[i]!)! < cost.get(frontier[best]!)!) best = i;
@@ -74,7 +76,7 @@ function spread(state: GameState, rules: GameRules, playerId: string, sources: r
       const step = stepCost(state, rules, here, next);
       if (step === null) continue;
       const total = cost.get(key)! + step;
-      if (total > rules.supply.supplyRange) continue;
+      if (total > range) continue;
       if (total < (cost.get(nextKey) ?? Infinity)) {
         cost.set(nextKey, total);
         frontier.push(nextKey);
@@ -152,7 +154,10 @@ export function applySupply(state: GameState, rules: GameRules): GameState {
       const unit = units[unitId]!;
       const maxHp = getUnitType(rules.units, unit.typeId).maxHp;
       const inOwnCity = Object.values(state.cities).some((c) => c.ownerId === unit.ownerId && hexKey(c.hex) === hexKey(unit.hex));
-      const heal = supply.status === "full" ? (inOwnCity ? rules.supply.cityHealPerRound : rules.supply.healPerRound) : 0;
+      const heal =
+        supply.status === "full"
+          ? (inOwnCity ? rules.supply.cityHealPerRound : rules.supply.healPerRound) + effectTotal(state, rules, player.id, "healing")
+          : 0;
       units[unitId] = { ...unit, supply: supply.status, currentHp: Math.min(maxHp, unit.currentHp + heal) };
     }
   }

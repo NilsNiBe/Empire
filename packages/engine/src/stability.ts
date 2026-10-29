@@ -1,5 +1,6 @@
 import type { City } from "./cities";
 import { treasury } from "./economy";
+import { effectTotal } from "./effects";
 import { hexDistance, hexEquals } from "./hex";
 import { luxuryCount } from "./resources";
 import type { GameRules, GameState } from "./state";
@@ -43,7 +44,16 @@ export type StabilityRules = {
   readonly revoltBelowLoyalty: number;
 };
 
-export type StabilitySource = "base" | "capital" | "garrison" | "distance" | "loyalty" | "debt" | "culture" | "luxury";
+export type StabilitySource =
+  | "base"
+  | "capital"
+  | "garrison"
+  | "distance"
+  | "loyalty"
+  | "debt"
+  | "culture"
+  | "luxury"
+  | "technology";
 export type StabilityPart = { readonly source: StabilitySource; readonly amount: number };
 
 export type Stability = {
@@ -84,6 +94,8 @@ export function cityStability(state: GameState, rules: GameRules, city: City): S
   if (culture > 0) parts.push({ source: "culture", amount: culture });
   const luxuries = luxuryCount(state, rules, city.ownerId);
   if (luxuries > 0) parts.push({ source: "luxury", amount: luxuries * rules.resources.luxuryStabilityBonus });
+  const bonus = effectTotal(state, rules, city.ownerId, "stability");
+  if (bonus > 0) parts.push({ source: "technology", amount: bonus });
   const value = Math.max(0, Math.min(100, parts.reduce((sum, p) => sum + p.amount, 0)));
   return { parts, value, level: levelFor(rules, value) };
 }

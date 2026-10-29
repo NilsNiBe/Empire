@@ -1,7 +1,8 @@
+import { describeTechnology } from "../game/effectText";
 import {
   availableTechs,
   getTechnology,
-  getUnitType,
+  playerEpoch,
   researchOf,
   researchPerTurn,
   turnsToResearch,
@@ -15,20 +16,21 @@ type Props = {
   onSetResearch: (techId: string | null) => void;
 };
 
-/** Research of the player to move (design doc 13, phase 1: two to three technologies). */
+/** Research of the player to move: technology tree with epochs and effects (design doc 13, phase 4). */
 export function ResearchPanel({ state, rules, onSetResearch }: Props) {
   const playerId = state.currentPlayerId;
   const research = researchOf(state, playerId);
   const current = research.current ? getTechnology(rules, research.current) : undefined;
   const perTurn = researchPerTurn(state, rules, playerId);
   const turns = turnsToResearch(state, rules, playerId);
-  const unitNames = (ids: readonly string[]) => ids.map((id) => getUnitType(rules.units, id).name).join(", ");
+  const epoch = rules.technologies.epochs[playerEpoch(state, rules, playerId) - 1];
   const options = availableTechs(state, rules, playerId);
 
   return (
     <details className="panel research-panel">
       <summary>
-        Research: {current ? `${current.name} (${turns} ${turns === 1 ? "turn" : "turns"})` : "nothing"} · {perTurn}/turn
+        Research: {current ? `${current.name} (${turns} ${turns === 1 ? "turn" : "turns"})` : "nothing"} · {perTurn}/turn ·{" "}
+        {epoch}
       </summary>
       {current ? (
         <>
@@ -36,7 +38,7 @@ export function ResearchPanel({ state, rules, onSetResearch }: Props) {
             <div className="progress-fill" style={{ width: `${Math.min(100, (100 * research.progress) / current.cost)}%` }} />
           </div>
           <p className="muted">
-            {current.name}: {research.progress}/{current.cost}, unlocks {unitNames(current.unlocks)}
+            {current.name}: {research.progress}/{current.cost}, {describeTechnology(rules, current)}
           </p>
         </>
       ) : (
@@ -56,9 +58,11 @@ export function ResearchPanel({ state, rules, onSetResearch }: Props) {
                     onSetResearch(tech.id);
                     e.currentTarget.blur();
                   }}
-                  title={`Unlocks ${unitNames(tech.unlocks)}`}
+                  title={describeTechnology(rules, tech)}
                 >
-                  <span>{tech.name}</span>
+                  <span>
+                    {tech.name} <span className="muted">· {describeTechnology(rules, tech)}</span>
+                  </span>
                   <span className="muted">
                     {tech.cost} · {techTurns === null ? "–" : `${techTurns} ${techTurns === 1 ? "turn" : "turns"}`}
                   </span>
