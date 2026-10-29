@@ -1,0 +1,27 @@
+{
+  "id": "test-map",
+  "name": "Test Map",
+  "width": 15,
+  "height": 10,
+  "legend": "Rows use odd-r offset layout (odd rows shifted right). Symbols from terrain.json. Rivers are lists of edges between two adjacent tiles, each tile given as [col, row].",
+  "rows": [
+    "ff.....hh...dd.",
+    "f.C...hhm....dd",
+    "ff....hmm...ff.",
+    "...ss..m....ff.",
+    "..sss.......hh.",
+    "....d..m..hh...",
+    ".hh.dd.mm......",
+    ".hh..d.mm.ss.C.",
+    "......ff..sss..",
+    "ff...fff.....ff"
+  ],
+  "rivers": [
+    [
+      [[9, 0], [10, 0]], [[10, 0], [9, 1]], [[9, 1], [10, 1]], [[9, 1], [10, 2]], [[9, 2], [10, 2]],
+      [[10, 2], [9, 3]], [[9, 3], [10, 3]], [[9, 3], [10, 4]], [[9, 4], [10, 4]], [[10, 4], [9, 5]],
+      [[9, 5], [10, 5]], [[9, 5], [10, 6]], [[9, 6], [10, 6]], [[10, 6], [9, 7]], [[9, 7], [10, 7]],
+      [[9, 7], [10, 8]], [[9, 8], [10, 8]], [[10, 8], [9, 9]], [[9, 9], [10, 9]]
+    ]
+  ]
+}

@@ -1,10 +1,13 @@
 {
   "name": "@empire/engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Platform-independent rules engine. No DOM, no rendering, no runtime dependencies.",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@empire/data": "*"
   }
 }

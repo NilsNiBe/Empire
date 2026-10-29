@@ -6,4 +6,8 @@
  * data so that saves, replays and test fixtures can be shared with a future
  * implementation in another language.
  */
-export const ENGINE_VERSION = "0.1.0";
+export const ENGINE_VERSION = "0.2.0";
+
+export * from "./hex";
+export * from "./map";
+export * from "./terrain";
