@@ -25,7 +25,7 @@ is approved; each iteration ends with tests, an update of this file and a git co
 
 | # | Iteration | Acceptance | Status |
 |---|---|---|---|
-| 10 | Command group (design doc 4.2) | Select all own units of a hex, add/remove single units, combine units from several hexes; move together at the slowest unit's MP; destination must fit the whole group | Open |
+| 10 | Command group (design doc 4.2) | Double-click selects all own units of a hex, shift-click adds/removes units (map and detail view), groups across hexes; moveGroup: each unit pays its own path, all must arrive, destination must fit the whole group, all or nothing; rejections name every blocked unit | Done |
 | 11 | Save/load | Introduces the `platform` layer (IndexedDB in the browser) | Open |
 | 12 | Cities as objects | Owner, capture by entering, capital | Open |
 | 13 | Production | Cities build units over several turns | Open |

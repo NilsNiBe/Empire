@@ -1,30 +1,40 @@
-import type { MovePlan, Unit } from "@empire/engine";
+import type { GroupMovePlan, Unit } from "@empire/engine";
 import { describeRejection } from "../game/moveText";
 
 type Props = {
-  unit: Unit;
+  /** Units that receive the order: a single unit or a command group. */
+  units: readonly Unit[];
   /** Plan for the hovered hex, or null when nothing useful is hovered. */
-  plan: MovePlan | null;
+  plan: GroupMovePlan | null;
+  unitName: (unitId: string) => string;
   /** Why the hovered enemy cannot be attacked, if that is the case. */
   attackProblem: string | null;
   /** Explanation of the last rejected order, if any. */
   lastError: string | null;
 };
 
-export function MovePanel({ unit, plan, attackProblem, lastError }: Props) {
+export function MovePanel({ units, plan, unitName, attackProblem, lastError }: Props) {
+  const single = units.length === 1 ? units[0] : undefined;
   return (
     <section className="panel">
       <h2>Orders</h2>
       <p className="muted">
-        {unit.movesLeft} MP left. Right-click a blue hex to move, a red hex to attack.
+        {single ? `${single.movesLeft} MP left. ` : ""}Right-click a blue hex to move
+        {single ? ", a red hex to attack" : ""}.
       </p>
       {plan &&
         (plan.ok ? (
-          <p className="move-ok">
-            Cost {plan.cost} MP, {unit.movesLeft - plan.cost} left after the move.
-          </p>
+          single ? (
+            <p className="move-ok">
+              Cost {plan.moves[0]!.cost} MP, {single.movesLeft - plan.moves[0]!.cost} left after the move.
+            </p>
+          ) : (
+            <p className="move-ok">
+              Cost: {plan.moves.map((m) => `${unitName(m.unitId)} ${m.cost}`).join(", ")} MP.
+            </p>
+          )
         ) : (
-          plan.reason !== "same-hex" && <p className="move-blocked">{describeRejection(plan)}</p>
+          plan.reason !== "same-hex" && <p className="move-blocked">{describeRejection(plan, unitName)}</p>
         ))}
       {attackProblem && <p className="move-blocked">Cannot attack: {attackProblem}</p>}
       {lastError && <p className="move-blocked">Order rejected: {lastError}</p>}

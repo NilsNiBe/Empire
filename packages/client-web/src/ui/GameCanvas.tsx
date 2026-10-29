@@ -11,6 +11,7 @@ type Props = {
   moveOverlay: MoveOverlay;
   onHover: (hover: MapClick) => void;
   onClick: (click: MapClick) => void;
+  onDoubleClick: (click: MapClick) => void;
   onSecondaryClick: (click: MapClick) => void;
 };
 
@@ -26,6 +27,7 @@ export function GameCanvas(props: Props) {
     const renderer = new MapRenderer(latest.current.state, rules, display, {
       onHover: (h) => latest.current.onHover(h),
       onClick: (c) => latest.current.onClick(c),
+      onDoubleClick: (c) => latest.current.onDoubleClick(c),
       onSecondaryClick: (c) => latest.current.onSecondaryClick(c),
     });
     renderer.setSelection(latest.current.selection);

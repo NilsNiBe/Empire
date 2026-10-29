@@ -1,7 +1,10 @@
 import type { ActionRejection } from "@empire/engine";
 
-/** Player-facing explanation of why an action was rejected (design doc 11.2). */
-export function describeRejection(rejection: ActionRejection): string {
+/**
+ * Player-facing explanation of why an action was rejected (design doc 11.2).
+ * `unitName` resolves unit ids for group rejections that name a blocking unit.
+ */
+export function describeRejection(rejection: ActionRejection, unitName: (unitId: string) => string = (id) => id): string {
   switch (rejection.reason) {
     case "unknown-unit":
       return "Unit no longer exists.";
@@ -27,5 +30,13 @@ export function describeRejection(rejection: ActionRejection): string {
       return "This unit cannot attack.";
     case "not-enough-moves":
       return "No movement points left to attack.";
+    case "empty-group":
+      return "No units selected.";
+    case "mixed-owners":
+      return "Units of different players cannot move together.";
+    case "units-blocked":
+      return rejection.blocked.map((b) => `${unitName(b.unitId)}: ${describeRejection(b.problem, unitName)}`).join(" ");
+    case "group-no-space":
+      return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }
 }

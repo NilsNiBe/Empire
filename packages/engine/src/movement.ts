@@ -1,7 +1,7 @@
 import { hexEquals, hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { getTile, hasRiverBetween } from "./map";
-import { canFit, unitsAt, type GameRules, type GameState } from "./state";
-import type { Unit } from "./units";
+import { canFit, unitsAt, usedSpace, type GameRules, type GameState } from "./state";
+import { getUnitType, type Unit } from "./units";
 
 /**
  * Movement rules (design doc 3.4 and 5.1):
@@ -90,6 +90,11 @@ export function planMove(state: GameState, rules: GameRules, unitId: string, to:
     return fit.reason === "off-map" ? { ok: false, reason: "off-map" } : fit;
   }
 
+  return pathWithinMoves(state, rules, unit, to);
+}
+
+/** Cheapest path for `unit` to `to` within its movement points (no destination space check). */
+function pathWithinMoves(state: GameState, rules: GameRules, unit: Unit, to: Hex): MovePlan {
   const nodes = findPaths(state, rules, unit, Infinity);
   const target = nodes.get(hexKey(to));
   if (!target) return { ok: false, reason: "unreachable" };
@@ -97,6 +102,70 @@ export function planMove(state: GameState, rules: GameRules, unitId: string, to:
     return { ok: false, reason: "too-far", cost: target.cost, movesLeft: unit.movesLeft };
   }
   return { ok: true, path: buildPath(nodes, hexKey(to)), cost: target.cost };
+}
+
+export type UnitMove = { readonly unitId: string; readonly path: readonly Hex[]; readonly cost: number };
+
+/** Problem of a single unit that stops the whole group. */
+export type UnitMoveProblem = Exclude<MovePlan, { ok: true }>;
+export type BlockedUnit = { readonly unitId: string; readonly problem: UnitMoveProblem };
+
+export type GroupMovePlan =
+  | { readonly ok: true; readonly moves: readonly UnitMove[] }
+  | { readonly ok: false; readonly reason: "empty-group" | "mixed-owners" | "unknown-unit" | "off-map" | "same-hex" }
+  | { readonly ok: false; readonly reason: "enemy-occupied"; readonly occupantOwnerId: string }
+  /** Every unit that cannot reach the destination, so the UI can name all of them. */
+  | { readonly ok: false; readonly reason: "units-blocked"; readonly blocked: readonly BlockedUnit[] }
+  | { readonly ok: false; readonly reason: "group-no-space"; readonly needed: number; readonly free: number };
+
+/**
+ * Command group move (design doc 4.2): every unit takes its own cheapest path
+ * and pays its own cost, the destination must be reachable by every unit
+ * (so the slowest unit limits the group) and must have room for the whole
+ * group. All or nothing: if one unit cannot go, nobody moves.
+ */
+export function planGroupMove(state: GameState, rules: GameRules, unitIds: readonly string[], to: Hex): GroupMovePlan {
+  if (unitIds.length === 0) return { ok: false, reason: "empty-group" };
+  const units: Unit[] = [];
+  for (const id of new Set(unitIds)) {
+    const unit = state.units[id];
+    if (!unit) return { ok: false, reason: "unknown-unit" };
+    units.push(unit);
+  }
+  const ownerId = units[0]!.ownerId;
+  if (units.some((u) => u.ownerId !== ownerId)) return { ok: false, reason: "mixed-owners" };
+  if (!getTile(state.map, to)) return { ok: false, reason: "off-map" };
+
+  const enemy = unitsAt(state, to).find((u) => u.ownerId !== ownerId);
+  if (enemy) return { ok: false, reason: "enemy-occupied", occupantOwnerId: enemy.ownerId };
+
+  const movers = units.filter((u) => !hexEquals(u.hex, to));
+  if (movers.length === 0) return { ok: false, reason: "same-hex" };
+
+  // Group members already on the destination keep their place and are part of usedSpace.
+  const needed = movers.reduce((sum, u) => sum + getUnitType(rules.units, u.typeId).spaceCost, 0);
+  const free = rules.units.hexCapacity - usedSpace(state, rules, to);
+  if (needed > free) return { ok: false, reason: "group-no-space", needed, free };
+
+  const moves: UnitMove[] = [];
+  const blocked: BlockedUnit[] = [];
+  for (const unit of movers) {
+    const plan = pathWithinMoves(state, rules, unit, to);
+    if (plan.ok) moves.push({ unitId: unit.id, path: plan.path, cost: plan.cost });
+    else blocked.push({ unitId: unit.id, problem: plan });
+  }
+  if (blocked.length > 0) return { ok: false, reason: "units-blocked", blocked };
+  return { ok: true, moves };
+}
+
+/** Hexes the whole group can move to this turn (for a single unit this equals moveTargets). */
+export function groupMoveTargets(state: GameState, rules: GameRules, unitIds: readonly string[]): Hex[] {
+  const units = unitIds.map((id) => state.units[id]).filter((u): u is Unit => u !== undefined);
+  if (units.length === 0) return [];
+  // Hexes every unit can reach (its own hex counts with cost 0).
+  const reachable = units.map((unit) => new Set<HexKey>(findPaths(state, rules, unit, unit.movesLeft).keys()));
+  const common = [...reachable[0]!].filter((key) => reachable.every((set) => set.has(key)));
+  return common.map(parseHexKey).filter((h) => planGroupMove(state, rules, unitIds, h).ok);
 }
 
 /** All hexes the unit can end its move on this turn, with their cost. */

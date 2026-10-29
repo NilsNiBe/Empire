@@ -10,7 +10,7 @@ import {
   type GameState,
   type Hex,
 } from "@empire/engine";
-import { selectedHex, type Selection } from "../game/selection";
+import { selectedHex, selectedUnits, type Selection } from "../game/selection";
 import { layoutHexUnits, unitAtPoint } from "./hexUnits";
 import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
 import { footprintHeight, hpBarMetrics } from "./unitLayout";
@@ -28,21 +28,25 @@ export type MapClick = {
   readonly hex: Hex | null;
   /** Unit drawn under the pointer, if any. */
   readonly unitId: string | null;
+  /** Shift held: extend the selection instead of replacing it. */
+  readonly shiftKey: boolean;
 };
 
 export type MapRendererOptions = {
   /** Hovered hex and unit; hex is null outside the map. */
   onHover?: (hover: MapClick) => void;
   onClick?: (click: MapClick) => void;
+  /** Double click on a map hex (selects all own units there). */
+  onDoubleClick?: (click: MapClick) => void;
   /** Right click on a map hex (used for move and attack orders). */
   onSecondaryClick?: (click: MapClick) => void;
 };
 
 export type MoveOverlay = {
-  /** Hexes the selected unit can end its move on. */
+  /** Hexes the selected unit or group can end its move on. */
   readonly targets: readonly Hex[];
-  /** Previewed path including start and destination, or null. */
-  readonly path: readonly Hex[] | null;
+  /** Previewed paths (one per moving unit), each including start and destination. */
+  readonly paths: readonly (readonly Hex[])[];
   /** Adjacent enemy hexes the selected unit can attack. */
   readonly attackHexes: readonly Hex[];
   /** Unit that the previewed attack would hit. */
@@ -74,7 +78,7 @@ export class MapRenderer {
   private destroyed = false;
   private hovered: Hex | null = null;
   private selection: Selection = null;
-  private moveOverlay: MoveOverlay = { targets: [], path: null, attackHexes: [], targetUnitId: null };
+  private moveOverlay: MoveOverlay = { targets: [], paths: [], attackHexes: [], targetUnitId: null };
   private hoveredUnitId: string | null = null;
   private drag: { lastX: number; lastY: number; distance: number } | null = null;
 
@@ -196,15 +200,20 @@ export class MapRenderer {
   private drawSelection(): void {
     const g = this.selectionLayer;
     g.clear();
-    const h = selectedHex(this.state, this.selection);
-    if (!h) return;
-    const center = hexToPixel(h);
-    g.poly(hexCorners(center)).stroke({ width: 2, color: SELECTION_COLOR });
+    const focusHex = selectedHex(this.state, this.selection);
+    if (focusHex) g.poly(hexCorners(hexToPixel(focusHex))).stroke({ width: 2, color: SELECTION_COLOR });
 
-    if (this.selection?.kind === "unit") {
-      const unitId = this.selection.unitId;
-      const box = layoutHexUnits(this.state, this.rules, h).find((b) => b.id === unitId);
-      if (box) {
+    // Every member of the selection or command group gets its own frame.
+    const units = selectedUnits(this.state, this.selection);
+    const hexes = new Map(units.map((u) => [hexKey(u.hex), u.hex]));
+    const ids = new Set(units.map((u) => u.id));
+    for (const h of hexes.values()) {
+      const center = hexToPixel(h);
+      if (!focusHex || !hexEquals(h, focusHex)) {
+        g.poly(hexCorners(center)).stroke({ width: 1.5, color: SELECTION_COLOR, alpha: 0.6 });
+      }
+      for (const box of layoutHexUnits(this.state, this.rules, h)) {
+        if (!ids.has(box.id)) continue;
         const pad = 1.5;
         g.rect(center.x + box.x - pad, center.y + box.y - pad, box.width + 2 * pad, footprintHeight(box) + 2 * pad).stroke({
           width: 2,
@@ -229,8 +238,9 @@ export class MapRenderer {
 
     const path = this.pathLayer;
     path.clear();
-    const points = this.moveOverlay.path?.map((h) => hexToPixel(h));
-    if (points && points.length > 1) {
+    for (const hexPath of this.moveOverlay.paths) {
+      const points = hexPath.map((h) => hexToPixel(h));
+      if (points.length < 2) continue;
       path.poly(points.flatMap((p) => [p.x, p.y]), false).stroke({ width: 3, color: SELECTION_COLOR, alpha: 0.9 });
       const end = points[points.length - 1]!;
       path.circle(end.x, end.y, 5).fill(SELECTION_COLOR);
@@ -312,7 +322,7 @@ export class MapRenderer {
           canvas.style.cursor = "grabbing";
         }
       }
-      this.setHovered(this.hexAt(e.offsetX, e.offsetY), this.unitAt(e.offsetX, e.offsetY));
+      this.setHovered(this.hexAt(e.offsetX, e.offsetY), this.unitAt(e.offsetX, e.offsetY), e.shiftKey);
     });
 
     canvas.addEventListener("pointerup", (e) => {
@@ -320,16 +330,24 @@ export class MapRenderer {
       this.drag = null;
       canvas.style.cursor = "";
       if (!wasClick) return;
-      const click = { hex: this.hexAt(e.offsetX, e.offsetY), unitId: this.unitAt(e.offsetX, e.offsetY) };
+      const click = this.clickAt(e);
       if (e.button === 0) this.options.onClick?.(click);
       else if (e.button === 2 && click.hex) this.options.onSecondaryClick?.(click);
+    });
+    canvas.addEventListener("dblclick", (e) => {
+      const click = this.clickAt(e);
+      if (click.hex) this.options.onDoubleClick?.(click);
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointercancel", () => {
       this.drag = null;
       canvas.style.cursor = "";
     });
-    canvas.addEventListener("pointerleave", () => this.setHovered(null, null));
+    canvas.addEventListener("pointerleave", () => this.setHovered(null, null, false));
+  }
+
+  private clickAt(e: MouseEvent): MapClick {
+    return { hex: this.hexAt(e.offsetX, e.offsetY), unitId: this.unitAt(e.offsetX, e.offsetY), shiftKey: e.shiftKey };
   }
 
   private hexAt(x: number, y: number): Hex | null {
@@ -341,13 +359,13 @@ export class MapRenderer {
     return unitAtPoint(this.state, this.rules, this.screenToWorld(x, y));
   }
 
-  private setHovered(h: Hex | null, unitId: string | null): void {
+  private setHovered(h: Hex | null, unitId: string | null, shiftKey: boolean): void {
     const sameHex = h === null || this.hovered === null ? h === this.hovered : hexEquals(h, this.hovered);
     if (sameHex && unitId === this.hoveredUnitId) return;
     this.hovered = h;
     this.hoveredUnitId = unitId;
     if (!sameHex) this.drawHover();
-    this.options.onHover?.({ hex: h, unitId });
+    this.options.onHover?.({ hex: h, unitId, shiftKey });
   }
 }
 

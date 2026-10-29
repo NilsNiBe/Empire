@@ -1,6 +1,6 @@
 import { checkAttack, counterDamage, damageRange, effectiveAttack, effectiveDefense, pickOutcome, type AttackRejection } from "./combat";
 import type { Hex } from "./hex";
-import { planMove, type MovePlan } from "./movement";
+import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
 import { nextRandom } from "./rng";
 import type { GameRules, GameState } from "./state";
 import { getUnitType, type Unit } from "./units";
@@ -12,7 +12,8 @@ import { getUnitType, type Unit } from "./units";
  */
 export type Action =
   | { readonly type: "moveUnit"; readonly unitId: string; readonly to: Hex }
-  | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
+  | { readonly type: "moveGroup"; readonly unitIds: readonly string[]; readonly to: Hex }
+  | { readonly type: "attack";readonly attackerId: string; readonly targetId: string }
   | { readonly type: "endTurn" };
 
 /** What happened as a result of an action; plain data for logs and UI messages. */
@@ -29,6 +30,7 @@ export type GameEvent = {
 
 export type ActionRejection =
   | Extract<MovePlan, { ok: false }>
+  | Extract<GroupMovePlan, { ok: false }>
   | AttackRejection
   | { readonly ok: false; readonly reason: "not-your-unit" };
 
@@ -46,6 +48,19 @@ export function applyAction(state: GameState, rules: GameRules, action: Action):
       if (!plan.ok) return reject(plan);
       const moved = { ...unit!, hex: action.to, movesLeft: unit!.movesLeft - plan.cost };
       return { ok: true, state: { ...state, units: { ...state.units, [moved.id]: moved } }, events: [] };
+    }
+    case "moveGroup": {
+      if (action.unitIds.some((id) => state.units[id] && state.units[id].ownerId !== state.currentPlayerId)) {
+        return reject({ ok: false, reason: "not-your-unit" });
+      }
+      const plan = planGroupMove(state, rules, action.unitIds, action.to);
+      if (!plan.ok) return reject(plan);
+      const units = { ...state.units };
+      for (const move of plan.moves) {
+        const unit = units[move.unitId]!;
+        units[move.unitId] = { ...unit, hex: action.to, movesLeft: unit.movesLeft - move.cost };
+      }
+      return { ok: true, state: { ...state, units }, events: [] };
     }
     case "attack": {
       const attacker = state.units[action.attackerId];
