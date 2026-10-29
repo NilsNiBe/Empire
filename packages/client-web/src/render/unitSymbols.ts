@@ -1,9 +1,28 @@
-import type { Graphics } from "pixi.js";
+import type { Point } from "./layout";
 
-const LINE = { width: 1.2, color: 0xffffff };
+/**
+ * NATO-like unit type symbols as renderer-neutral geometry, so the Pixi map,
+ * the SVG detail view (and any future renderer) draw identical symbols.
+ */
+export type SymbolShape =
+  | { readonly kind: "line"; readonly points: readonly Point[] }
+  | { readonly kind: "dot"; readonly cx: number; readonly cy: number; readonly r: number }
+  | { readonly kind: "ring"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number };
 
-/** Draws a NATO-like type symbol inside the unit rectangle (x, y, w, h). */
-export function drawUnitSymbol(g: Graphics, typeId: string, x: number, y: number, w: number, h: number): void {
+/** HP bar fill color: green, yellow, red. */
+export function hpColor(ratio: number): string {
+  if (ratio > 0.66) return "#4caf50";
+  if (ratio > 0.33) return "#f1c40f";
+  return "#e74c3c";
+}
+
+/** Stroke width for symbol lines in a box of height `h`. */
+export function symbolStrokeWidth(h: number): number {
+  return Math.max(1, h * 0.12);
+}
+
+/** Shapes for the symbol of `typeId` inside the unit rectangle (x, y, w, h). */
+export function unitSymbolShapes(typeId: string, x: number, y: number, w: number, h: number): SymbolShape[] {
   const cx = x + w / 2;
   const cy = y + h / 2;
   // Inner frame keeps symbols off the border.
@@ -14,32 +33,40 @@ export function drawUnitSymbol(g: Graphics, typeId: string, x: number, y: number
 
   switch (typeId) {
     case "infantry":
-      g.moveTo(ix, iy).lineTo(ix + iw, iy + ih).moveTo(ix + iw, iy).lineTo(ix, iy + ih).stroke(LINE);
-      break;
+      return [
+        { kind: "line", points: [{ x: ix, y: iy }, { x: ix + iw, y: iy + ih }] },
+        { kind: "line", points: [{ x: ix + iw, y: iy }, { x: ix, y: iy + ih }] },
+      ];
     case "cavalry":
-      g.moveTo(ix, iy + ih).lineTo(ix + iw, iy).stroke(LINE);
-      break;
+      return [{ kind: "line", points: [{ x: ix, y: iy + ih }, { x: ix + iw, y: iy }] }];
     case "artillery":
-      g.circle(cx, cy, Math.min(w, h) * 0.18).fill(0xffffff);
-      break;
+      return [{ kind: "dot", cx, cy, r: Math.min(w, h) * 0.18 }];
     case "tank":
-      g.ellipse(cx, cy, iw / 2, ih / 2).stroke(LINE);
-      break;
+      return [{ kind: "ring", cx, cy, rx: iw / 2, ry: ih / 2 }];
     case "heavy_tank":
-      g.ellipse(cx, cy, iw / 2, ih / 2).stroke(LINE);
-      g.ellipse(cx, cy, iw * 0.3, ih * 0.25).stroke(LINE);
-      break;
+      return [
+        { kind: "ring", cx, cy, rx: iw / 2, ry: ih / 2 },
+        { kind: "ring", cx, cy, rx: iw * 0.3, ry: ih * 0.25 },
+      ];
     case "pioneers": {
       const top = cy - ih * 0.2;
       const bottom = cy + ih * 0.3;
-      g.moveTo(ix + iw * 0.1, bottom)
-        .lineTo(ix + iw * 0.1, top)
-        .lineTo(ix + iw * 0.9, top)
-        .lineTo(ix + iw * 0.9, bottom)
-        .moveTo(cx, top)
-        .lineTo(cx, bottom)
-        .stroke(LINE);
-      break;
+      const left = ix + iw * 0.1;
+      const right = ix + iw * 0.9;
+      return [
+        {
+          kind: "line",
+          points: [
+            { x: left, y: bottom },
+            { x: left, y: top },
+            { x: right, y: top },
+            { x: right, y: bottom },
+          ],
+        },
+        { kind: "line", points: [{ x: cx, y: top }, { x: cx, y: bottom }] },
+      ];
     }
+    default:
+      return [];
   }
 }

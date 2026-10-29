@@ -1,12 +1,10 @@
 // Dev tool: captures a screenshot of the running client for visual checks.
-// Usage: node scripts/screenshot.mjs [url] [outFile] [hoverX,hoverY] [wheelDeltaY]
-// A negative wheelDeltaY zooms in at the hover position.
+// Usage: node scripts/screenshot.mjs <url> <outFile> [step ...]
+// Steps run in order: move:x,y | click:x,y | wheel:deltaY | key:Name
+// Example: node scripts/screenshot.mjs http://localhost:5173 out.png move:300,250 wheel:-700 click:300,250
 import { chromium } from "playwright";
 
-const url = process.argv[2] ?? "http://localhost:5173";
-const outFile = process.argv[3] ?? "screenshot.png";
-const hover = process.argv[4]?.split(",").map(Number);
-const wheel = process.argv[5] ? Number(process.argv[5]) : 0;
+const [url = "http://localhost:5173", outFile = "screenshot.png", ...steps] = process.argv.slice(2);
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -16,11 +14,18 @@ page.on("console", (msg) => msg.type() === "error" && errors.push(msg.text()));
 
 await page.goto(url, { waitUntil: "networkidle" });
 await page.waitForTimeout(500);
-if (hover) {
-  await page.mouse.move(hover[0], hover[1]);
-  if (wheel) await page.mouse.wheel(0, wheel);
-  await page.waitForTimeout(200);
+
+for (const step of steps) {
+  const [action, arg = ""] = step.split(":");
+  const [a, b] = arg.split(",").map(Number);
+  if (action === "move") await page.mouse.move(a, b);
+  else if (action === "click") await page.mouse.click(a, b);
+  else if (action === "wheel") await page.mouse.wheel(0, a);
+  else if (action === "key") await page.keyboard.press(arg);
+  else throw new Error(`Unknown step "${step}"`);
+  await page.waitForTimeout(150);
 }
+
 await page.screenshot({ path: outFile });
 await browser.close();
 

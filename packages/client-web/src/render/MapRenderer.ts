@@ -9,19 +9,29 @@ import {
   type GameRules,
   type GameState,
   type Hex,
-  type Unit,
 } from "@empire/engine";
+import { selectedHex, type Selection } from "../game/selection";
+import { layoutHexUnits, unitAtPoint } from "./hexUnits";
 import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
-import { HP_BAR_GAP, HP_BAR_HEIGHT, layoutUnits } from "./unitLayout";
-import { drawUnitSymbol } from "./unitSymbols";
+import { footprintHeight, hpBarMetrics } from "./unitLayout";
+import { hpColor, symbolStrokeWidth, unitSymbolShapes } from "./unitSymbols";
 
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 3;
 /** Pointer travel (px) before a press counts as a drag instead of a click. */
 const DRAG_THRESHOLD = 4;
+const SELECTION_COLOR = 0xffd54a;
+
+export type MapClick = {
+  /** Clicked hex, or null when the click was outside the map. */
+  readonly hex: Hex | null;
+  /** Unit drawn under the pointer, if any. */
+  readonly unitId: string | null;
+};
 
 export type MapRendererOptions = {
   onHoverHex?: (hex: Hex | null) => void;
+  onClick?: (click: MapClick) => void;
 };
 
 export type MapRendererDisplay = {
@@ -41,10 +51,12 @@ export class MapRenderer {
   private readonly terrainLayer = new Graphics();
   private readonly riverLayer = new Graphics();
   private readonly unitLayer = new Graphics();
+  private readonly selectionLayer = new Graphics();
   private readonly hoverLayer = new Graphics();
   private initialized = false;
   private destroyed = false;
   private hovered: Hex | null = null;
+  private selection: Selection = null;
   private drag: { lastX: number; lastY: number; distance: number } | null = null;
 
   constructor(
@@ -53,7 +65,7 @@ export class MapRenderer {
     private readonly display: MapRendererDisplay,
     private readonly options: MapRendererOptions = {},
   ) {
-    this.world.addChild(this.terrainLayer, this.riverLayer, this.unitLayer, this.hoverLayer);
+    this.world.addChild(this.terrainLayer, this.riverLayer, this.unitLayer, this.selectionLayer, this.hoverLayer);
   }
 
   private get map(): GameMap {
@@ -82,6 +94,11 @@ export class MapRenderer {
     }
   }
 
+  setSelection(selection: Selection): void {
+    this.selection = selection;
+    this.drawSelection();
+  }
+
   private drawMap(): void {
     const g = this.terrainLayer;
     for (const tile of this.map.tiles) {
@@ -103,28 +120,52 @@ export class MapRenderer {
   private drawUnits(): void {
     const g = this.unitLayer;
     g.clear();
-    const byHex = new Map<string, Unit[]>();
-    for (const unit of Object.values(this.state.units)) {
-      const key = hexKey(unit.hex);
-      byHex.set(key, [...(byHex.get(key) ?? []), unit]);
-    }
+    const occupied = new Map<string, Hex>();
+    for (const unit of Object.values(this.state.units)) occupied.set(hexKey(unit.hex), unit.hex);
 
-    for (const units of byHex.values()) {
-      const center = hexToPixel(units[0]!.hex);
-      const items = units.map((u) => ({ id: u.id, spaceCost: getUnitType(this.rules.units, u.typeId).spaceCost }));
-      for (const box of layoutUnits(items)) {
+    const bar = hpBarMetrics();
+    for (const h of occupied.values()) {
+      const center = hexToPixel(h);
+      for (const box of layoutHexUnits(this.state, this.rules, h)) {
         const unit = this.state.units[box.id]!;
         const x = center.x + box.x;
         const y = center.y + box.y;
         g.rect(x, y, box.width, box.height)
           .fill(this.display.playerColors[unit.ownerId] ?? "#888888")
           .stroke({ width: 1, color: 0x111111 });
-        drawUnitSymbol(g, unit.typeId, x, y, box.width, box.height);
+
+        const line = { width: symbolStrokeWidth(box.height), color: 0xffffff };
+        for (const s of unitSymbolShapes(unit.typeId, x, y, box.width, box.height)) {
+          if (s.kind === "line") g.poly(s.points.flatMap((p) => [p.x, p.y]), false).stroke(line);
+          else if (s.kind === "dot") g.circle(s.cx, s.cy, s.r).fill(0xffffff);
+          else g.ellipse(s.cx, s.cy, s.rx, s.ry).stroke(line);
+        }
 
         const hpRatio = unit.currentHp / getUnitType(this.rules.units, unit.typeId).maxHp;
-        const barY = y + box.height + HP_BAR_GAP;
-        g.rect(x, barY, box.width, HP_BAR_HEIGHT).fill(0x222222);
-        g.rect(x, barY, box.width * hpRatio, HP_BAR_HEIGHT).fill(hpColor(hpRatio));
+        const barY = y + box.height + bar.gap;
+        g.rect(x, barY, box.width, bar.height).fill(0x222222);
+        g.rect(x, barY, box.width * hpRatio, bar.height).fill(hpColor(hpRatio));
+      }
+    }
+  }
+
+  private drawSelection(): void {
+    const g = this.selectionLayer;
+    g.clear();
+    const h = selectedHex(this.state, this.selection);
+    if (!h) return;
+    const center = hexToPixel(h);
+    g.poly(hexCorners(center)).stroke({ width: 2, color: SELECTION_COLOR });
+
+    if (this.selection?.kind === "unit") {
+      const unitId = this.selection.unitId;
+      const box = layoutHexUnits(this.state, this.rules, h).find((b) => b.id === unitId);
+      if (box) {
+        const pad = 1.5;
+        g.rect(center.x + box.x - pad, center.y + box.y - pad, box.width + 2 * pad, footprintHeight(box) + 2 * pad).stroke({
+          width: 2,
+          color: SELECTION_COLOR,
+        });
       }
     }
   }
@@ -134,8 +175,8 @@ export class MapRenderer {
     g.clear();
     if (this.hovered) {
       g.poly(hexCorners(hexToPixel(this.hovered)))
-        .fill({ color: 0xffffff, alpha: 0.15 })
-        .stroke({ width: 3, color: 0xffffff });
+        .fill({ color: 0xffffff, alpha: 0.12 })
+        .stroke({ width: 3, color: 0xffffff, alpha: 0.8 });
     }
   }
 
@@ -196,12 +237,19 @@ export class MapRenderer {
       this.setHovered(this.hexAt(e.offsetX, e.offsetY));
     });
 
-    const endDrag = () => {
+    canvas.addEventListener("pointerup", (e) => {
+      const wasClick = this.drag !== null && this.drag.distance <= DRAG_THRESHOLD;
       this.drag = null;
       canvas.style.cursor = "";
-    };
-    canvas.addEventListener("pointerup", endDrag);
-    canvas.addEventListener("pointercancel", endDrag);
+      if (wasClick && e.button === 0) {
+        const p = this.screenToWorld(e.offsetX, e.offsetY);
+        this.options.onClick?.({ hex: this.hexAt(e.offsetX, e.offsetY), unitId: unitAtPoint(this.state, this.rules, p) });
+      }
+    });
+    canvas.addEventListener("pointercancel", () => {
+      this.drag = null;
+      canvas.style.cursor = "";
+    });
     canvas.addEventListener("pointerleave", () => this.setHovered(null));
   }
 
@@ -217,12 +265,6 @@ export class MapRenderer {
     this.drawHover();
     this.options.onHoverHex?.(h);
   }
-}
-
-function hpColor(ratio: number): number {
-  if (ratio > 0.66) return 0x4caf50;
-  if (ratio > 0.33) return 0xf1c40f;
-  return 0xe74c3c;
 }
 
 function clamp(value: number, min: number, max: number): number {

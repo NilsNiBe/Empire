@@ -104,3 +104,31 @@ body {
 .unit-hp {
   font-variant-numeric: tabular-nums;
 }
+
+.sidebar {
+  overflow-y: auto;
+}
+
+.hex-detail {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  margin: 16px auto 0;
+}
+
+.detail-unit {
+  cursor: pointer;
+}
+
+.detail-unit:hover rect:first-of-type {
+  filter: brightness(1.2);
+}
+
+.panel h2 .swatch {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.capitalize {
+  text-transform: capitalize;
+}

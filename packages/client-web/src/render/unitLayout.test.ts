@@ -64,6 +64,16 @@ describe("layoutUnits", () => {
     expect(alone.width * alone.height).toBeCloseTo(area("u1"));
   });
 
+  it("scales uniformly for larger hex sizes", () => {
+    const items = toItems([2, 3, 6]);
+    const base = layoutUnits(items);
+    const big = layoutUnits(items, 96);
+    big.forEach((b, i) => {
+      expect(b.x).toBeCloseTo(base[i]!.x * 3);
+      expect(b.width).toBeCloseTo(base[i]!.width * 3);
+    });
+  });
+
   it("is deterministic and places larger units first", () => {
     const items = toItems([2, 4, 2, 6]);
     expect(layoutUnits(items)).toEqual(layoutUnits(items));
