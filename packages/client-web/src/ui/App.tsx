@@ -241,7 +241,8 @@ export function App() {
         <p className="muted hint">
           Left-click selects, shift-click adds or removes a unit, double-click selects all your units on a hex.
           Right-click moves the selection or attacks an adjacent enemy with a single unit. Esc clears, Enter ends the
-          turn. Scroll to zoom, drag to pan.
+          turn. Scroll to zoom, drag to pan. Unit dots: green = full movement points, orange = partly used, none = no
+          movement points left.
         </p>
       </aside>
     </div>
