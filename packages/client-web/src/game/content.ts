@@ -1,6 +1,8 @@
 import {
   loadScenario,
+  setController,
   type GameRules,
+  type GameState,
   type MapDefinition,
   type ScenarioDefinition,
   type TerrainType,
@@ -34,8 +36,11 @@ export type MapDisplay = typeof mapDisplay;
 
 export const scenarioId = testScenario.id;
 
-export const initialState = loadScenario(
-  testScenario as unknown as ScenarioDefinition,
-  testMap as unknown as MapDefinition,
-  rules,
-);
+const scenarioStart = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
+
+/** A fresh game: Red is always human; Blue is the AI unless both play at one screen (hotseat). */
+export function newGame(blueIsAi: boolean): GameState {
+  return setController(scenarioStart, "p2", blueIsAi ? "ai" : "human");
+}
+
+export const initialState = newGame(true);

@@ -24,6 +24,19 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
   }
 
   const player = state.players.find((p) => p.id === state.currentPlayerId);
+  if (player?.controller === "ai") {
+    return (
+      <section className="turn-bar" style={{ borderColor: playerColors[state.currentPlayerId] }}>
+        <div>
+          <div className="turn-label">Turn {state.turn}</div>
+          <div className="turn-player">
+            <span className="swatch" style={{ background: playerColors[state.currentPlayerId] }} />
+            {player.name} (AI) is playing…
+          </div>
+        </div>
+      </section>
+    );
+  }
   const readyUnits = Object.values(state.units).filter(
     (u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0,
   ).length;

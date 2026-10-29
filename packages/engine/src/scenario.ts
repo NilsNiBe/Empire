@@ -47,7 +47,7 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
     ids.add(p.id);
   }
 
-  const players = def.players.map(({ id, name }) => ({ id, name }));
+  const players = def.players.map(({ id, name, controller }) => (controller ? { id, name, controller } : { id, name }));
   let state = createGameState(loadMap(mapDef, rules.terrain), players, def.seed);
   for (const c of def.cities) {
     state = addCity(state, rules, {

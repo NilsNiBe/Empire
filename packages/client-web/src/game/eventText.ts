@@ -1,6 +1,19 @@
 import { getTechnology, getUnitType, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
 import { describeCombat } from "./combatText";
 
+/**
+ * Events a human may see. Production and research of AI players stay hidden,
+ * like the other side's plans in hotseat games. `after` is the state after the action.
+ */
+export function visibleEvents(events: readonly GameEvent[], after: GameState): GameEvent[] {
+  const isAi = (playerId: string | undefined) => after.players.find((p) => p.id === playerId)?.controller === "ai";
+  return events.filter((e) => {
+    if (e.type === "unitProduced" || e.type === "productionBlocked") return !isAi(after.cities[e.cityId]?.ownerId);
+    if (e.type === "techResearched") return !isAi(e.playerId);
+    return true;
+  });
+}
+
 /** One-line summary of any game event; `before` is the state the action was made in. */
 export function describeEvent(event: GameEvent, before: GameState, rules: GameRules): string {
   switch (event.type) {

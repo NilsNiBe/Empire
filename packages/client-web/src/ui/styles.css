@@ -406,3 +406,30 @@ body {
   font-weight: 600;
   font-size: 14px;
 }
+
+ul.combat-log {
+  max-height: 180px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+ul.combat-log li + li {
+  margin-top: 4px;
+}
+
+.ai-toggles {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.ai-toggles label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.new-game-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

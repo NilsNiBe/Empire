@@ -10,12 +10,13 @@ type Props = {
   /** Changes whenever saves were written elsewhere (e.g. autosave), to refresh the list. */
   savesVersion: number;
   onLoad: (state: GameState) => void;
-  onNewGame: () => void;
+  onNewGame: (blueIsAi: boolean) => void;
+  onSetAi: (playerId: string, ai: boolean) => void;
 };
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
 
-export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, onNewGame }: Props) {
+export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, onNewGame, onSetAi }: Props) {
   const [slots, setSlots] = useState<SaveSlotInfo[]>([]);
   const [name, setName] = useState("");
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -63,14 +64,15 @@ export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, o
     refresh();
   };
 
-  const newGame = () => {
-    if (confirming !== "new-game") {
-      setConfirming("new-game");
+  const newGame = (blueIsAi: boolean) => {
+    const id = blueIsAi ? "new-ai" : "new-hotseat";
+    if (confirming !== id) {
+      setConfirming(id);
       return;
     }
     setConfirming(null);
-    onNewGame();
-    setMessage({ kind: "ok", text: "Started a new game." });
+    onNewGame(blueIsAi);
+    setMessage({ kind: "ok", text: blueIsAi ? "Started a new game against the AI." : "Started a new hotseat game." });
   };
 
   return (
@@ -113,9 +115,22 @@ export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, o
           </li>
         ))}
       </ul>
-      <button type="button" className="secondary-button" onClick={newGame}>
-        {confirming === "new-game" ? "Click again to discard the current game" : "New game"}
-      </button>
+      <div className="ai-toggles">
+        {state.players.slice(1).map((p) => (
+          <label key={p.id}>
+            <input type="checkbox" checked={p.controller === "ai"} onChange={(e) => onSetAi(p.id, e.target.checked)} />
+            {p.name} is played by the AI
+          </label>
+        ))}
+      </div>
+      <div className="new-game-row">
+        <button type="button" className="secondary-button" onClick={() => newGame(true)}>
+          {confirming === "new-ai" ? "Click again to discard the current game" : "New game vs AI"}
+        </button>
+        <button type="button" className="secondary-button" onClick={() => newGame(false)}>
+          {confirming === "new-hotseat" ? "Click again to discard the current game" : "New hotseat game"}
+        </button>
+      </div>
     </details>
   );
 }

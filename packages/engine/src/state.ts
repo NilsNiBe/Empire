@@ -9,7 +9,18 @@ import { getUnitType, RuleError, type Experience, type Unit, type UnitRules } fr
 export type Player = {
   readonly id: string;
   readonly name: string;
+  /** Who plays this side; missing means human (hotseat). The engine itself does not care. */
+  readonly controller?: "human" | "ai";
 };
+
+/** Hands a side to a human or the AI (game setup, not a game action). */
+export function setController(state: GameState, playerId: string, controller: "human" | "ai"): GameState {
+  return { ...state, players: state.players.map((p) => (p.id === playerId ? { ...p, controller } : p)) };
+}
+
+export function isAiPlayer(state: GameState, playerId: string): boolean {
+  return state.players.find((p) => p.id === playerId)?.controller === "ai";
+}
 
 /** Complete game state. Plain data, JSON-serializable. */
 export type GameState = {

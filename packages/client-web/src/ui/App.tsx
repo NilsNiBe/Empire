@@ -4,17 +4,21 @@ import {
   ENGINE_VERSION,
   getUnitType,
   groupMoveTargets,
+  isAiPlayer,
+  nextAiAction,
+  setController,
   planGroupMove,
   previewAttack,
   cityAt,
   unitsAt,
   type Action,
   type ActionResult,
+  type GameEvent,
   type GameState,
   type Hex,
 } from "@empire/engine";
-import { describeEvent } from "../game/eventText";
-import { initialState, mapDisplay, rules, scenarioId } from "../game/content";
+import { describeEvent, visibleEvents } from "../game/eventText";
+import { initialState, mapDisplay, newGame, rules, scenarioId } from "../game/content";
 import { AUTOSAVE_ID, defaultSaveName, storeGame } from "../game/saves";
 import { createBrowserPlatform } from "../platform";
 import { describeRejection } from "../game/moveText";
@@ -37,6 +41,10 @@ import { VictoryBanner } from "./VictoryBanner";
 
 const NO_HOVER: MapClick = { hex: null, unitId: null, shiftKey: false };
 const SINGLE_UNIT_ATTACK = "Select a single unit to attack; groups can only move together.";
+/** Pause between AI actions so its moves can be followed on the map. */
+const AI_STEP_MS = 150;
+/** Messages kept in the event log. */
+const LOG_LENGTH = 12;
 
 /** Host platform services (save storage, later e.g. Steam features). */
 const platform = createBrowserPlatform();
@@ -46,7 +54,7 @@ export function App() {
   const [hover, setHover] = useState<MapClick>(NO_HOVER);
   const [selection, setSelection] = useState<Selection>(null);
   const [lastError, setLastError] = useState<string | null>(null);
-  const [eventLog, setEventLog] = useState<string | null>(null);
+  const [eventLog, setEventLog] = useState<readonly string[]>([]);
   /** Bumped after autosaves so the save list refreshes. */
   const [savesVersion, setSavesVersion] = useState(0);
 
@@ -55,22 +63,54 @@ export function App() {
     setState(next);
     setSelection(null);
     setHover(NO_HOVER);
-    setEventLog(null);
+    setEventLog([]);
     setLastError(null);
   }, []);
 
+  const aiToMove = state.winnerId === null && isAiPlayer(state, state.currentPlayerId);
+
+  /** Log texts for what an action did; `append` keeps earlier messages (used during AI turns). */
+  const logEvents = useCallback((events: readonly GameEvent[], before: GameState, after: GameState, append: boolean) => {
+    const texts = visibleEvents(events, after).map((e) => describeEvent(e, before, rules));
+    if (append) setEventLog((log) => [...log, ...texts].slice(-LOG_LENGTH));
+    else if (texts.length > 0) setEventLog(texts);
+  }, []);
+
+  /** Autosave whenever a human player is about to move. */
+  const autosave = useCallback((next: GameState) => {
+    if (isAiPlayer(next, next.currentPlayerId)) return;
+    const slot = { id: AUTOSAVE_ID, name: defaultSaveName(next), autosave: true };
+    storeGame(platform.saves, next, scenarioId, slot).then(
+      () => setSavesVersion((v) => v + 1),
+      (e: unknown) => setLastError(`Autosave failed: ${e}`),
+    );
+  }, []);
+
   const endTurn = useCallback(() => {
+    if (aiToMove) return;
     const result = applyAction(state, rules, { type: "endTurn" });
     if (!result.ok) return;
     setState(result.state);
     setSelection(null);
-    setEventLog(result.events.length > 0 ? result.events.map((e) => describeEvent(e, state, rules)).join(" ") : null);
-    const slot = { id: AUTOSAVE_ID, name: defaultSaveName(result.state), autosave: true };
-    storeGame(platform.saves, result.state, scenarioId, slot).then(
-      () => setSavesVersion((v) => v + 1),
-      (e: unknown) => setLastError(`Autosave failed: ${e}`),
-    );
-  }, [state]);
+    setEventLog([]);
+    logEvents(result.events, state, result.state, false);
+    autosave(result.state);
+  }, [state, aiToMove, logEvents, autosave]);
+
+  // The AI plays one action per tick until its turn ends.
+  useEffect(() => {
+    if (!aiToMove) return;
+    const timer = window.setTimeout(() => {
+      let result = applyAction(state, rules, nextAiAction(state, rules));
+      // A rejected AI action would be an engine bug; end the turn rather than stall the game.
+      if (!result.ok) result = applyAction(state, rules, { type: "endTurn" });
+      if (!result.ok) return;
+      setState(result.state);
+      logEvents(result.events, state, result.state, true);
+      if (result.state.currentPlayerId !== state.currentPlayerId) autosave(result.state);
+    }, AI_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [state, aiToMove, logEvents, autosave]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -149,20 +189,21 @@ export function App() {
 
   const handleMapClick = useCallback(
     ({ hex, unitId, shiftKey }: MapClick) => {
+      if (aiToMove) return;
       if (unitId) pickUnit(unitId, shiftKey);
       else if (hex && !shiftKey) setSelection({ kind: "hex", hex });
       else if (!hex) setSelection(null);
     },
-    [pickUnit],
+    [pickUnit, aiToMove],
   );
 
   const handleDoubleClick = useCallback(
     ({ hex, shiftKey }: MapClick) => {
-      if (!hex) return;
+      if (!hex || aiToMove) return;
       const ids = ownUnitIdsAt(hex);
       if (ids.length > 0) setSelection((current) => addUnits(current, ids, shiftKey));
     },
-    [ownUnitIdsAt],
+    [ownUnitIdsAt, aiToMove],
   );
 
   const runAction = useCallback(
@@ -171,18 +212,18 @@ export function App() {
       if (result.ok) {
         setState(result.state);
         setLastError(null);
-        if (result.events.length > 0) setEventLog(result.events.map((e) => describeEvent(e, state, rules)).join(" "));
+        logEvents(result.events, state, result.state, false);
       } else {
         setLastError(describeRejection(result.rejection, unitName));
       }
       return result;
     },
-    [state, unitName],
+    [state, unitName, logEvents],
   );
 
   const handleSecondaryClick = useCallback(
     ({ hex, unitId }: MapClick) => {
-      if (commandable.length === 0 || !hex) return;
+      if (commandable.length === 0 || !hex || aiToMove) return;
       const hasEnemy = unitsAt(state, hex).some((u) => u.ownerId !== state.currentPlayerId);
       if (!hasEnemy) {
         runAction({ type: "moveGroup", unitIds: commandableIds, to: hex });
@@ -196,7 +237,7 @@ export function App() {
       if (!target) return;
       runAction({ type: "attack", attackerId: singleUnit.id, targetId: target.id });
     },
-    [state, commandable, commandableIds, singleUnit, runAction],
+    [state, commandable, commandableIds, singleUnit, runAction, aiToMove],
   );
 
   const detailOwnIds = detailHex ? ownUnitIdsAt(detailHex) : [];
@@ -218,7 +259,7 @@ export function App() {
         onSecondaryClick={handleSecondaryClick}
       />
       {state.winnerId !== null && (
-        <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(initialState)} />
+        <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(newGame(true))} />
       )}
       <aside className="sidebar">
         <h1>Empire Reimagined</h1>
@@ -230,12 +271,19 @@ export function App() {
           scenarioId={scenarioId}
           savesVersion={savesVersion}
           onLoad={replaceGame}
-          onNewGame={() => replaceGame(initialState)}
+          onNewGame={(blueIsAi) => replaceGame(newGame(blueIsAi))}
+          onSetAi={(playerId, ai) => setState((s) => setController(s, playerId, ai ? "ai" : "human"))}
         />
-        {state.winnerId === null && (
+        {state.winnerId === null && !aiToMove && (
           <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
         )}
-        {eventLog && <p className="combat-log">{eventLog}</p>}
+        {eventLog.length > 0 && (
+          <ul className="combat-log">
+            {eventLog.map((text, i) => (
+              <li key={i}>{text}</li>
+            ))}
+          </ul>
+        )}
 
         {detailCity && (
           <CityPanel

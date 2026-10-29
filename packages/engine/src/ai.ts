@@ -1,0 +1,220 @@
+import type { Action } from "./actions";
+import { CITY_TERRAIN_ID, checkFoundCity, cityAt, suggestCityName, turnsToComplete, type City } from "./cities";
+import { autoTarget, counterDamage, damageRange, effectiveAttack, effectiveDefense, type DamageRange } from "./combat";
+import { hexDistance, hexEquals, hexNeighbors, type Hex } from "./hex";
+import { getTile } from "./map";
+import { moveTargets } from "./movement";
+import { unitsAt, type GameRules, type GameState } from "./state";
+import { availableTechs, canBuildUnit, researchOf } from "./technology";
+import { getUnitType, type Unit, type UnitType } from "./units";
+
+/**
+ * Simple computer opponent (design doc 13, phase 1). Pure and deterministic:
+ * it looks at the state and returns the next action for the player to move,
+ * ending with endTurn. Callers apply actions one at a time, so the AI always
+ * reacts to combat results. Every action other than endTurn uses up movement,
+ * a unit or an idle slot, so a turn always ends.
+ *
+ * Priorities: research, idle cities, then per unit: found cities, attack with
+ * good odds, take undefended cities, hold garrisons, reinforce empty cities,
+ * advance on the nearest enemy city.
+ */
+export function nextAiAction(state: GameState, rules: GameRules): Action {
+  return researchAction(state, rules) ?? productionAction(state, rules) ?? unitAction(state, rules) ?? { type: "endTurn" };
+}
+
+/** Enemy units within this distance make a city keep its garrison. */
+const THREAT_RANGE = 4;
+/** Settlers look for city sites within this distance. */
+const SETTLE_RANGE = 8;
+/** The AI stops building settlers at this many cities. */
+const MAX_CITIES = 5;
+/** Longest build time the AI accepts for a military unit. */
+const MAX_BUILD_TURNS = 5;
+
+function researchAction(state: GameState, rules: GameRules): Action | null {
+  if (researchOf(state, state.currentPlayerId).current !== null) return null;
+  // Prefer the technology that unlocks the strongest unit.
+  const options = availableTechs(state, rules, state.currentPlayerId);
+  const strength = (techUnlocks: readonly string[]) =>
+    Math.max(0, ...techUnlocks.map((id) => unitStrength(getUnitType(rules.units, id))));
+  const best = maxBy(options, (t) => strength(t.unlocks) * 1000 - t.cost);
+  return best ? { type: "setResearch", techId: best.id } : null;
+}
+
+function productionAction(state: GameState, rules: GameRules): Action | null {
+  const me = state.currentPlayerId;
+  const idle = ownCities(state, me).find((c) => c.producing === null);
+  if (!idle) return null;
+  return { type: "setProduction", cityId: idle.id, unitTypeId: chooseProduction(state, rules, idle).id };
+}
+
+function chooseProduction(state: GameState, rules: GameRules, city: City): UnitType {
+  const me = city.ownerId;
+  const buildable = rules.units.unitTypes.filter((t) => canBuildUnit(state, rules, me, t.id));
+  const military = buildable.filter((t) => t.attack > 0);
+  const settlers = buildable.find((t) => t.foundsCity);
+  const fastest = minBy(military, (t) => t.productionCost)!;
+
+  if (militaryAt(state, rules, city.hex, me).length === 0) return fastest;
+  const settling =
+    Object.values(state.units).some((u) => u.ownerId === me && getUnitType(rules.units, u.typeId).foundsCity) ||
+    ownCities(state, me).some((c) => c.producing !== null && getUnitType(rules.units, c.producing).foundsCity);
+  if (settlers && !settling && ownCities(state, me).length < MAX_CITIES && !enemyNear(state, city.hex, me)) {
+    return settlers;
+  }
+  const affordable = military.filter((t) => {
+    const turns = turnsToComplete(state, rules, { ...city, producing: t.id, progress: 0 }) ?? Infinity;
+    return turns <= MAX_BUILD_TURNS;
+  });
+  return maxBy(affordable, (t) => unitStrength(t) * 100 - t.productionCost) ?? fastest;
+}
+
+function unitAction(state: GameState, rules: GameRules): Action | null {
+  const me = state.currentPlayerId;
+  const units = Object.values(state.units)
+    .filter((u) => u.ownerId === me && u.movesLeft > 0)
+    .sort((a, b) => unitNumber(a) - unitNumber(b));
+  for (const unit of units) {
+    const type = getUnitType(rules.units, unit.typeId);
+    const action = type.foundsCity ? settlerAction(state, rules, unit) : type.attack > 0 ? militaryAction(state, rules, unit) : null;
+    if (action) return action;
+  }
+  return null;
+}
+
+function settlerAction(state: GameState, rules: GameRules, unit: Unit): Action | null {
+  const name = suggestCityName(state, rules);
+  if (!checkFoundCity(state, rules, unit.id, name)) return { type: "foundCity", unitId: unit.id, name };
+
+  const sites = state.map.tiles
+    .map((t) => t.hex)
+    .filter((h) => hexDistance(h, unit.hex) <= SETTLE_RANGE && isCitySite(state, rules, h, unit.ownerId));
+  const capital = ownCities(state, unit.ownerId).find((c) => c.capital);
+  const site = maxBy(sites, (h) => siteYield(state, rules, h) * 2 - hexDistance(h, capital?.hex ?? unit.hex) - hexDistance(h, unit.hex));
+  return site ? moveTowards(state, rules, unit, site) : null;
+}
+
+function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action | null {
+  const me = unit.ownerId;
+  const attack = bestAttack(state, rules, unit);
+  if (attack) return attack;
+
+  const reachable = moveTargets(state, rules, unit.id);
+  const undefended = reachable.find(({ hex }) => {
+    const city = cityAt(state, hex);
+    return city !== undefined && city.ownerId !== me;
+  });
+  if (undefended) return { type: "moveUnit", unitId: unit.id, to: undefended.hex };
+
+  const home = cityAt(state, unit.hex);
+  if (home?.ownerId === me && needsGarrison(state, home) && militaryAt(state, rules, home.hex, me).length <= 1) return null;
+
+  const unguarded = ownCities(state, me).filter((c) => needsGarrison(state, c) && militaryAt(state, rules, c.hex, me).length === 0);
+  const reinforce = minBy(
+    unguarded.filter((c) => reachable.some((r) => hexEquals(r.hex, c.hex))),
+    (c) => hexDistance(c.hex, unit.hex),
+  );
+  if (reinforce) return { type: "moveUnit", unitId: unit.id, to: reinforce.hex };
+
+  const targets = Object.values(state.cities).filter((c) => c.ownerId !== me);
+  // A capital counts as two hexes closer: it decides the game.
+  const target = minBy(targets, (c) => hexDistance(c.hex, unit.hex) - (c.capital ? 2 : 0));
+  return target ? moveTowards(state, rules, unit, target.hex) : null;
+}
+
+/** Best attack on an adjacent enemy, if the expected result is worth it. */
+function bestAttack(state: GameState, rules: GameRules, unit: Unit): Action | null {
+  if (unit.movesLeft < rules.combat.minMovesToAttack) return null;
+  let best: { action: Action; score: number } | null = null;
+  for (const h of hexNeighbors(unit.hex)) {
+    const target = autoTarget(state, rules, unit.id, h);
+    if (!target) continue;
+    const strike = damageRange(rules, effectiveAttack(rules, unit).total, effectiveDefense(state, rules, target).total, target.currentHp);
+    const dealt = expected(strike);
+    let taken = 0;
+    let destroyChance = 0;
+    for (const outcome of strike.outcomes) {
+      if (outcome.damage >= target.currentHp) destroyChance += outcome.chancePercent / 100;
+      else taken += (outcome.chancePercent / 100) * expected(counterDamage(state, rules, unit, target, target.currentHp - outcome.damage));
+    }
+    // Attack when likely to kill or when trading damage favorably; never suicide.
+    if (taken >= unit.currentHp) continue;
+    const score = dealt + destroyChance * 5 - taken;
+    if ((destroyChance >= 0.5 || dealt >= taken) && (!best || score > best.score)) {
+      best = { action: { type: "attack", attackerId: unit.id, targetId: target.id }, score };
+    }
+  }
+  return best?.action ?? null;
+}
+
+/** Moves as close to `goal` as possible this turn; null if no move gets closer. */
+function moveTowards(state: GameState, rules: GameRules, unit: Unit, goal: Hex): Action | null {
+  const current = hexDistance(unit.hex, goal);
+  const best = minBy(
+    moveTargets(state, rules, unit.id).filter((r) => hexDistance(r.hex, goal) < current),
+    (r) => hexDistance(r.hex, goal) * 100 + r.cost,
+  );
+  return best ? { type: "moveUnit", unitId: unit.id, to: best.hex } : null;
+}
+
+function isCitySite(state: GameState, rules: GameRules, h: Hex, playerId: string): boolean {
+  const tile = getTile(state.map, h);
+  if (!tile || tile.terrainId === CITY_TERRAIN_ID) return false;
+  if (unitsAt(state, h).some((u) => u.ownerId !== playerId)) return false;
+  return Object.values(state.cities).every((c) => hexDistance(c.hex, h) >= rules.cities.minCityDistance);
+}
+
+function siteYield(state: GameState, rules: GameRules, h: Hex): number {
+  return hexNeighbors(h).reduce((sum, n) => {
+    const terrainId = getTile(state.map, n)?.terrainId;
+    return sum + (rules.terrain.terrains.find((t) => t.id === terrainId)?.productionYield ?? 0);
+  }, 0);
+}
+
+function needsGarrison(state: GameState, city: City): boolean {
+  return city.capital || enemyNear(state, city.hex, city.ownerId);
+}
+
+function enemyNear(state: GameState, h: Hex, playerId: string): boolean {
+  return Object.values(state.units).some((u) => u.ownerId !== playerId && hexDistance(u.hex, h) <= THREAT_RANGE);
+}
+
+function ownCities(state: GameState, playerId: string): City[] {
+  return Object.values(state.cities)
+    .filter((c) => c.ownerId === playerId)
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function militaryAt(state: GameState, rules: GameRules, h: Hex, playerId: string): Unit[] {
+  return unitsAt(state, h).filter((u) => u.ownerId === playerId && getUnitType(rules.units, u.typeId).attack > 0);
+}
+
+function unitStrength(type: UnitType): number {
+  return type.attack + type.defense;
+}
+
+function expected(range: DamageRange): number {
+  return range.outcomes.reduce((sum, o) => sum + (o.damage * o.chancePercent) / 100, 0);
+}
+
+function unitNumber(unit: Unit): number {
+  return Number(unit.id.slice(1));
+}
+
+function maxBy<T>(items: readonly T[], score: (item: T) => number): T | undefined {
+  let best: T | undefined;
+  let bestScore = -Infinity;
+  for (const item of items) {
+    const s = score(item);
+    if (s > bestScore) {
+      best = item;
+      bestScore = s;
+    }
+  }
+  return best;
+}
+
+function minBy<T>(items: readonly T[], score: (item: T) => number): T | undefined {
+  return maxBy(items, (item) => -score(item));
+}
