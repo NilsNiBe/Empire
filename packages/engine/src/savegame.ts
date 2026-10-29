@@ -8,7 +8,7 @@ import { ENGINE_VERSION } from "./version";
  * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
  * migration from the previous version to MIGRATIONS.
  */
-export const SAVE_FORMAT_VERSION = 2;
+export const SAVE_FORMAT_VERSION = 3;
 
 export type SaveGame = {
   readonly formatVersion: number;
@@ -28,8 +28,20 @@ export type LoadResult =
 /** Upgrades raw save data from version N to N + 1, keyed by N. */
 const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {
   // v2 added city objects. Version 1 saves predate them; their city tiles stay unowned.
-  1: (raw) => (isRecord(raw.state) ? { ...raw, state: { cities: {}, ...raw.state } } : raw),
+  1: (raw) => updateState(raw, (state) => ({ cities: {}, ...state })),
+  // v3 added city production; existing cities start idle.
+  2: (raw) =>
+    updateState(raw, (state) => ({ ...state, cities: mapRecord(state.cities, (c) => ({ producing: null, progress: 0, ...c })) })),
 };
+
+function updateState(raw: Record<string, unknown>, update: (state: Record<string, unknown>) => Record<string, unknown>) {
+  return isRecord(raw.state) ? { ...raw, state: update(raw.state) } : raw;
+}
+
+function mapRecord(value: unknown, update: (entry: Record<string, unknown>) => Record<string, unknown>): unknown {
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, isRecord(v) ? update(v) : v]));
+}
 
 export function createSaveGame(state: GameState, scenarioId: string, savedAt: string): SaveGame {
   return { formatVersion: SAVE_FORMAT_VERSION, engineVersion: ENGINE_VERSION, savedAt, scenarioId, state };

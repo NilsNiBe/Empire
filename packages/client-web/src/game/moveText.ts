@@ -36,6 +36,12 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "Units of different players cannot move together.";
     case "units-blocked":
       return rejection.blocked.map((b) => `${unitName(b.unitId)}: ${describeRejection(b.problem, unitName)}`).join(" ");
+    case "unknown-city":
+      return "City no longer exists.";
+    case "not-your-city":
+      return "This city belongs to another player.";
+    case "unknown-unit-type":
+      return `Unknown unit type "${rejection.unitTypeId}".`;
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

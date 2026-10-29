@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import combatRules from "@empire/data/combat.json";
+import cityRules from "@empire/data/cities.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
@@ -9,7 +10,7 @@ import type { MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import { usedSpace, type GameRules } from "./state";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules };
+const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules };
 const mapDef = testMap as unknown as MapDefinition;
 const scenario = testScenario as unknown as ScenarioDefinition;
 

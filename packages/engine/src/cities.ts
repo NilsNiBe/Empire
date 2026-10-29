@@ -1,10 +1,23 @@
-import { hexEquals, hexKey, type Hex } from "./hex";
+import { hexEquals, hexKey, hexNeighbors, type Hex } from "./hex";
 import { getTile } from "./map";
-import type { GameState } from "./state";
-import { RuleError } from "./units";
+import { canFit, placeUnit, type GameRules, type GameState } from "./state";
+import { getUnitType, RuleError } from "./units";
 
 /** Terrain id of city tiles; movement and defense of a city come from this terrain (design doc 3.2). */
 export const CITY_TERRAIN_ID = "city";
+
+/** Static city rules (packages/data/cities.json). */
+export type CityRules = {
+  /** Production every city makes per turn, before terrain. */
+  readonly baseProduction: number;
+  /** Extra production of a capital. */
+  readonly capitalProduction: number;
+  /** Research every city adds to its owner per turn. */
+  readonly baseResearch: number;
+  readonly capitalResearch: number;
+  /** Minimum hex distance between two cities when founding one. */
+  readonly minCityDistance: number;
+};
 
 /** A city as part of the game state: its owner changes during play, so it lives here and not in the map. */
 export type City = {
@@ -14,6 +27,26 @@ export type City = {
   readonly hex: Hex;
   /** A player's capital; capturing it will be the first victory condition (design doc 10.8). */
   readonly capital: boolean;
+  /** Unit type being built, or null when idle. */
+  readonly producing: string | null;
+  /** Production points collected towards the current unit. */
+  readonly progress: number;
+};
+
+export type UnitProducedEvent = {
+  readonly type: "unitProduced";
+  readonly cityId: string;
+  readonly unitId: string;
+  readonly unitTypeId: string;
+};
+
+/** A finished unit waits because the city hex has no room; nothing is lost. */
+export type ProductionBlockedEvent = {
+  readonly type: "productionBlocked";
+  readonly cityId: string;
+  readonly unitTypeId: string;
+  readonly needed: number;
+  readonly free: number;
 };
 
 export type CityCapturedEvent = {
@@ -28,8 +61,9 @@ export function cityAt(state: GameState, h: Hex): City | undefined {
 }
 
 /** Adds a city, e.g. for scenario setup. Throws RuleError for invalid placements. */
-export function addCity(state: GameState, city: City): GameState {
+export function addCity(state: GameState, rules: GameRules, city: City): GameState {
   if (state.cities[city.id]) throw new RuleError(`Duplicate city "${city.id}"`);
+  if (city.producing !== null) getUnitType(rules.units, city.producing);
   if (!state.players.some((p) => p.id === city.ownerId)) throw new RuleError(`Unknown player "${city.ownerId}"`);
   if (getTile(state.map, city.hex)?.terrainId !== CITY_TERRAIN_ID) {
     throw new RuleError(`City "${city.id}" at ${hexKey(city.hex)} is not on a city tile`);
@@ -68,5 +102,88 @@ export function captureCity(
     previousOwnerId: city.ownerId,
     newOwnerId: playerId,
   };
-  return { state: { ...state, cities: { ...state.cities, [city.id]: { ...city, ownerId: playerId } } }, events: [event] };
+  // Work in progress belongs to the old owner and is lost.
+  const captured: City = { ...city, ownerId: playerId, producing: null, progress: 0 };
+  return { state: { ...state, cities: { ...state.cities, [city.id]: captured } }, events: [event] };
+}
+
+export type ProductionPart = { readonly source: "base" | "capital" | "terrain"; readonly amount: number };
+
+/** Production per turn with its sources, so the UI can explain the total (design doc 11.2). */
+export function cityProduction(
+  state: GameState,
+  rules: GameRules,
+  city: City,
+): { readonly parts: readonly ProductionPart[]; readonly total: number } {
+  const parts: ProductionPart[] = [{ source: "base", amount: rules.cities.baseProduction }];
+  if (city.capital) parts.push({ source: "capital", amount: rules.cities.capitalProduction });
+  const terrain = hexNeighbors(city.hex).reduce((sum, n) => {
+    const tile = getTile(state.map, n);
+    return sum + (rules.terrain.terrains.find((t) => t.id === tile?.terrainId)?.productionYield ?? 0);
+  }, 0);
+  if (terrain > 0) parts.push({ source: "terrain", amount: terrain });
+  return { parts, total: parts.reduce((sum, p) => sum + p.amount, 0) };
+}
+
+/** Turns until the current unit is done, counting this turn's production; null when idle. */
+export function turnsToComplete(state: GameState, rules: GameRules, city: City): number | null {
+  if (!city.producing) return null;
+  const missing = getUnitType(rules.units, city.producing).productionCost - city.progress;
+  return Math.max(1, Math.ceil(missing / cityProduction(state, rules, city).total));
+}
+
+export type ProductionRejection =
+  | { readonly ok: false; readonly reason: "unknown-city" | "not-your-city" }
+  | { readonly ok: false; readonly reason: "unknown-unit-type"; readonly unitTypeId: string };
+
+export function checkSetProduction(
+  state: GameState,
+  rules: GameRules,
+  cityId: string,
+  unitTypeId: string | null,
+): ProductionRejection | null {
+  const city = state.cities[cityId];
+  if (!city) return { ok: false, reason: "unknown-city" };
+  if (city.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-city" };
+  if (unitTypeId !== null && !rules.units.unitTypes.some((t) => t.id === unitTypeId)) {
+    return { ok: false, reason: "unknown-unit-type", unitTypeId };
+  }
+  return null;
+}
+
+/**
+ * Production at the start of a player's turn: every city of that player adds its
+ * production and delivers the unit when complete. Progress beyond the cost carries
+ * over and the city keeps building the same type. If the hex is full, the unit waits.
+ */
+export function runProduction(
+  state: GameState,
+  rules: GameRules,
+  playerId: string,
+): { readonly state: GameState; readonly events: readonly (UnitProducedEvent | ProductionBlockedEvent)[] } {
+  const events: (UnitProducedEvent | ProductionBlockedEvent)[] = [];
+  let next = state;
+  const own = Object.values(state.cities)
+    .filter((c) => c.ownerId === playerId && c.producing !== null)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  for (const city of own) {
+    const unitTypeId = city.producing!;
+    const cost = getUnitType(rules.units, unitTypeId).productionCost;
+    let progress = city.progress + cityProduction(next, rules, city).total;
+    if (progress >= cost) {
+      const fit = canFit(next, rules, unitTypeId, playerId, city.hex);
+      if (fit.ok) {
+        const unitId = `u${next.nextUnitId}`;
+        next = placeUnit(next, rules, { ownerId: playerId, typeId: unitTypeId, hex: city.hex });
+        events.push({ type: "unitProduced", cityId: city.id, unitId, unitTypeId });
+        progress -= cost;
+      } else {
+        progress = cost;
+        const { needed, free } = fit.reason === "no-space" ? fit : { needed: 0, free: 0 };
+        events.push({ type: "productionBlocked", cityId: city.id, unitTypeId, needed, free });
+      }
+    }
+    next = { ...next, cities: { ...next.cities, [city.id]: { ...city, progress } } };
+  }
+  return { state: next, events };
 }

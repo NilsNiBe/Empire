@@ -28,6 +28,8 @@ export type ScenarioDefinition = {
     /** Offset coordinates [col, row]. */
     readonly at: readonly [number, number];
     readonly capital?: boolean;
+    /** Unit type the city starts building. */
+    readonly producing?: string;
   }[];
 };
 
@@ -44,12 +46,14 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
   const players = def.players.map(({ id, name }) => ({ id, name }));
   let state = createGameState(loadMap(mapDef, rules.terrain), players, def.seed);
   for (const c of def.cities) {
-    state = addCity(state, {
+    state = addCity(state, rules, {
       id: c.id,
       name: c.name,
       ownerId: c.ownerId,
       hex: offsetToHex({ col: c.at[0], row: c.at[1] }),
       capital: c.capital ?? false,
+      producing: c.producing ?? null,
+      progress: 0,
     });
   }
   checkCityTiles(state);

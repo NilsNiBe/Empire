@@ -1,4 +1,4 @@
-import type { City } from "./cities";
+import type { City, CityRules } from "./cities";
 import { hexEquals, hexKey, type Hex } from "./hex";
 import { getTile, type GameMap } from "./map";
 import type { CombatRules } from "./combat";
@@ -31,6 +31,7 @@ export type GameRules = {
   readonly terrain: TerrainRules;
   readonly units: UnitRules;
   readonly combat: CombatRules;
+  readonly cities: CityRules;
 };
 
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {

@@ -6,6 +6,7 @@ import {
   groupMoveTargets,
   planGroupMove,
   previewAttack,
+  cityAt,
   unitsAt,
   type Action,
   type ActionResult,
@@ -21,6 +22,7 @@ import { attackableHexes, attackTargetFor } from "../game/orders";
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
 import { AttackPanel } from "./AttackPanel";
+import { CityPanel } from "./CityPanel";
 import { GameCanvas } from "./GameCanvas";
 import { GroupPanel } from "./GroupPanel";
 import { HexDetail } from "./HexDetail";
@@ -59,7 +61,7 @@ export function App() {
     if (!result.ok) return;
     setState(result.state);
     setSelection(null);
-    setEventLog(null);
+    setEventLog(result.events.length > 0 ? result.events.map((e) => describeEvent(e, state, rules)).join(" ") : null);
     const slot = { id: AUTOSAVE_ID, name: defaultSaveName(result.state), autosave: true };
     storeGame(platform.saves, result.state, scenarioId, slot).then(
       () => setSavesVersion((v) => v + 1),
@@ -195,6 +197,7 @@ export function App() {
   );
 
   const detailOwnIds = detailHex ? ownUnitIdsAt(detailHex) : [];
+  const detailCity = detailHex ? cityAt(state, detailHex) : undefined;
 
   return (
     <div className="app">
@@ -225,6 +228,15 @@ export function App() {
         />
         {eventLog && <p className="combat-log">{eventLog}</p>}
 
+        {detailCity && (
+          <CityPanel
+            state={state}
+            rules={rules}
+            city={detailCity}
+            playerColors={mapDisplay.playerColors}
+            onSetProduction={(cityId, unitTypeId) => runAction({ type: "setProduction", cityId, unitTypeId })}
+          />
+        )}
         {detailHex && unitsAt(state, detailHex).length > 0 && (
           <HexDetail
             state={state}
@@ -275,7 +287,7 @@ export function App() {
           Right-click moves the selection or attacks an adjacent enemy with a single unit. Esc clears, Enter ends the
           turn. Scroll to zoom, drag to pan. Blue unit markers: filled dot = full movement points, ring = partly used,
           none = no movement points left. End a move in an undefended enemy city to capture it; the star marks a
-          capital.
+          capital. Click a city to choose what it builds.
         </p>
       </aside>
     </div>

@@ -14,6 +14,8 @@ export type UnitType = {
   readonly range: number;
   readonly movementPoints: number;
   readonly supplyCost: number;
+  /** Production points a city needs to build one unit. */
+  readonly productionCost: number;
 };
 
 export type UnitRules = {
@@ -62,6 +64,7 @@ export function validateUnitRules(rules: UnitRules): string[] {
     if (!(t.maxHp > 0)) problems.push(`${t.id}: maxHp must be positive`);
     if (!(t.range >= 1)) problems.push(`${t.id}: range must be at least 1`);
     if (!(t.movementPoints >= 0)) problems.push(`${t.id}: movementPoints must not be negative`);
+    if (!(t.productionCost > 0)) problems.push(`${t.id}: productionCost must be positive`);
   }
   return problems;
 }

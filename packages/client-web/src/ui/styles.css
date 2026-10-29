@@ -306,3 +306,56 @@ body {
   flex: 1;
   min-width: 0;
 }
+
+.sidebar {
+  overflow-y: auto;
+}
+
+.capital-star {
+  color: #ffd54a;
+}
+
+.progress {
+  height: 6px;
+  border-radius: 3px;
+  background: #2a2f36;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #9be7ff;
+}
+
+.build-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.build-option {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 3px;
+  padding: 4px 8px;
+  border: 1px solid #2a2f36;
+  border-radius: 4px;
+  background: #22272e;
+  color: #e6e6e6;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.build-option:hover {
+  background: #2c323a;
+}
+
+.build-option.active {
+  border-color: #9be7ff;
+}
+
+.turn-warning {
+  color: #ffb74d;
+  font-size: 12px;
+}

@@ -1,4 +1,12 @@
-import { captureCity, type CityCapturedEvent } from "./cities";
+import {
+  captureCity,
+  checkSetProduction,
+  runProduction,
+  type CityCapturedEvent,
+  type ProductionBlockedEvent,
+  type ProductionRejection,
+  type UnitProducedEvent,
+} from "./cities";
 import { checkAttack, counterDamage, damageRange, effectiveAttack, effectiveDefense, pickOutcome, type AttackRejection } from "./combat";
 import type { Hex } from "./hex";
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
@@ -15,10 +23,11 @@ export type Action =
   | { readonly type: "moveUnit"; readonly unitId: string; readonly to: Hex }
   | { readonly type: "moveGroup"; readonly unitIds: readonly string[]; readonly to: Hex }
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
+  | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
   | { readonly type: "endTurn" };
 
 /** What happened as a result of an action; plain data for logs and UI messages. */
-export type GameEvent = CombatEvent | CityCapturedEvent;
+export type GameEvent = CombatEvent | CityCapturedEvent | UnitProducedEvent | ProductionBlockedEvent;
 
 export type CombatEvent = {
   readonly type: "combat";
@@ -35,6 +44,7 @@ export type ActionRejection =
   | Extract<MovePlan, { ok: false }>
   | Extract<GroupMovePlan, { ok: false }>
   | AttackRejection
+  | ProductionRejection
   | { readonly ok: false; readonly reason: "not-your-unit" };
 
 export type ActionResult =
@@ -72,8 +82,14 @@ export function applyAction(state: GameState, rules: GameRules, action: Action):
       if (rejection) return reject(rejection);
       return resolveAttack(state, rules, attacker!, state.units[action.targetId]!);
     }
+    case "setProduction": {
+      const rejection = checkSetProduction(state, rules, action.cityId, action.unitTypeId);
+      if (rejection) return reject(rejection);
+      const city = { ...state.cities[action.cityId]!, producing: action.unitTypeId };
+      return { ok: true, state: { ...state, cities: { ...state.cities, [city.id]: city } }, events: [] };
+    }
     case "endTurn":
-      return { ok: true, state: endTurn(state, rules), events: [] };
+      return { ok: true, ...endTurn(state, rules) };
   }
 }
 
@@ -132,8 +148,8 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
   return { ok: true, state: { ...state, units, rngState: rng }, events: [event] };
 }
 
-/** Passes the turn to the next player and refreshes that player's units. */
-function endTurn(state: GameState, rules: GameRules): GameState {
+/** Passes the turn to the next player, refreshes that player's units and runs their cities' production. */
+function endTurn(state: GameState, rules: GameRules): { state: GameState; events: readonly GameEvent[] } {
   const index = state.players.findIndex((p) => p.id === state.currentPlayerId);
   const nextIndex = (index + 1) % state.players.length;
   const next = state.players[nextIndex]!;
@@ -144,10 +160,11 @@ function endTurn(state: GameState, rules: GameRules): GameState {
     units[unit.id] = { ...unit, movesLeft };
   }
 
-  return {
+  const passed: GameState = {
     ...state,
     units,
     currentPlayerId: next.id,
     turn: nextIndex === 0 ? state.turn + 1 : state.turn,
   };
+  return runProduction(passed, rules, next.id);
 }

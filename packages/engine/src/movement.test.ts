@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import combatRules from "@empire/data/combat.json";
+import cityRules from "@empire/data/cities.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
 import { applyAction } from "./actions";
@@ -8,7 +9,7 @@ import { loadMap, type MapDefinition } from "./map";
 import { moveTargets, planMove } from "./movement";
 import { createGameState, placeUnit, type GameRules, type GameState } from "./state";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules };
+const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules };
 const players = [
   { id: "p1", name: "Red" },
   { id: "p2", name: "Blue" },

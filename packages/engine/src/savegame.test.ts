@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import combatRules from "@empire/data/combat.json";
+import cityRules from "@empire/data/cities.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
@@ -11,7 +12,7 @@ import { createSaveGame, parseSaveGame, SAVE_FORMAT_VERSION, serializeSaveGame }
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import type { GameRules, GameState } from "./state";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules };
+const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules };
 const start = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
 const at = (col: number, row: number) => offsetToHex({ col, row });
 
@@ -66,6 +67,16 @@ describe("save games", () => {
     const loaded = parseSaveGame(v1);
     if (!loaded.ok) throw new Error(loaded.reason);
     expect(loaded.save.state).toEqual({ ...start, cities: {} });
+  });
+
+  it("migrates version 2 saves, whose cities had no production yet", () => {
+    const citiesV2 = Object.fromEntries(
+      Object.entries(start.cities).map(([id, { producing: _p, progress: _q, ...city }]) => [id, city]),
+    );
+    const v2 = JSON.stringify({ ...createSaveGame(start, "test-scenario", "x"), formatVersion: 2, state: { ...start, cities: citiesV2 } });
+    const loaded = parseSaveGame(v2);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.save.state).toEqual(start);
   });
 
   it("rejects broken or foreign data", () => {

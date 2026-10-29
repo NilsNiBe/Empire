@@ -1,0 +1,7 @@
+{
+  "baseProduction": 2,
+  "capitalProduction": 2,
+  "baseResearch": 2,
+  "capitalResearch": 2,
+  "minCityDistance": 3
+}

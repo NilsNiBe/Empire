@@ -26,6 +26,7 @@ const ATTACK_COLOR = 0xff5a4f;
 const MOVES_MARKER_COLOR = 0x9be7ff;
 const CITY_FRAME_WIDTH = 3;
 const CAPITAL_STAR_COLOR = 0xffd54a;
+const CITY_BAR_WIDTH = 26;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -176,8 +177,8 @@ export class MapRenderer {
     const g = this.cityLayer;
     g.clear();
     for (const child of this.cityLabels.removeChildren()) child.destroy();
-    const stars = new Graphics();
-    this.cityLabels.addChild(stars);
+    const marks = new Graphics();
+    this.cityLabels.addChild(marks);
 
     for (const city of Object.values(this.state.cities)) {
       const center = hexToPixel(city.hex);
@@ -189,7 +190,7 @@ export class MapRenderer {
       }
 
       if (city.capital) {
-        stars.star(center.x, center.y - HEX_SIZE + 9, 5, 5, 2.2).fill(CAPITAL_STAR_COLOR).stroke({ width: 1, color: 0x111111 });
+        marks.star(center.x, center.y - HEX_SIZE + 9, 5, 5, 2.2).fill(CAPITAL_STAR_COLOR).stroke({ width: 1, color: 0x111111 });
       }
       const label = new Text({
         text: city.name,
@@ -199,6 +200,15 @@ export class MapRenderer {
       label.anchor.set(0.5, 0.5);
       label.position.set(center.x, center.y + HEX_SIZE - 9);
       this.cityLabels.addChild(label);
+
+      // Production progress, only for the player to move (hotseat: the other side's plans stay hidden).
+      if (city.ownerId === this.state.currentPlayerId && city.producing) {
+        const ratio = Math.min(1, city.progress / getUnitType(this.rules.units, city.producing).productionCost);
+        const barX = center.x - CITY_BAR_WIDTH / 2;
+        const barY = center.y + HEX_SIZE - 3;
+        marks.rect(barX, barY, CITY_BAR_WIDTH, 3).fill(0x111111);
+        marks.rect(barX, barY, CITY_BAR_WIDTH * ratio, 3).fill(MOVES_MARKER_COLOR);
+      }
     }
   }
 

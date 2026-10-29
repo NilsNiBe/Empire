@@ -1,12 +1,12 @@
 {
   "terrains": [
-    { "id": "plains", "name": "Plains", "symbol": ".", "moveCost": 1, "defenseBonusPercent": 0, "color": "#8db35a" },
-    { "id": "forest", "name": "Forest", "symbol": "f", "moveCost": 2, "defenseBonusPercent": 25, "color": "#3f7a3a" },
-    { "id": "hills", "name": "Hills", "symbol": "h", "moveCost": 2, "defenseBonusPercent": 25, "color": "#a8925a" },
-    { "id": "mountains", "name": "Mountains", "symbol": "m", "moveCost": 3, "defenseBonusPercent": 50, "color": "#8a8580" },
-    { "id": "desert", "name": "Desert", "symbol": "d", "moveCost": 2, "defenseBonusPercent": 0, "color": "#d9c58a" },
-    { "id": "swamp", "name": "Swamp", "symbol": "s", "moveCost": 3, "defenseBonusPercent": 15, "color": "#5f7f6a" },
-    { "id": "city", "name": "City", "symbol": "C", "moveCost": 1, "defenseBonusPercent": 20, "color": "#c0c4c8" }
+    { "id": "plains", "name": "Plains", "symbol": ".", "moveCost": 1, "defenseBonusPercent": 0, "color": "#8db35a", "productionYield": 0 },
+    { "id": "forest", "name": "Forest", "symbol": "f", "moveCost": 2, "defenseBonusPercent": 25, "color": "#3f7a3a", "productionYield": 1 },
+    { "id": "hills", "name": "Hills", "symbol": "h", "moveCost": 2, "defenseBonusPercent": 25, "color": "#a8925a", "productionYield": 1 },
+    { "id": "mountains", "name": "Mountains", "symbol": "m", "moveCost": 3, "defenseBonusPercent": 50, "color": "#8a8580", "productionYield": 1 },
+    { "id": "desert", "name": "Desert", "symbol": "d", "moveCost": 2, "defenseBonusPercent": 0, "color": "#d9c58a", "productionYield": 0 },
+    { "id": "swamp", "name": "Swamp", "symbol": "s", "moveCost": 3, "defenseBonusPercent": 15, "color": "#5f7f6a", "productionYield": 0 },
+    { "id": "city", "name": "City", "symbol": "C", "moveCost": 1, "defenseBonusPercent": 20, "color": "#c0c4c8", "productionYield": 0 }
   ],
   "riverCrossingExtraCost": 1
 }

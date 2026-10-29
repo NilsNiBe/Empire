@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import combatRules from "@empire/data/combat.json";
+import cityRules from "@empire/data/cities.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
@@ -12,7 +13,7 @@ import { planMove } from "./movement";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import type { GameRules, GameState } from "./state";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules };
+const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules };
 const mapDef = testMap as unknown as MapDefinition;
 const scenario = testScenario as unknown as ScenarioDefinition;
 const start = loadScenario(scenario, mapDef, rules);
@@ -49,7 +50,7 @@ describe("cities in the test scenario", () => {
 
   it("rejects duplicate city ids", () => {
     const city: City = { ...start.cities.c1!, hex: at(6, 7) };
-    expect(() => addCity(start, city)).toThrow(/Duplicate city/);
+    expect(() => addCity(start, rules, city)).toThrow(/Duplicate city/);
   });
 });
 

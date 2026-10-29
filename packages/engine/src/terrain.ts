@@ -5,6 +5,8 @@ export type TerrainType = {
   readonly symbol: string;
   readonly moveCost: number;
   readonly defenseBonusPercent: number;
+  /** Production a city gains per turn for each neighboring tile of this terrain. */
+  readonly productionYield: number;
 };
 
 export type TerrainRules = {

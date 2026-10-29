@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import combatRules from "@empire/data/combat.json";
+import cityRules from "@empire/data/cities.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
 import { hex } from "./hex";
@@ -7,7 +8,7 @@ import { loadMap, type MapDefinition } from "./map";
 import { canFit, createGameState, placeUnit, unitsAt, usedSpace, type GameRules, type GameState } from "./state";
 import { RuleError } from "./units";
 
-const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules };
+const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules };
 
 const smallMap: MapDefinition = { id: "small", name: "Small", width: 4, height: 3, rows: ["....", "....", "...."], rivers: [] };
 

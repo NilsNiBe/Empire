@@ -3,8 +3,9 @@
 Source: [Empire_Reimagined_Game_Design_Plan.md](Empire_Reimagined_Game_Design_Plan.md).
 Architecture rules: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Working mode: small iterations, one visible feature each. Before every iteration a short plan
-is approved; each iteration ends with tests, an update of this file and a git commit.
+Working mode: small iterations, one visible feature each; each ends with tests, an update of this
+file and a git commit. Up to iteration 12 every plan was approved first; since then the user asked
+for autonomous work through Phase 1 and beyond, so design choices are recorded here instead.
 
 ## Phase 1a – Hex-field prototype
 
@@ -28,7 +29,7 @@ is approved; each iteration ends with tests, an update of this file and a git co
 | 10 | Command group (design doc 4.2) | Double-click selects all own units of a hex, shift-click adds/removes units (map and detail view), groups across hexes; moveGroup: each unit pays its own path, all must arrive, destination must fit the whole group, all or nothing; rejections name every blocked unit | Done |
 | 11 | Save/load | Versioned save format with migrations in the engine; platform layer with SaveStorage (IndexedDB + in-memory, shared contract test); save, load, delete, new game, autosave at end of turn | Done |
 | 12 | Cities as objects | Cities live in the game state (name, owner, capital) and are listed in the scenario, one per city tile; ending a move in an enemy city without defenders captures it (passing through does not); owner frame, capital star and name label on the map; save format v2 with migration | Done |
-| 13 | Production | Cities build units over several turns | Open |
+| 13 | Production | cities.json + productionYield per terrain + productionCost per unit; city production = base + capital bonus + neighboring terrain; setProduction action; units appear at the start of the owner's turn, overflow carries over, the city keeps building the same type; full hex holds the finished unit (productionBlocked event); progress kept on switching, lost on capture; city panel with breakdown and turns, idle-city warning, progress bar on the map (current player only); save format v3 | Done |
 | 14 | Victory condition | Capture the enemy capital; a full match is playable | Open |
 | 15 | Two to three technologies | E.g. unlock tanks | Open |
 | 16 | Simple AI opponent | Replaces one hotseat player | Open |
