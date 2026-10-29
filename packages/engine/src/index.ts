@@ -20,6 +20,7 @@ export * from "./rail";
 export * from "./rng";
 export * from "./savegame";
 export * from "./scenario";
+export * from "./stability";
 export * from "./state";
 export * from "./supply";
 export * from "./technology";

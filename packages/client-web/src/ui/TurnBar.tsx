@@ -1,5 +1,6 @@
 import {
   availableTechs,
+  cityStability,
   playerBudget,
   researchOf,
   supplyDemand,
@@ -55,6 +56,9 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
   const net = playerBudget(state, rules, state.currentPlayerId).net;
   const pool = supplyPool(state, rules, state.currentPlayerId);
   const demand = supplyDemand(state, rules, state.currentPlayerId);
+  const troubled = Object.values(state.cities).filter(
+    (c) => c.ownerId === state.currentPlayerId && cityStability(state, rules, c).level.id !== "content",
+  ).length;
   const idleCities = Object.values(state.cities).filter(
     (c) => c.ownerId === state.currentPlayerId && c.producing === null,
   ).length;
@@ -78,6 +82,11 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
           Supply {demand} / {pool}
         </div>
         {researchIdle && <div className="turn-warning">No research chosen</div>}
+        {troubled > 0 && (
+          <div className="turn-warning">
+            {troubled} {troubled === 1 ? "city is" : "cities are"} unstable
+          </div>
+        )}
         {idleCities > 0 && (
           <div className="turn-warning">
             {idleCities} {idleCities === 1 ? "city builds" : "cities build"} nothing

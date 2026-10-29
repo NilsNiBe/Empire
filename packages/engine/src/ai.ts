@@ -221,11 +221,11 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
   if (type.rangedAttack && enemyWithin(state, unit.hex, me, type.range + 1)) return holdOrStay(state, rules, unit);
 
   const home = cityAt(state, unit.hex);
-  if (home?.ownerId === me && needsGarrison(state, home) && militaryAt(state, rules, home.hex, me).length <= 1) {
+  if (home?.ownerId === me && needsGarrison(state, rules, home) && militaryAt(state, rules, home.hex, me).length <= 1) {
     return holdOrStay(state, rules, unit);
   }
 
-  const unguarded = ownCities(state, me).filter((c) => needsGarrison(state, c) && militaryAt(state, rules, c.hex, me).length === 0);
+  const unguarded = ownCities(state, me).filter((c) => needsGarrison(state, rules, c) && militaryAt(state, rules, c.hex, me).length === 0);
   const reinforce = minBy(
     unguarded.filter((c) => reachable.some((r) => hexEquals(r.hex, c.hex))),
     (c) => hexDistance(c.hex, unit.hex),
@@ -327,8 +327,9 @@ function siteYield(state: GameState, rules: GameRules, h: Hex): number {
   }, 0);
 }
 
-function needsGarrison(state: GameState, city: City): boolean {
-  return city.capital || enemyNear(state, city.hex, city.ownerId);
+/** Capitals, threatened cities and disloyal cities (which could secede) keep a garrison. */
+function needsGarrison(state: GameState, rules: GameRules, city: City): boolean {
+  return city.capital || enemyNear(state, city.hex, city.ownerId) || city.loyalty < rules.stability.revoltBelowLoyalty;
 }
 
 function enemyNear(state: GameState, h: Hex, playerId: string): boolean {

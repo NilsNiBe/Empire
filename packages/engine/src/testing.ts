@@ -5,6 +5,7 @@
 import combatRules from "@empire/data/combat.json";
 import cityRules from "@empire/data/cities.json";
 import economyRules from "@empire/data/economy.json";
+import stabilityRules from "@empire/data/stability.json";
 import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
@@ -19,4 +20,5 @@ export const testRules: GameRules = {
   technologies: technologyRules,
   supply: supplyRules,
   economy: economyRules,
+  stability: stabilityRules,
 };

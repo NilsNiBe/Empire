@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Text } from "pixi.js";
 import {
+  cityStability,
   getTile,
   getUnitType,
   hexEquals,
@@ -29,6 +30,7 @@ const CITY_FRAME_WIDTH = 3;
 const CAPITAL_STAR_COLOR = 0xffd54a;
 const CITY_BAR_WIDTH = 26;
 const FOG_COLOR = 0x0b0e12;
+const STABILITY_LABEL_COLORS: Readonly<Record<string, number>> = { unrest: 0xffd54a, protest: 0xffb74d, crisis: 0xff6b5f };
 const FORT_COLOR = 0x6b5434;
 const SUPPLY_COLORS = { limited: 0xffb74d, none: 0xe74c3c } as const;
 const NETWORK_COLOR = 0xfff3b0;
@@ -284,7 +286,14 @@ export class MapRenderer {
       }
       const label = new Text({
         text: city.name,
-        style: { fontFamily: "system-ui, sans-serif", fontSize: 9, fontWeight: "600", fill: 0xffffff, stroke: { color: 0x111111, width: 3 } },
+        style: {
+          fontFamily: "system-ui, sans-serif",
+          fontSize: 9,
+          fontWeight: "600",
+          // The name shows the city's stability level (white when content).
+          fill: STABILITY_LABEL_COLORS[cityStability(this.state, this.rules, city).level.id] ?? 0xffffff,
+          stroke: { color: 0x111111, width: 3 },
+        },
         resolution: 4,
       });
       label.anchor.set(0.5, 0.5);

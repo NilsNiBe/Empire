@@ -1,0 +1,23 @@
+{
+  "base": 60,
+  "capitalBonus": 15,
+  "garrisonBonus": 10,
+  "distanceFreeHexes": 3,
+  "distancePenaltyPerHex": 3,
+  "loyaltyPenaltyDivisor": 4,
+  "debtPenalty": 15,
+  "culturePerTurn": 1,
+  "capitalCulturePerTurn": 2,
+  "culturePerStabilityPoint": 10,
+  "maxCultureBonus": 15,
+  "loyaltyAfterCapture": 20,
+  "loyaltyGainPerTurn": 10,
+  "levels": [
+    { "id": "content", "from": 50, "productionPercent": 100, "incomePercent": 100 },
+    { "id": "unrest", "from": 30, "productionPercent": 75, "incomePercent": 100 },
+    { "id": "protest", "from": 15, "productionPercent": 50, "incomePercent": 0 },
+    { "id": "crisis", "from": 0, "productionPercent": 0, "incomePercent": 0 }
+  ],
+  "revoltAfterCrisisTurns": 3,
+  "revoltBelowLoyalty": 50
+}

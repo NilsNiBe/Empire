@@ -43,6 +43,7 @@ import {
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
 import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type EconomyRejection, type GoldChangedEvent } from "./economy";
 import { checkRailMove, railMove, type RailRejection } from "./rail";
+import { runCityLife, type CityLifeEvent } from "./stability";
 import { chooseProduction } from "./ai";
 import { cancelProject, runProjects, startRailProject, type ProjectEvent, type ProjectRejection } from "./infrastructure";
 import { nextRandom } from "./rng";
@@ -90,6 +91,7 @@ export type GameEvent =
   | DepotEvent
   | GoldChangedEvent
   | ProjectEvent
+  | CityLifeEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
 
@@ -145,7 +147,7 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const plan = planMove(state, rules, action.unitId, action.to);
       if (!plan.ok) return reject(plan);
       const moved = { ...unit!, hex: action.to, movesLeft: unit!.movesLeft - plan.cost, holding: false };
-      return { ok: true, ...arrive({ ...state, units: { ...state.units, [moved.id]: moved } }, moved.ownerId, action.to) };
+      return { ok: true, ...arrive({ ...state, units: { ...state.units, [moved.id]: moved } }, rules, moved.ownerId, action.to) };
     }
     case "moveGroup": {
       if (action.unitIds.some((id) => state.units[id] && state.units[id].ownerId !== state.currentPlayerId)) {
@@ -158,12 +160,12 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
         const unit = units[move.unitId]!;
         units[move.unitId] = { ...unit, hex: action.to, movesLeft: unit.movesLeft - move.cost, holding: false };
       }
-      return { ok: true, ...arrive({ ...state, units }, state.currentPlayerId, action.to) };
+      return { ok: true, ...arrive({ ...state, units }, rules, state.currentPlayerId, action.to) };
     }
     case "railMove": {
       const rejection = checkRailMove(state, rules, action.unitId, action.to);
       if (rejection) return reject(rejection);
-      return { ok: true, ...arrive(railMove(state, rules, action.unitId, action.to), state.currentPlayerId, action.to) };
+      return { ok: true, ...arrive(railMove(state, rules, action.unitId, action.to), rules, state.currentPlayerId, action.to) };
     }
     case "attack": {
       const attacker = state.units[action.attackerId];
@@ -265,8 +267,8 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
 }
 
 /** Effects of ending a move on `h`: enemy cities are captured, enemy depots destroyed. */
-function arrive(state: GameState, playerId: string, h: Hex): { state: GameState; events: GameEvent[] } {
-  const capture = captureCity(state, playerId, h);
+function arrive(state: GameState, rules: GameRules, playerId: string, h: Hex): { state: GameState; events: GameEvent[] } {
+  const capture = captureCity(state, rules, playerId, h);
   const depot = destroyDepot(capture.state, playerId, h);
   return { state: depot.state, events: [...capture.events, ...depot.events] };
 }
@@ -354,12 +356,16 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     turn: wrapped ? state.turn + 1 : state.turn,
     railCapacityUsed: 0,
   };
-  const income = collectIncome(passed, rules, next.id);
+  const life = runCityLife(passed, rules, next.id);
+  const income = collectIncome(life.state, rules, next.id);
   const projects = runProjects(income.state, rules, next.id);
   const production = runProduction(projects.state, rules, next.id);
   const governed = runGovernors(production.state, rules, next.id, production.events);
   const research = runResearch(governed, rules, next.id);
-  return { state: research.state, events: [...income.events, ...projects.events, ...production.events, ...research.events] };
+  return {
+    state: research.state,
+    events: [...life.events, ...income.events, ...projects.events, ...production.events, ...research.events],
+  };
 }
 
 /** Governors pick the next unit for idle cities and for cities that just finished one. */

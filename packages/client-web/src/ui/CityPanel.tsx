@@ -1,7 +1,9 @@
+import { LEVEL_COLORS, STABILITY_SOURCE_LABELS } from "../game/stabilityText";
 import {
   buyCost,
   canBuildUnit,
   checkBuy,
+  cityStability,
   playerBudget,
   cityProduction,
   getUnitType,
@@ -23,7 +25,7 @@ type Props = {
   onSetGovernor: (cityId: string, on: boolean) => void;
 };
 
-const SOURCE_LABELS = { base: "base", capital: "capital", terrain: "terrain" } as const;
+const SOURCE_LABELS = { base: "base", capital: "capital", terrain: "terrain", stability: "stability" } as const;
 
 export function CityPanel({ state, rules, city, playerColors, onSetProduction, onBuy, onSetSeat, onSetGovernor }: Props) {
   const owner = state.players.find((p) => p.id === city.ownerId);
@@ -31,6 +33,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
   const production = cityProduction(state, rules, city);
   const current = city.producing ? getUnitType(rules.units, city.producing) : null;
   const turns = turnsToComplete(state, rules, city);
+  const stability = cityStability(state, rules, city);
   const budget = own ? playerBudget(state, rules, city.ownerId).cities.find((c) => c.cityId === city.id) : undefined;
   const cost = buyCost(rules, city);
   const buyProblem = own ? checkBuy(state, rules, city.id) : null;
@@ -50,7 +53,25 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
         </dd>
         {own && (
           <>
-            {budget && (
+            <dt>Stability</dt>
+        <dd>
+          <span style={{ color: LEVEL_COLORS[stability.level.id] }}>
+            {stability.value} {stability.level.id}
+          </span>{" "}
+          <span className="muted">
+            ({stability.parts.map((p) => `${p.amount >= 0 ? "+" : ""}${p.amount} ${STABILITY_SOURCE_LABELS[p.source]}`).join(", ")})
+          </span>
+        </dd>
+        <dt>Loyalty</dt>
+        <dd>
+          {city.loyalty}
+          {city.originalOwnerId !== city.ownerId && (
+            <span className="muted"> (founded by {state.players.find((p) => p.id === city.originalOwnerId)?.name})</span>
+          )}
+        </dd>
+        <dt>Culture</dt>
+        <dd>{city.culture}</dd>
+        {budget && (
               <>
                 <dt>Gold</dt>
                 <dd>
@@ -73,6 +94,12 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
         )}
       </dl>
 
+      {own && city.crisisTurns > 0 && city.loyalty < rules.stability.revoltBelowLoyalty && (
+        <p className="move-blocked">
+          Separatists: crisis for {city.crisisTurns} of {rules.stability.revoltAfterCrisisTurns} turns. A garrison prevents
+          the city from seceding.
+        </p>
+      )}
       {own && (
         <>
           <label className="map-option">

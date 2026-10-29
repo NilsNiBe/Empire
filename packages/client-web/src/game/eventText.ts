@@ -51,6 +51,10 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return "A railway project is complete.";
     case "projectCancelled":
       return "A railway project was dropped: one of its cities is lost.";
+    case "separationWarning":
+      return `${cityName(before, event.cityId)} threatens to secede (crisis ${event.crisisTurns} of ${event.of}); a garrison would prevent it.`;
+    case "cityRevolted":
+      return `${cityName(before, event.cityId)} seceded from ${playerName(before, event.fromPlayerId)} to ${playerName(before, event.toPlayerId)}.`;
     case "techResearched":
       return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
     case "playerDefeated":

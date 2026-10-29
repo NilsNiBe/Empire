@@ -1,5 +1,6 @@
 import type { City } from "./cities";
 import { hexDistance } from "./hex";
+import { cityStability } from "./stability";
 import type { GameRules, GameState } from "./state";
 import { getUnitType } from "./units";
 
@@ -64,7 +65,9 @@ export function playerBudget(state: GameState, rules: GameRules, playerId: strin
   const e = rules.economy;
   const cities = own.map((city) => {
     const centerDistance = centers.length === 0 ? 0 : Math.min(...centers.map((c) => hexDistance(c.hex, city.hex)));
-    const income = e.cityIncome + (city.capital ? e.capitalIncome : 0);
+    const gross = e.cityIncome + (city.capital ? e.capitalIncome : 0);
+    // Protest and crisis stop a city's income (design doc 10.5).
+    const income = Math.floor((gross * cityStability(state, rules, city).level.incomePercent) / 100);
     const admin = e.adminBaseCost + Math.floor(centerDistance / e.adminDistanceStep);
     const seatUpkeep = city.provinceSeat && !city.capital ? e.provinceSeatUpkeep : 0;
     return { cityId: city.id, income, admin, centerDistance, seatUpkeep, net: income - admin - seatUpkeep };

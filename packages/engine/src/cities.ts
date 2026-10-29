@@ -1,6 +1,7 @@
 import { hexDistance, hexEquals, hexKey, hexNeighbors, hexToOffset, type Hex } from "./hex";
 import { getTile } from "./map";
 import { canFit, placeUnit, type GameRules, type GameState } from "./state";
+import { cityStability } from "./stability";
 import { canBuildUnit, requiredTech } from "./technology";
 import { getUnitType, RuleError } from "./units";
 
@@ -34,6 +35,14 @@ export type City = {
   readonly capital: boolean;
   /** Province seat: an administrative center besides the capital (economy.ts). */
   readonly provinceSeat: boolean;
+  /** Player who founded the city (or held it at the start); separatists return it there. */
+  readonly originalOwnerId: string;
+  /** Loyalty to the current owner, 0..100 (stability.ts). */
+  readonly loyalty: number;
+  /** Accumulated culture; adds to stability. */
+  readonly culture: number;
+  /** Consecutive turns in crisis. */
+  readonly crisisTurns: number;
   /** A governor picks production automatically after every finished unit (design doc 10.1). */
   readonly governor: boolean;
   /** Unit type being built, or null when idle. */
@@ -111,6 +120,7 @@ export function checkCityTiles(state: GameState): void {
  */
 export function captureCity(
   state: GameState,
+  rules: GameRules,
   playerId: string,
   h: Hex,
 ): { readonly state: GameState; readonly events: readonly CityCapturedEvent[] } {
@@ -124,7 +134,18 @@ export function captureCity(
     newOwnerId: playerId,
   };
   // Work in progress belongs to the old owner and is lost; a captured capital is nobody's capital.
-  const captured: City = { ...city, ownerId: playerId, capital: false, provinceSeat: false, governor: false, producing: null, progress: 0 };
+  // A city taken back by its original owner is loyal again; others start with low loyalty.
+  const captured: City = {
+    ...city,
+    ownerId: playerId,
+    capital: false,
+    provinceSeat: false,
+    governor: false,
+    producing: null,
+    progress: 0,
+    loyalty: playerId === city.originalOwnerId ? 100 : rules.stability.loyaltyAfterCapture,
+    crisisTurns: 0,
+  };
   return { state: { ...state, cities: { ...state.cities, [city.id]: captured } }, events: [event] };
 }
 
@@ -169,6 +190,10 @@ export function foundCity(
     hex: unit.hex,
     capital: !hasCapital,
     provinceSeat: false,
+    originalOwnerId: unit.ownerId,
+    loyalty: 100,
+    culture: 0,
+    crisisTurns: 0,
     governor: false,
     producing: null,
     progress: 0,
@@ -193,7 +218,7 @@ export function suggestCityName(state: GameState, rules: GameRules): string {
   return rules.cities.cityNames.find((n) => !used.has(n)) ?? `City ${Object.keys(state.cities).length + 1}`;
 }
 
-export type ProductionPart = { readonly source: "base" | "capital" | "terrain"; readonly amount: number };
+export type ProductionPart = { readonly source: "base" | "capital" | "terrain" | "stability"; readonly amount: number };
 
 /** Production per turn with its sources, so the UI can explain the total (design doc 11.2). */
 export function cityProduction(
@@ -208,14 +233,18 @@ export function cityProduction(
     return sum + (rules.terrain.terrains.find((t) => t.id === tile?.terrainId)?.productionYield ?? 0);
   }, 0);
   if (terrain > 0) parts.push({ source: "terrain", amount: terrain });
-  return { parts, total: parts.reduce((sum, p) => sum + p.amount, 0) };
+  const gross = parts.reduce((sum, p) => sum + p.amount, 0);
+  const lost = Math.ceil((gross * (100 - cityStability(state, rules, city).level.productionPercent)) / 100);
+  if (lost > 0) parts.push({ source: "stability", amount: -lost });
+  return { parts, total: gross - lost };
 }
 
 /** Turns until the current unit is done, counting this turn's production; null when idle. */
 export function turnsToComplete(state: GameState, rules: GameRules, city: City): number | null {
   if (!city.producing) return null;
   const missing = getUnitType(rules.units, city.producing).productionCost - city.progress;
-  return Math.max(1, Math.ceil(missing / cityProduction(state, rules, city).total));
+  const perTurn = cityProduction(state, rules, city).total;
+  return perTurn > 0 ? Math.max(1, Math.ceil(missing / perTurn)) : null;
 }
 
 export type ProductionRejection =

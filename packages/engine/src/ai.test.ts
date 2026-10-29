@@ -63,8 +63,8 @@ describe("AI opponent", () => {
     state = {
       ...state,
       cities: {
-        c1: { id: "c1", name: "A", ownerId: "p1", hex: at(2, 0), capital: false, provinceSeat: false, governor: false, producing: "infantry", progress: 0 },
-        c2: { id: "c2", name: "B", ownerId: "p2", hex: at(4, 0), capital: false, provinceSeat: false, governor: false, producing: "infantry", progress: 0 },
+        c1: { id: "c1", name: "A", ownerId: "p1", hex: at(2, 0), capital: false, provinceSeat: false, governor: false, originalOwnerId: "p1", loyalty: 100, culture: 0, crisisTurns: 0, producing: "infantry", progress: 0 },
+        c2: { id: "c2", name: "B", ownerId: "p2", hex: at(4, 0), capital: false, provinceSeat: false, governor: false, originalOwnerId: "p2", loyalty: 100, culture: 0, crisisTurns: 0, producing: "infantry", progress: 0 },
       },
       research: { p1: { known: [], current: "ballistics", progress: 0 } },
     };
