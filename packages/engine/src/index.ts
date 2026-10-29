@@ -13,6 +13,7 @@ export * from "./combat";
 export * from "./economy";
 export * from "./fortification";
 export * from "./hex";
+export * from "./infrastructure";
 export * from "./map";
 export * from "./movement";
 export * from "./rail";

@@ -5,5 +5,8 @@
   "adminBaseCost": 1,
   "adminDistanceStep": 4,
   "provinceSeatUpkeep": 2,
-  "goldPerProductionPoint": 2
+  "goldPerProductionPoint": 2,
+  "railGoldPerMoveCost": 3,
+  "railSegmentsPerTurn": 2,
+  "maxProjects": 2
 }

@@ -22,6 +22,11 @@ export type EconomyRules = {
   readonly provinceSeatUpkeep: number;
   /** Gold per missing production point when buying a unit. */
   readonly goldPerProductionPoint: number;
+  /** Gold per movement-cost point of a new railway segment (infrastructure.ts). */
+  readonly railGoldPerMoveCost: number;
+  readonly railSegmentsPerTurn: number;
+  /** Infrastructure projects a player may run at the same time. */
+  readonly maxProjects: number;
 };
 
 export type CityBudget = {

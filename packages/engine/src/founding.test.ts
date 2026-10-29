@@ -32,6 +32,7 @@ describe("founding cities", () => {
       hex: at(5, 3),
       capital: false,
       provinceSeat: false,
+      governor: false,
       producing: null,
       progress: 0,
     });

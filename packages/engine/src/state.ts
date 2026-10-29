@@ -4,6 +4,7 @@ import { getTile, type GameMap } from "./map";
 import type { CombatRules } from "./combat";
 import type { EconomyRules } from "./economy";
 import type { HexKey } from "./hex";
+import type { RailProject } from "./infrastructure";
 import type { SupplyRules } from "./supply";
 import type { PlayerResearch, TechnologyRules } from "./technology";
 import type { TerrainRules } from "./terrain";
@@ -47,6 +48,9 @@ export type GameState = {
   readonly currentPlayerId: string;
   /** Random generator state (see rng.ts). */
   readonly rngState: number;
+  /** Running infrastructure projects (infrastructure.ts). */
+  readonly projects: Readonly<Record<string, RailProject>>;
+  readonly nextProjectId: number;
   /** Gold per player id (economy.ts). */
   readonly treasury: Readonly<Record<string, number>>;
   /** Research per player id (technology.ts); missing players have researched nothing. */
@@ -71,7 +75,7 @@ export type GameRules = {
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, defeatedPlayerIds: [], winnerId: null };
+  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, projects: {}, nextProjectId: 1, defeatedPlayerIds: [], winnerId: null };
 }
 
 /** Units on a hex in stable order (by creation). */

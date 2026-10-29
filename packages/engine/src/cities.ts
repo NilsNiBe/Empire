@@ -34,6 +34,8 @@ export type City = {
   readonly capital: boolean;
   /** Province seat: an administrative center besides the capital (economy.ts). */
   readonly provinceSeat: boolean;
+  /** A governor picks production automatically after every finished unit (design doc 10.1). */
+  readonly governor: boolean;
   /** Unit type being built, or null when idle. */
   readonly producing: string | null;
   /** Production points collected towards the current unit. */
@@ -122,7 +124,7 @@ export function captureCity(
     newOwnerId: playerId,
   };
   // Work in progress belongs to the old owner and is lost; a captured capital is nobody's capital.
-  const captured: City = { ...city, ownerId: playerId, capital: false, provinceSeat: false, producing: null, progress: 0 };
+  const captured: City = { ...city, ownerId: playerId, capital: false, provinceSeat: false, governor: false, producing: null, progress: 0 };
   return { state: { ...state, cities: { ...state.cities, [city.id]: captured } }, events: [event] };
 }
 
@@ -167,6 +169,7 @@ export function foundCity(
     hex: unit.hex,
     capital: !hasCapital,
     provinceSeat: false,
+    governor: false,
     producing: null,
     progress: 0,
   };

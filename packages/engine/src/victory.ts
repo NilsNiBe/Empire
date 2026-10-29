@@ -54,7 +54,7 @@ export function applyVictoryRules(
     const cities = Object.fromEntries(
       Object.values(next.cities).map((c) => [
         c.id,
-        c.ownerId === player.id ? { ...c, ownerId: actingPlayerId, capital: false, provinceSeat: false, producing: null, progress: 0 } : c,
+        c.ownerId === player.id ? { ...c, ownerId: actingPlayerId, capital: false, provinceSeat: false, governor: false, producing: null, progress: 0 } : c,
       ]),
     );
     next = { ...next, units, cities, defeatedPlayerIds: [...next.defeatedPlayerIds, player.id] };

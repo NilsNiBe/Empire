@@ -87,6 +87,7 @@ export class MapRenderer {
   private readonly cityLayer = new Graphics();
   private readonly fogLayer = new Graphics();
   private readonly networkLayer = new Graphics();
+  private readonly projectLayer = new Graphics();
   private readonly targetLayer = new Graphics();
   private readonly unitLayer = new Graphics();
   private readonly selectionLayer = new Graphics();
@@ -114,6 +115,7 @@ export class MapRenderer {
       this.cityLayer,
       this.fogLayer,
       this.networkLayer,
+      this.projectLayer,
       this.targetLayer,
       this.unitLayer,
       this.selectionLayer,
@@ -177,6 +179,21 @@ export class MapRenderer {
     for (const key of network ?? []) {
       const { x, y } = hexToPixel(parseHexKey(key));
       g.circle(x, y + HEX_SIZE * 0.55, 2.2).fill({ color: NETWORK_COLOR, alpha: 0.9 });
+    }
+  }
+
+  /** Planned railway routes, drawn as dotted lines. */
+  setProjectRoutes(routes: readonly (readonly Hex[])[]): void {
+    const g = this.projectLayer;
+    g.clear();
+    for (const route of routes) {
+      for (let i = 1; i < route.length; i++) {
+        const a = hexToPixel(route[i - 1]!);
+        const b = hexToPixel(route[i]!);
+        for (let t = 0.1; t < 1; t += 0.2) {
+          g.circle(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1.6).fill({ color: RAIL_COLOR, alpha: 0.8 });
+        }
+      }
     }
   }
 

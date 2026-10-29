@@ -103,6 +103,16 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "The capital is always an administrative center.";
     case "not-enough-gold":
       return `Not enough gold: costs ${rejection.cost}, you have ${rejection.gold}.`;
+    case "same-city":
+      return "Choose two different cities.";
+    case "no-route":
+      return "No route: enemy units block every way.";
+    case "already-connected":
+      return "These cities are already connected by rail.";
+    case "too-many-projects":
+      return `At most ${rejection.max} projects can run at the same time.`;
+    case "unknown-project":
+      return "This project no longer exists.";
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

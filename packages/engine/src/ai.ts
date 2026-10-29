@@ -15,6 +15,7 @@ import {
 import { hexDistance, hexEquals, hexesInRange, hexKey, hexNeighbors, type Hex } from "./hex";
 import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
 import { buyCost, checkBuy, playerBudget, treasury } from "./economy";
+import { planRailProject } from "./infrastructure";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
 import { checkBuildDepot, supplyReport } from "./supply";
@@ -65,6 +66,8 @@ function researchAction(state: GameState, rules: GameRules): Action | null {
 
 /** Gold kept back for emergencies. */
 const GOLD_RESERVE = 10;
+/** Treasury the AI wants before starting a railway project. */
+const RAIL_PROJECT_GOLD = 40;
 
 /**
  * Province seats where administration eats a city's income; buying units for
@@ -84,7 +87,19 @@ function economyAction(state: GameState, rules: GameRules): Action | null {
       !checkBuy(state, rules, c.id) &&
       gold - buyCost(rules, c) >= GOLD_RESERVE,
   );
-  return urgent ? { type: "buyUnit", cityId: urgent.id } : null;
+  if (urgent) return { type: "buyUnit", cityId: urgent.id };
+
+  // With gold to spare, link the capital by rail to the city closest to the enemy.
+  if (gold < RAIL_PROJECT_GOLD || Object.values(state.projects).some((p) => p.ownerId === me)) return null;
+  const capital = ownCities(state, me).find((c) => c.capital);
+  const enemyCities = Object.values(state.cities).filter((c) => c.ownerId !== me);
+  const front = minBy(
+    ownCities(state, me).filter((c) => c !== capital),
+    (c) => Math.min(Infinity, ...enemyCities.map((e) => hexDistance(e.hex, c.hex))),
+  );
+  if (!capital || !front) return null;
+  const plan = planRailProject(state, rules, capital.id, front.id);
+  return "reason" in plan ? null : { type: "startRailProject", fromCityId: capital.id, toCityId: front.id };
 }
 
 function productionAction(state: GameState, rules: GameRules): Action | null {
@@ -94,7 +109,8 @@ function productionAction(state: GameState, rules: GameRules): Action | null {
   return { type: "setProduction", cityId: idle.id, unitTypeId: chooseProduction(state, rules, idle).id };
 }
 
-function chooseProduction(state: GameState, rules: GameRules, city: City): UnitType {
+/** What the AI (and a city governor) would build in `city` now. */
+export function chooseProduction(state: GameState, rules: GameRules, city: City): UnitType {
   const me = city.ownerId;
   const buildable = rules.units.unitTypes.filter((t) => canBuildUnit(state, rules, me, t.id));
   const military = buildable.filter((t) => t.attack > 0);

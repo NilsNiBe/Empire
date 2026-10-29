@@ -5,11 +5,14 @@ import { describeCombat } from "./combatText";
  * Events a human may see. Production and research of AI players stay hidden,
  * like the other side's plans in hotseat games. `after` is the state after the action.
  */
-export function visibleEvents(events: readonly GameEvent[], after: GameState): GameEvent[] {
+export function visibleEvents(events: readonly GameEvent[], before: GameState, after: GameState): GameEvent[] {
   const isAi = (playerId: string | undefined) => after.players.find((p) => p.id === playerId)?.controller === "ai";
   return events.filter((e) => {
     if (e.type === "unitProduced" || e.type === "productionBlocked") return !isAi(after.cities[e.cityId]?.ownerId);
     if (e.type === "techResearched" || e.type === "budget") return !isAi(e.playerId);
+    if (e.type === "railBuilt" || e.type === "projectStalled" || e.type === "projectCompleted" || e.type === "projectCancelled") {
+      return !isAi(before.projects[e.projectId]?.ownerId);
+    }
     return true;
   });
 }
@@ -40,6 +43,14 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `A supply depot of ${playerName(before, event.ownerId)} was destroyed.`;
     case "budget":
       return `Treasury of ${playerName(before, event.playerId)}: ${event.gold} gold (${event.net >= 0 ? "+" : ""}${event.net}).`;
+    case "railBuilt":
+      return `Track laid: ${event.segments} ${event.segments === 1 ? "segment" : "segments"} for ${event.gold} gold.`;
+    case "projectStalled":
+      return event.cause === "no-gold" ? "A railway project waits for gold." : "A railway project is blocked by enemy units.";
+    case "projectCompleted":
+      return "A railway project is complete.";
+    case "projectCancelled":
+      return "A railway project was dropped: one of its cities is lost.";
     case "techResearched":
       return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
     case "playerDefeated":

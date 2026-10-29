@@ -59,6 +59,7 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
       hex: offsetToHex({ col: c.at[0], row: c.at[1] }),
       capital: c.capital ?? false,
       provinceSeat: false,
+      governor: false,
       producing: c.producing ?? null,
       progress: 0,
     });

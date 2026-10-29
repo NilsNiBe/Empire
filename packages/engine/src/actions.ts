@@ -43,6 +43,8 @@ import {
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
 import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type EconomyRejection, type GoldChangedEvent } from "./economy";
 import { checkRailMove, railMove, type RailRejection } from "./rail";
+import { chooseProduction } from "./ai";
+import { cancelProject, runProjects, startRailProject, type ProjectEvent, type ProjectRejection } from "./infrastructure";
 import { nextRandom } from "./rng";
 import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
 import type { GameRules, GameState } from "./state";
@@ -70,6 +72,9 @@ export type Action =
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
   | { readonly type: "buyUnit"; readonly cityId: string }
   | { readonly type: "setProvinceSeat"; readonly cityId: string; readonly seat: boolean }
+  | { readonly type: "setGovernor"; readonly cityId: string; readonly on: boolean }
+  | { readonly type: "startRailProject"; readonly fromCityId: string; readonly toCityId: string }
+  | { readonly type: "cancelProject"; readonly projectId: string }
   | { readonly type: "setResearch"; readonly techId: string | null }
   | { readonly type: "endTurn" };
 
@@ -84,6 +89,7 @@ export type GameEvent =
   | FortificationChangedEvent
   | DepotEvent
   | GoldChangedEvent
+  | ProjectEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
 
@@ -114,6 +120,7 @@ export type ActionRejection =
   | DepotRejection
   | RailRejection
   | EconomyRejection
+  | ProjectRejection
   | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
 
 export type ActionResult =
@@ -232,6 +239,21 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       if (rejection) return reject(rejection);
       return { ok: true, state: setProvinceSeat(state, action.cityId, action.seat), events: [] };
     }
+    case "setGovernor": {
+      const rejection = checkCityOwner(state, action.cityId);
+      if (rejection) return reject(rejection);
+      const city = { ...state.cities[action.cityId]!, governor: action.on };
+      const governed = action.on && city.producing === null ? { ...city, producing: chooseProduction(state, rules, city).id } : city;
+      return { ok: true, state: { ...state, cities: { ...state.cities, [city.id]: governed } }, events: [] };
+    }
+    case "startRailProject": {
+      const result = startRailProject(state, rules, action.fromCityId, action.toCityId);
+      return "reason" in result ? reject(result) : { ok: true, state: result.state, events: [] };
+    }
+    case "cancelProject": {
+      const result = cancelProject(state, action.projectId);
+      return "reason" in result ? reject(result) : { ok: true, state: result.state, events: [] };
+    }
     case "setResearch": {
       const rejection = checkSetResearch(state, rules, action.techId);
       if (rejection) return reject(rejection);
@@ -333,7 +355,27 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     railCapacityUsed: 0,
   };
   const income = collectIncome(passed, rules, next.id);
-  const production = runProduction(income.state, rules, next.id);
-  const research = runResearch(production.state, rules, next.id);
-  return { state: research.state, events: [...income.events, ...production.events, ...research.events] };
+  const projects = runProjects(income.state, rules, next.id);
+  const production = runProduction(projects.state, rules, next.id);
+  const governed = runGovernors(production.state, rules, next.id, production.events);
+  const research = runResearch(governed, rules, next.id);
+  return { state: research.state, events: [...income.events, ...projects.events, ...production.events, ...research.events] };
+}
+
+/** Governors pick the next unit for idle cities and for cities that just finished one. */
+function runGovernors(state: GameState, rules: GameRules, playerId: string, events: readonly GameEvent[]): GameState {
+  const finished = new Set(events.flatMap((e) => (e.type === "unitProduced" ? [e.cityId] : [])));
+  let next = state;
+  for (const city of Object.values(state.cities).sort((a, b) => a.id.localeCompare(b.id))) {
+    if (city.ownerId !== playerId || !city.governor || (city.producing !== null && !finished.has(city.id))) continue;
+    const producing = chooseProduction(next, rules, city).id;
+    next = { ...next, cities: { ...next.cities, [city.id]: { ...city, producing } } };
+  }
+  return next;
+}
+
+function checkCityOwner(state: GameState, cityId: string): ProductionRejection | null {
+  const city = state.cities[cityId];
+  if (!city) return { ok: false, reason: "unknown-city" };
+  return city.ownerId === state.currentPlayerId ? null : { ok: false, reason: "not-your-city" };
 }

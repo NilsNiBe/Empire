@@ -20,11 +20,12 @@ type Props = {
   onSetProduction: (cityId: string, unitTypeId: string | null) => void;
   onBuy: (cityId: string) => void;
   onSetSeat: (cityId: string, seat: boolean) => void;
+  onSetGovernor: (cityId: string, on: boolean) => void;
 };
 
 const SOURCE_LABELS = { base: "base", capital: "capital", terrain: "terrain" } as const;
 
-export function CityPanel({ state, rules, city, playerColors, onSetProduction, onBuy, onSetSeat }: Props) {
+export function CityPanel({ state, rules, city, playerColors, onSetProduction, onBuy, onSetSeat, onSetGovernor }: Props) {
   const owner = state.players.find((p) => p.id === city.ownerId);
   const own = city.ownerId === state.currentPlayerId;
   const production = cityProduction(state, rules, city);
@@ -74,6 +75,10 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
 
       {own && (
         <>
+          <label className="map-option">
+            <input type="checkbox" checked={city.governor} onChange={(e) => onSetGovernor(city.id, e.target.checked)} />
+            Governor chooses production (you can still override)
+          </label>
           <h3>Building</h3>
           {current ? (
             <>

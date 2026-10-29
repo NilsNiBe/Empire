@@ -42,6 +42,7 @@ import { HandoverScreen } from "./HandoverScreen";
 import { HexDetail } from "./HexDetail";
 import { MovePanel } from "./MovePanel";
 import { OrdersPanel } from "./OrdersPanel";
+import { ProjectsPanel } from "./ProjectsPanel";
 import { ResearchPanel } from "./ResearchPanel";
 import { SavePanel } from "./SavePanel";
 import { TileInfo } from "./TileInfo";
@@ -79,6 +80,10 @@ export function App() {
   /** Hotseat: the next human must confirm before their side of the map is shown. */
   const [handoverTo, setHandoverTo] = useState<string | null>(null);
   const [showSupply, setShowSupply] = useState(false);
+  const projectRoutes = useMemo(
+    () => Object.values(state.projects).filter((p) => p.ownerId === viewerId).map((p) => p.path),
+    [state, viewerId],
+  );
   const supplyOverlay = useMemo(
     () => (showSupply && viewerId ? new Set(supplyNetwork(state, rules, viewerId).keys()) : null),
     [showSupply, state, viewerId],
@@ -104,7 +109,7 @@ export function App() {
 
   /** Log texts for what an action did; `append` keeps earlier messages (used during AI turns). */
   const logEvents = useCallback((events: readonly GameEvent[], before: GameState, after: GameState, append: boolean) => {
-    const texts = visibleEvents(events, after).map((e) => describeEvent(e, before, rules));
+    const texts = visibleEvents(events, before, after).map((e) => describeEvent(e, before, rules));
     if (append) setEventLog((log) => [...log, ...texts].slice(-LOG_LENGTH));
     else if (texts.length > 0) setEventLog(texts);
   }, []);
@@ -300,6 +305,7 @@ export function App() {
         display={mapDisplay}
         fog={visible}
         supplyOverlay={supplyOverlay}
+        projectRoutes={projectRoutes}
         selection={selection}
         moveOverlay={moveOverlay}
         onHover={setHover}
@@ -333,6 +339,7 @@ export function App() {
         {state.winnerId === null && !aiToMove && (
           <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
         )}
+        {state.winnerId === null && !aiToMove && <ProjectsPanel state={state} rules={rules} onAction={runAction} />}
         <label className="map-option">
           <input type="checkbox" checked={showSupply} onChange={(e) => setShowSupply(e.target.checked)} />
           Show supply network
@@ -354,6 +361,7 @@ export function App() {
             onSetProduction={(cityId, unitTypeId) => runAction({ type: "setProduction", cityId, unitTypeId })}
             onBuy={(cityId) => runAction({ type: "buyUnit", cityId })}
             onSetSeat={(cityId, seat) => runAction({ type: "setProvinceSeat", cityId, seat })}
+            onSetGovernor={(cityId, on) => runAction({ type: "setGovernor", cityId, on })}
           />
         )}
         {detailHex && unitsAt(state, detailHex).length > 0 && (

@@ -116,6 +116,16 @@ const CASES: readonly GoldenCase[] = [
     ],
   },
   {
+    name: "infrastructure",
+    description: "A railway project to a newly founded city is built over several turns; a governor runs a city.",
+    actions: [
+      { type: "foundCity", unitId: "u32", name: "Northgate" },
+      { type: "startRailProject", fromCityId: "c1", toCityId: "c5" },
+      { type: "setGovernor", cityId: "c2", on: true },
+      ...rounds(6),
+    ],
+  },
+  {
     name: "ai-match",
     description: "Both sides played by the AI from the start until one wins (or the action limit).",
     aiPlayers: ["p1", "p2"],
