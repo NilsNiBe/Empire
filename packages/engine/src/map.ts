@@ -13,6 +13,8 @@ export type MapDefinition = {
   readonly rows: readonly string[];
   /** Each river is a list of edges; an edge separates two adjacent tiles. */
   readonly rivers: readonly (readonly (readonly [OffsetPair, OffsetPair])[])[];
+  /** Each railway is a line of adjacent tiles. */
+  readonly railways?: readonly (readonly OffsetPair[])[];
 };
 
 export type Tile = {
@@ -30,6 +32,8 @@ export type GameMap = {
   readonly tiles: readonly Tile[];
   /** Keys from edgeKey(); value is always true. */
   readonly riverEdges: Readonly<Record<string, true>>;
+  /** Track between adjacent hexes, keyed like riverEdges. */
+  readonly railEdges: Readonly<Record<string, true>>;
 };
 
 export class MapValidationError extends Error {
@@ -95,7 +99,24 @@ export function loadMap(def: MapDefinition, rules: TerrainRules): GameMap {
     }
   }
 
-  return { id: def.id, name: def.name, width: def.width, height: def.height, tiles, riverEdges };
+  const railEdges: Record<string, true> = {};
+  for (const railway of def.railways ?? []) {
+    for (let i = 1; i < railway.length; i++) {
+      const [colA, rowA] = railway[i - 1]!;
+      const [colB, rowB] = railway[i]!;
+      const a = { col: colA, row: rowA };
+      const b = { col: colB, row: rowB };
+      if (!inBounds(a) || !inBounds(b)) {
+        throw new MapValidationError(`Railway [${colA},${rowA}]-[${colB},${rowB}] is outside map "${def.id}"`);
+      }
+      if (hexDistance(offsetToHex(a), offsetToHex(b)) !== 1) {
+        throw new MapValidationError(`Railway [${colA},${rowA}]-[${colB},${rowB}] does not join adjacent tiles`);
+      }
+      railEdges[edgeKey(offsetToHex(a), offsetToHex(b))] = true;
+    }
+  }
+
+  return { id: def.id, name: def.name, width: def.width, height: def.height, tiles, riverEdges, railEdges };
 }
 
 export function isOnMap(map: GameMap, h: Hex): boolean {

@@ -8,5 +8,6 @@
     { "id": "swamp", "name": "Swamp", "symbol": "s", "moveCost": 3, "defenseBonusPercent": 15, "color": "#5f7f6a", "productionYield": 0 },
     { "id": "city", "name": "City", "symbol": "C", "moveCost": 1, "defenseBonusPercent": 20, "color": "#c0c4c8", "productionYield": 0 }
   ],
-  "riverCrossingExtraCost": 1
+  "riverCrossingExtraCost": 1,
+  "railCapacityPerTurn": 12
 }

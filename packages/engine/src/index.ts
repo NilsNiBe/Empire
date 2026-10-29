@@ -14,6 +14,7 @@ export * from "./fortification";
 export * from "./hex";
 export * from "./map";
 export * from "./movement";
+export * from "./rail";
 export * from "./rng";
 export * from "./savegame";
 export * from "./scenario";

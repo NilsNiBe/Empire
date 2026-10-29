@@ -15,6 +15,7 @@ import {
 import { hexDistance, hexEquals, hexesInRange, hexKey, hexNeighbors, type Hex } from "./hex";
 import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
 import { getTile } from "./map";
+import { railTargets } from "./rail";
 import { checkBuildDepot, supplyReport } from "./supply";
 import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
@@ -250,13 +251,19 @@ function bestShelling(state: GameState, rules: GameRules, unit: Unit): Action | 
   return target ? { type: "shellFortification", unitId: unit.id, hex: target } : null;
 }
 
-/** Moves as close to `goal` as possible this turn; null if no move gets closer. */
+/**
+ * Moves as close to `goal` as possible this turn; null if no move gets closer.
+ * Takes the railway when it ends at least two hexes closer than marching.
+ */
 function moveTowards(state: GameState, rules: GameRules, unit: Unit, goal: Hex): Action | null {
   const current = hexDistance(unit.hex, goal);
   const best = minBy(
     moveTargets(state, rules, unit.id).filter((r) => hexDistance(r.hex, goal) < current),
     (r) => hexDistance(r.hex, goal) * 100 + r.cost,
   );
+  const rail = minBy(railTargets(state, rules, unit.id), (h) => hexDistance(h, goal));
+  const marched = best ? hexDistance(best.hex, goal) : current;
+  if (rail && hexDistance(rail, goal) + 2 <= marched) return { type: "railMove", unitId: unit.id, to: rail };
   return best ? { type: "moveUnit", unitId: unit.id, to: best.hex } : null;
 }
 

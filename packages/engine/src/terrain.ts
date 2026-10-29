@@ -16,4 +16,6 @@ export type TerrainType = {
 export type TerrainRules = {
   readonly terrains: readonly TerrainType[];
   readonly riverCrossingExtraCost: number;
+  /** Space points a player may move by rail per turn (rail.ts). */
+  readonly railCapacityPerTurn: number;
 };

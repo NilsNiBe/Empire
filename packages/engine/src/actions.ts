@@ -41,6 +41,7 @@ import {
   type ShellRejection,
 } from "./fortification";
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
+import { checkRailMove, railMove, type RailRejection } from "./rail";
 import { nextRandom } from "./rng";
 import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
 import type { GameRules, GameState } from "./state";
@@ -56,6 +57,7 @@ import { applyVictoryRules, isDefeated, type GameWonEvent, type PlayerDefeatedEv
 export type Action =
   | { readonly type: "moveUnit"; readonly unitId: string; readonly to: Hex }
   | { readonly type: "moveGroup"; readonly unitIds: readonly string[]; readonly to: Hex }
+  | { readonly type: "railMove"; readonly unitId: string; readonly to: Hex }
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
   | { readonly type: "bombard"; readonly attackerId: string; readonly targetId: string }
   | { readonly type: "groupAttack"; readonly unitIds: readonly string[]; readonly hex: Hex }
@@ -106,6 +108,7 @@ export type ActionRejection =
   | HoldRejection
   | ShellRejection
   | DepotRejection
+  | RailRejection
   | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
 
 export type ActionResult =
@@ -144,6 +147,11 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
         units[move.unitId] = { ...unit, hex: action.to, movesLeft: unit.movesLeft - move.cost, holding: false };
       }
       return { ok: true, ...arrive({ ...state, units }, state.currentPlayerId, action.to) };
+    }
+    case "railMove": {
+      const rejection = checkRailMove(state, rules, action.unitId, action.to);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...arrive(railMove(state, rules, action.unitId, action.to), state.currentPlayerId, action.to) };
     }
     case "attack": {
       const attacker = state.units[action.attackerId];
@@ -307,6 +315,7 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     units,
     currentPlayerId: next.id,
     turn: wrapped ? state.turn + 1 : state.turn,
+    railCapacityUsed: 0,
   };
   const production = runProduction(passed, rules, next.id);
   const research = runResearch(production.state, rules, next.id);

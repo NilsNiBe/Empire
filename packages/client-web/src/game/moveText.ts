@@ -68,7 +68,7 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
     case "out-of-range":
       return `Out of range: ${rejection.distance} hexes, range ${rejection.range}.`;
     case "moved-this-turn":
-      return "Artillery cannot fire after moving this turn.";
+      return "Only possible before the unit moves this turn.";
     case "not-visible":
       return "No unit or city of yours sees the target.";
     case "no-line-of-sight":
@@ -89,6 +89,12 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "Only pioneers can build supply depots.";
     case "depot-exists":
       return "There is already a depot here.";
+    case "not-on-rail":
+      return "The unit is not on a railway.";
+    case "rail-unreachable":
+      return "No connected track leads there.";
+    case "rail-capacity":
+      return `Rail capacity exhausted: needs ${rejection.needed}, ${rejection.left} left this turn.`;
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

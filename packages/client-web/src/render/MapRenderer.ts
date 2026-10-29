@@ -32,6 +32,9 @@ const FOG_COLOR = 0x0b0e12;
 const FORT_COLOR = 0x6b5434;
 const SUPPLY_COLORS = { limited: 0xffb74d, none: 0xe74c3c } as const;
 const NETWORK_COLOR = 0xfff3b0;
+const RAIL_COLOR = 0x2b2b2b;
+/** Violet: destinations reachable by rail (blue is marching). */
+const RAIL_TARGET_COLOR = 0xc59bff;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -57,6 +60,8 @@ export type MoveOverlay = {
   readonly targets: readonly Hex[];
   /** Previewed paths (one per moving unit), each including start and destination. */
   readonly paths: readonly (readonly Hex[])[];
+  /** Hexes the selected unit can reach by rail. */
+  readonly railTargets: readonly Hex[];
   /** Adjacent enemy hexes the selected unit can attack. */
   readonly attackHexes: readonly Hex[];
   /** Unit that the previewed attack would hit. */
@@ -93,7 +98,7 @@ export class MapRenderer {
   private destroyed = false;
   private hovered: Hex | null = null;
   private selection: Selection = null;
-  private moveOverlay: MoveOverlay = { targets: [], paths: [], attackHexes: [], targetUnitId: null };
+  private moveOverlay: MoveOverlay = { targets: [], railTargets: [], paths: [], attackHexes: [], targetUnitId: null };
   private hoveredUnitId: string | null = null;
   private drag: { lastX: number; lastY: number; distance: number } | null = null;
 
@@ -203,6 +208,22 @@ export class MapRenderer {
       rivers.moveTo(p1.x, p1.y).lineTo(p2.x, p2.y);
     }
     rivers.stroke({ width: 5, color: 0x3a7bd5, cap: "round" });
+
+    // Railways: a line between hex centers with cross ties.
+    for (const key of Object.keys(this.map.railEdges)) {
+      const [a, b] = parseEdgeKey(key).map((h) => hexToPixel(h));
+      rivers.moveTo(a!.x, a!.y).lineTo(b!.x, b!.y).stroke({ width: 2, color: RAIL_COLOR });
+      const dx = b!.x - a!.x;
+      const dy = b!.y - a!.y;
+      const length = Math.hypot(dx, dy);
+      const nx = (-dy / length) * 4;
+      const ny = (dx / length) * 4;
+      for (let t = 0.2; t < 1; t += 0.2) {
+        const x = a!.x + dx * t;
+        const y = a!.y + dy * t;
+        rivers.moveTo(x - nx, y - ny).lineTo(x + nx, y + ny).stroke({ width: 1.5, color: RAIL_COLOR });
+      }
+    }
   }
 
   /** Owner frame, building icon and label per city; owners change, so this is redrawn with the state. */
@@ -343,6 +364,9 @@ export class MapRenderer {
     targets.clear();
     for (const h of this.moveOverlay.targets) {
       targets.poly(hexCorners(hexToPixel(h), HEX_SIZE - 2)).fill({ color: 0x9be7ff, alpha: 0.35 });
+    }
+    for (const h of this.moveOverlay.railTargets) {
+      targets.poly(hexCorners(hexToPixel(h), HEX_SIZE - 2)).fill({ color: RAIL_TARGET_COLOR, alpha: 0.35 });
     }
     for (const h of this.moveOverlay.attackHexes) {
       targets

@@ -10,6 +10,8 @@ import {
   nextAiAction,
   planGroupAttack,
   planGroupMove,
+  railCapacityLeft,
+  railTargets,
   setController,
   supplyNetwork,
   supplyReport,
@@ -197,9 +199,18 @@ export function App() {
     [state, commandable, commandableIds, hoveredHex, hoverHasEnemy],
   );
 
+  /** Rail destinations of a single selected unit that it cannot simply march to. */
+  const railOptions = useMemo(() => {
+    if (!singleUnit) return [];
+    const marching = new Set(groupMoveTargets(state, rules, [singleUnit.id]).map(hexKey));
+    return railTargets(state, rules, singleUnit.id).filter((h) => !marching.has(hexKey(h)));
+  }, [state, singleUnit]);
+  const hoverRail = hoveredHex !== null && railOptions.some((h) => hexKey(h) === hexKey(hoveredHex));
+
   const moveOverlay = useMemo<MoveOverlay>(
     () => ({
       targets: commandable.length > 0 ? groupMoveTargets(state, rules, commandableIds) : [],
+      railTargets: railOptions,
       paths: movePlan?.ok ? movePlan.moves.map((m) => m.path) : [],
       attackHexes: uniqueHexes(commandable.flatMap((u) => attackableHexes(state, rules, u))),
       targetUnitId: attackPreview && "attack" in attackPreview ? attackPreview.targetId : null,
@@ -262,7 +273,8 @@ export function App() {
       if (commandable.length === 0 || !hex || aiToMove) return;
       const hasEnemy = unitsAt(state, hex).some((u) => u.ownerId !== state.currentPlayerId);
       if (!hasEnemy) {
-        runAction({ type: "moveGroup", unitIds: commandableIds, to: hex });
+        const byRail = singleUnit !== undefined && railOptions.some((h) => hexKey(h) === hexKey(hex));
+        runAction(byRail ? { type: "railMove", unitId: singleUnit.id, to: hex } : { type: "moveGroup", unitIds: commandableIds, to: hex });
         return;
       }
       if (!singleUnit) {
@@ -272,7 +284,7 @@ export function App() {
       const clicked = strikeFor(state, rules, singleUnit, hex, unitId);
       if (clicked) runAction(strikeAction(singleUnit, clicked));
     },
-    [state, commandable, commandableIds, singleUnit, runAction, aiToMove],
+    [state, commandable, commandableIds, singleUnit, railOptions, runAction, aiToMove],
   );
 
   const detailOwnIds = detailHex ? ownUnitIdsAt(detailHex) : [];
@@ -375,6 +387,16 @@ export function App() {
             }
             lastError={lastError}
           />
+        )}
+        {singleUnit && railOptions.length > 0 && (
+          <section className="panel">
+            <h2>Rail transport</h2>
+            <p className="muted">
+              {hoverRail ? "Right-click to go by rail. " : "Violet hexes are reachable by rail. "}
+              Uses the unit's whole turn (no attack afterwards). Capacity left this turn: {railCapacityLeft(state, rules)} of{" "}
+              {rules.terrain.railCapacityPerTurn} space points.
+            </p>
+          </section>
         )}
         {singleUnit && !aiToMove && (
           <OrdersPanel state={state} rules={rules} unit={singleUnit} hoveredHex={hoveredHex} onAction={runAction} />
