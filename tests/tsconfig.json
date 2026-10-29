@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // Repository-level tests may use Node APIs (files); the engine itself may not.
+    "lib": ["ES2022"],
+    "types": ["node", "vite/client"]
+  },
+  "include": ["."]
+}

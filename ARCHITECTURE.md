@@ -54,3 +54,15 @@ Nothing ever depends on `client-web`.
 3. **Full reimplementation:** port `engine` to the target language, reuse `data`
    unchanged, and verify against the JSON golden scenarios
    (initial state + actions + seed -> expected state) that the TS engine also passes.
+
+## Golden scenarios
+
+`packages/data/golden/*.json` record complete games: `scenarioId`, `aiPlayers`
+(sides handed to the AI first), `steps` (each action with the exact events it
+produced) and the `finalState`. A port loads the scenario, applies the actions
+one by one and must produce identical events and state, including random combat
+results (Mulberry32, see `rng.ts`). Files with `aiChoices: true` were played by
+`nextAiAction`, so a ported AI can check its decisions step by step as well.
+
+`tests/golden.test.ts` replays every file on each test run. After an intended rule
+change, `npm run golden:update` re-records them; review the diff before committing.
