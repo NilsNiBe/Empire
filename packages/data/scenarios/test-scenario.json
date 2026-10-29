@@ -2,6 +2,7 @@
   "id": "test-scenario",
   "name": "Hex Capacity Test",
   "mapId": "test-map",
+  "seed": 20261029,
   "players": [
     { "id": "p1", "name": "Red", "color": "#c0392b" },
     { "id": "p2", "name": "Blue", "color": "#2e6fd1" }

@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { initialState, rules } from "./content";
+import { describeCombat, formatRange } from "./combatText";
+
+describe("describeCombat", () => {
+  it("names both units and the outcome", () => {
+    const text = describeCombat(
+      {
+        type: "combat",
+        attackerId: "u1",
+        targetId: "u5",
+        damageDealt: 4,
+        damageTaken: null,
+        targetDestroyed: true,
+        attackerDestroyed: false,
+      },
+      initialState,
+      rules,
+    );
+    expect(text).toBe("Infantry dealt 4 damage to Heavy Tank, target destroyed, no counterattack.");
+  });
+});
+
+describe("formatRange", () => {
+  it("collapses equal bounds", () => {
+    expect(formatRange(3, 3)).toBe("3");
+    expect(formatRange(2, 4)).toBe("2–4");
+  });
+});

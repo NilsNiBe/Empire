@@ -19,5 +19,13 @@ export function describeRejection(rejection: ActionRejection): string {
       return "Enemy units hold this hex.";
     case "no-space":
       return `Not enough space: needs ${rejection.needed}, ${rejection.free} free.`;
+    case "not-enemy":
+      return "Cannot attack your own units.";
+    case "not-adjacent":
+      return "Target is not adjacent.";
+    case "cannot-attack":
+      return "This unit cannot attack.";
+    case "not-enough-moves":
+      return `Moved too far to attack: needs ${rejection.needed} MP left, has ${rejection.movesLeft}.`;
   }
 }

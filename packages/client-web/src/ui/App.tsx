@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { applyAction, ENGINE_VERSION, moveTargets, planMove, unitsAt, type Hex } from "@empire/engine";
+import {
+  applyAction,
+  ENGINE_VERSION,
+  moveTargets,
+  planMove,
+  previewAttack,
+  unitsAt,
+  type Action,
+  type ActionResult,
+} from "@empire/engine";
+import { describeCombat } from "../game/combatText";
 import { initialState, mapDisplay, rules } from "../game/content";
 import { describeRejection } from "../game/moveText";
+import { attackableHexes, attackTargetFor } from "../game/orders";
 import { selectedHex, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
+import { AttackPanel } from "./AttackPanel";
 import { GameCanvas } from "./GameCanvas";
 import { HexDetail } from "./HexDetail";
 import { MovePanel } from "./MovePanel";
@@ -11,11 +23,14 @@ import { TileInfo } from "./TileInfo";
 import { TurnBar } from "./TurnBar";
 import { UnitInfo } from "./UnitInfo";
 
+const NO_HOVER: MapClick = { hex: null, unitId: null };
+
 export function App() {
   const [state, setState] = useState(initialState);
-  const [hoveredHex, setHoveredHex] = useState<Hex | null>(null);
+  const [hover, setHover] = useState<MapClick>(NO_HOVER);
   const [selection, setSelection] = useState<Selection>(null);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [lastCombat, setLastCombat] = useState<string | null>(null);
 
   const endTurn = useCallback(() => {
     setState((s) => {
@@ -23,6 +38,7 @@ export function App() {
       return result.ok ? result.state : s;
     });
     setSelection(null);
+    setLastCombat(null);
   }, []);
 
   useEffect(() => {
@@ -42,18 +58,31 @@ export function App() {
   /** The selected unit, if the current player may give it orders. */
   const commandableUnit = selectedUnit?.ownerId === state.currentPlayerId ? selectedUnit : undefined;
   const detailHex = selectedHex(state, selection);
+  const hoveredHex = hover.hex;
 
+  /** Enemy unit the hovered hex would be attacked at, if the hex holds enemies. */
+  const attackTarget = useMemo(
+    () => (commandableUnit && hoveredHex ? attackTargetFor(state, rules, commandableUnit, hoveredHex, hover.unitId) : null),
+    [state, commandableUnit, hoveredHex, hover.unitId],
+  );
+  const attackPreview = useMemo(
+    () => (commandableUnit && attackTarget ? previewAttack(state, rules, commandableUnit.id, attackTarget.id) : null),
+    [state, commandableUnit, attackTarget],
+  );
   const movePlan = useMemo(
-    () => (commandableUnit && hoveredHex ? planMove(state, rules, commandableUnit.id, hoveredHex) : null),
-    [state, commandableUnit, hoveredHex],
+    () =>
+      commandableUnit && hoveredHex && !attackTarget ? planMove(state, rules, commandableUnit.id, hoveredHex) : null,
+    [state, commandableUnit, hoveredHex, attackTarget],
   );
 
   const moveOverlay = useMemo<MoveOverlay>(
     () => ({
       targets: commandableUnit ? moveTargets(state, rules, commandableUnit.id).map((t) => t.hex) : [],
       path: movePlan?.ok ? movePlan.path : null,
+      attackHexes: commandableUnit ? attackableHexes(state, rules, commandableUnit) : [],
+      targetUnitId: attackPreview && "attack" in attackPreview ? attackPreview.targetId : null,
     }),
-    [state, commandableUnit, movePlan],
+    [state, commandableUnit, movePlan, attackPreview],
   );
 
   const handleMapClick = useCallback(({ hex, unitId }: MapClick) => {
@@ -62,18 +91,35 @@ export function App() {
     else setSelection(null);
   }, []);
 
-  const handleSecondaryClick = useCallback(
-    (to: Hex) => {
-      if (!commandableUnit) return;
-      const result = applyAction(state, rules, { type: "moveUnit", unitId: commandableUnit.id, to });
+  const runAction = useCallback(
+    (action: Action): ActionResult => {
+      const result = applyAction(state, rules, action);
       if (result.ok) {
         setState(result.state);
         setLastError(null);
       } else {
         setLastError(describeRejection(result.rejection));
       }
+      return result;
     },
-    [state, commandableUnit],
+    [state],
+  );
+
+  const handleSecondaryClick = useCallback(
+    ({ hex, unitId }: MapClick) => {
+      if (!commandableUnit || !hex) return;
+      const target = attackTargetFor(state, rules, commandableUnit, hex, unitId);
+      if (!target) {
+        runAction({ type: "moveUnit", unitId: commandableUnit.id, to: hex });
+        return;
+      }
+      const result = runAction({ type: "attack", attackerId: commandableUnit.id, targetId: target.id });
+      if (result.ok) {
+        setLastCombat(result.events.map((e) => describeCombat(e, state, rules)).join(" "));
+        if (!result.state.units[commandableUnit.id]) setSelection(null);
+      }
+    },
+    [state, commandableUnit, runAction],
   );
 
   return (
@@ -84,7 +130,7 @@ export function App() {
         display={mapDisplay}
         selection={selection}
         moveOverlay={moveOverlay}
-        onHoverHex={setHoveredHex}
+        onHover={setHover}
         onClick={handleMapClick}
         onSecondaryClick={handleSecondaryClick}
       />
@@ -92,6 +138,7 @@ export function App() {
         <h1>Empire Reimagined</h1>
         <p className="muted">Engine v{ENGINE_VERSION}</p>
         <TurnBar state={state} playerColors={mapDisplay.playerColors} onEndTurn={endTurn} />
+        {lastCombat && <p className="combat-log">{lastCombat}</p>}
 
         {detailHex && unitsAt(state, detailHex).length > 0 && (
           <HexDetail
@@ -103,7 +150,17 @@ export function App() {
             onSelectUnit={(unitId) => setSelection({ kind: "unit", unitId })}
           />
         )}
-        {commandableUnit && <MovePanel unit={commandableUnit} plan={movePlan} lastError={lastError} />}
+        {attackPreview && "attack" in attackPreview && (
+          <AttackPanel state={state} rules={rules} preview={attackPreview} />
+        )}
+        {commandableUnit && (
+          <MovePanel
+            unit={commandableUnit}
+            plan={movePlan}
+            attackProblem={attackPreview && !("attack" in attackPreview) ? describeRejection(attackPreview) : null}
+            lastError={lastError}
+          />
+        )}
         {selectedUnit && (
           <UnitInfo
             state={state}
@@ -113,15 +170,10 @@ export function App() {
           />
         )}
 
-        <TileInfo
-          state={state}
-          rules={rules}
-          playerColors={mapDisplay.playerColors}
-          hex={hoveredHex ?? detailHex}
-        />
+        <TileInfo state={state} rules={rules} playerColors={mapDisplay.playerColors} hex={hoveredHex ?? detailHex} />
         <p className="muted hint">
-          Left-click selects a unit or tile, right-click moves the selected unit, Esc clears, Enter ends the turn. Scroll to zoom, drag to
-          pan.
+          Left-click selects a unit or tile. Right-click moves the selected unit or attacks an adjacent enemy (on a
+          specific unit to pick the target). Esc clears, Enter ends the turn. Scroll to zoom, drag to pan.
         </p>
       </aside>
     </div>

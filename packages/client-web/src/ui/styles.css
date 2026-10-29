@@ -185,3 +185,35 @@ body {
 .end-turn:hover {
   background: #3a3f46;
 }
+
+.attack-panel {
+  border-color: #ff5a4f;
+}
+
+.combat-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.breakdown h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+
+.neutral-factor > * {
+  color: #5d646d;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.combat-log {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid #ff5a4f;
+  background: #1b2026;
+  font-size: 13px;
+}

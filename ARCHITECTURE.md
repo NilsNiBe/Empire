@@ -27,8 +27,11 @@ Nothing ever depends on `client-web`.
   Enforced by `packages/engine/tsconfig.json` (`lib: ["ES2022"]`, `types: []`).
 - Core contract: `applyAction(state, action) -> new state` (plus events/errors).
 - `GameState` and `Action` are JSON-serializable: no classes, functions, `Map`/`Set` or cycles.
-- Randomness only through a seeded deterministic RNG stored in the state.
-  The algorithm is documented so a port produces identical results.
+- Randomness only through a seeded deterministic RNG stored in the state
+  (`rngState`, Mulberry32, see `engine/src/rng.ts`). `rng.test.ts` holds reference values
+  a port must reproduce.
+- `applyAction` returns the new state plus `GameEvent`s (e.g. combat results) or a
+  rejection with a machine-readable `reason`; the UI turns reasons into text.
 - Rule queries (reachable hexes, combat preview, ...) are pure functions too, so UI
   previews show exactly what the engine will compute.
 

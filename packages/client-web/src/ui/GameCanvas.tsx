@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { GameRules, GameState, Hex } from "@empire/engine";
+import type { GameRules, GameState } from "@empire/engine";
 import type { Selection } from "../game/selection";
 import { MapRenderer, type MapClick, type MapRendererDisplay, type MoveOverlay } from "../render/MapRenderer";
 
@@ -9,9 +9,9 @@ type Props = {
   display: MapRendererDisplay;
   selection: Selection;
   moveOverlay: MoveOverlay;
-  onHoverHex: (hex: Hex | null) => void;
+  onHover: (hover: MapClick) => void;
   onClick: (click: MapClick) => void;
-  onSecondaryClick: (hex: Hex) => void;
+  onSecondaryClick: (click: MapClick) => void;
 };
 
 export function GameCanvas(props: Props) {
@@ -24,9 +24,9 @@ export function GameCanvas(props: Props) {
 
   useEffect(() => {
     const renderer = new MapRenderer(latest.current.state, rules, display, {
-      onHoverHex: (h) => latest.current.onHoverHex(h),
+      onHover: (h) => latest.current.onHover(h),
       onClick: (c) => latest.current.onClick(c),
-      onSecondaryClick: (h) => latest.current.onSecondaryClick(h),
+      onSecondaryClick: (c) => latest.current.onSecondaryClick(c),
     });
     renderer.setSelection(latest.current.selection);
     renderer.setMoveOverlay(latest.current.moveOverlay);

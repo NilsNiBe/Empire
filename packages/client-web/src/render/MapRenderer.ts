@@ -21,6 +21,7 @@ const MAX_ZOOM = 3;
 /** Pointer travel (px) before a press counts as a drag instead of a click. */
 const DRAG_THRESHOLD = 4;
 const SELECTION_COLOR = 0xffd54a;
+const ATTACK_COLOR = 0xff5a4f;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -30,10 +31,11 @@ export type MapClick = {
 };
 
 export type MapRendererOptions = {
-  onHoverHex?: (hex: Hex | null) => void;
+  /** Hovered hex and unit; hex is null outside the map. */
+  onHover?: (hover: MapClick) => void;
   onClick?: (click: MapClick) => void;
-  /** Right click on a map hex (used for move orders). */
-  onSecondaryClick?: (hex: Hex) => void;
+  /** Right click on a map hex (used for move and attack orders). */
+  onSecondaryClick?: (click: MapClick) => void;
 };
 
 export type MoveOverlay = {
@@ -41,6 +43,10 @@ export type MoveOverlay = {
   readonly targets: readonly Hex[];
   /** Previewed path including start and destination, or null. */
   readonly path: readonly Hex[] | null;
+  /** Adjacent enemy hexes the selected unit can attack. */
+  readonly attackHexes: readonly Hex[];
+  /** Unit that the previewed attack would hit. */
+  readonly targetUnitId: string | null;
 };
 
 export type MapRendererDisplay = {
@@ -68,7 +74,8 @@ export class MapRenderer {
   private destroyed = false;
   private hovered: Hex | null = null;
   private selection: Selection = null;
-  private moveOverlay: MoveOverlay = { targets: [], path: null };
+  private moveOverlay: MoveOverlay = { targets: [], path: null, attackHexes: [], targetUnitId: null };
+  private hoveredUnitId: string | null = null;
   private drag: { lastX: number; lastY: number; distance: number } | null = null;
 
   constructor(
@@ -213,6 +220,12 @@ export class MapRenderer {
     for (const h of this.moveOverlay.targets) {
       targets.poly(hexCorners(hexToPixel(h), HEX_SIZE - 2)).fill({ color: 0x9be7ff, alpha: 0.35 });
     }
+    for (const h of this.moveOverlay.attackHexes) {
+      targets
+        .poly(hexCorners(hexToPixel(h), HEX_SIZE - 2))
+        .fill({ color: ATTACK_COLOR, alpha: 0.25 })
+        .stroke({ width: 2, color: ATTACK_COLOR });
+    }
 
     const path = this.pathLayer;
     path.clear();
@@ -221,6 +234,17 @@ export class MapRenderer {
       path.poly(points.flatMap((p) => [p.x, p.y]), false).stroke({ width: 3, color: SELECTION_COLOR, alpha: 0.9 });
       const end = points[points.length - 1]!;
       path.circle(end.x, end.y, 5).fill(SELECTION_COLOR);
+    }
+
+    const targetId = this.moveOverlay.targetUnitId;
+    const target = targetId ? this.state.units[targetId] : undefined;
+    const box = target && layoutHexUnits(this.state, this.rules, target.hex).find((b) => b.id === targetId);
+    if (target && box) {
+      const center = hexToPixel(target.hex);
+      const pad = 2;
+      path
+        .rect(center.x + box.x - pad, center.y + box.y - pad, box.width + 2 * pad, footprintHeight(box) + 2 * pad)
+        .stroke({ width: 2.5, color: ATTACK_COLOR });
     }
   }
 
@@ -288,7 +312,7 @@ export class MapRenderer {
           canvas.style.cursor = "grabbing";
         }
       }
-      this.setHovered(this.hexAt(e.offsetX, e.offsetY));
+      this.setHovered(this.hexAt(e.offsetX, e.offsetY), this.unitAt(e.offsetX, e.offsetY));
     });
 
     canvas.addEventListener("pointerup", (e) => {
@@ -296,20 +320,16 @@ export class MapRenderer {
       this.drag = null;
       canvas.style.cursor = "";
       if (!wasClick) return;
-      const hex = this.hexAt(e.offsetX, e.offsetY);
-      if (e.button === 0) {
-        const p = this.screenToWorld(e.offsetX, e.offsetY);
-        this.options.onClick?.({ hex, unitId: unitAtPoint(this.state, this.rules, p) });
-      } else if (e.button === 2 && hex) {
-        this.options.onSecondaryClick?.(hex);
-      }
+      const click = { hex: this.hexAt(e.offsetX, e.offsetY), unitId: this.unitAt(e.offsetX, e.offsetY) };
+      if (e.button === 0) this.options.onClick?.(click);
+      else if (e.button === 2 && click.hex) this.options.onSecondaryClick?.(click);
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointercancel", () => {
       this.drag = null;
       canvas.style.cursor = "";
     });
-    canvas.addEventListener("pointerleave", () => this.setHovered(null));
+    canvas.addEventListener("pointerleave", () => this.setHovered(null, null));
   }
 
   private hexAt(x: number, y: number): Hex | null {
@@ -317,12 +337,17 @@ export class MapRenderer {
     return getTile(this.map, h) ? h : null;
   }
 
-  private setHovered(h: Hex | null): void {
-    const same = h === null || this.hovered === null ? h === this.hovered : hexEquals(h, this.hovered);
-    if (same) return;
+  private unitAt(x: number, y: number): string | null {
+    return unitAtPoint(this.state, this.rules, this.screenToWorld(x, y));
+  }
+
+  private setHovered(h: Hex | null, unitId: string | null): void {
+    const sameHex = h === null || this.hovered === null ? h === this.hovered : hexEquals(h, this.hovered);
+    if (sameHex && unitId === this.hoveredUnitId) return;
     this.hovered = h;
-    this.drawHover();
-    this.options.onHoverHex?.(h);
+    this.hoveredUnitId = unitId;
+    if (!sameHex) this.drawHover();
+    this.options.onHover?.({ hex: h, unitId });
   }
 }
 

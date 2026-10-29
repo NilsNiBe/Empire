@@ -8,6 +8,8 @@ export type ScenarioDefinition = {
   readonly id: string;
   readonly name: string;
   readonly mapId: string;
+  /** Random seed; the same seed and actions always replay identically. */
+  readonly seed?: number;
   readonly players: readonly Player[];
   readonly units: readonly {
     readonly ownerId: string;
@@ -30,7 +32,7 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
   }
 
   const players = def.players.map(({ id, name }) => ({ id, name }));
-  let state = createGameState(loadMap(mapDef, rules.terrain), players);
+  let state = createGameState(loadMap(mapDef, rules.terrain), players, def.seed);
   for (const u of def.units) {
     state = placeUnit(state, rules, {
       ownerId: u.ownerId,

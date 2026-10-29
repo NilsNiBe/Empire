@@ -1,0 +1,11 @@
+{
+  "damageScale": 6,
+  "minStrengthFactor": 0.5,
+  "experienceBonusPercent": { "recruit": 0, "regular": 5, "veteran": 10, "elite": 15 },
+  "damageVariance": [
+    { "delta": -1, "chancePercent": 20 },
+    { "delta": 0, "chancePercent": 60 },
+    { "delta": 1, "chancePercent": 20 }
+  ],
+  "attackMaxMoveFraction": 0.5
+}

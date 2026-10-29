@@ -5,16 +5,18 @@ type Props = {
   unit: Unit;
   /** Plan for the hovered hex, or null when nothing useful is hovered. */
   plan: MovePlan | null;
+  /** Why the hovered enemy cannot be attacked, if that is the case. */
+  attackProblem: string | null;
   /** Explanation of the last rejected order, if any. */
   lastError: string | null;
 };
 
-export function MovePanel({ unit, plan, lastError }: Props) {
+export function MovePanel({ unit, plan, attackProblem, lastError }: Props) {
   return (
     <section className="panel">
-      <h2>Move</h2>
+      <h2>Orders</h2>
       <p className="muted">
-        {unit.movesLeft} MP left. Right-click a highlighted hex to move.
+        {unit.movesLeft} MP left. Right-click a blue hex to move, a red hex to attack.
       </p>
       {plan &&
         (plan.ok ? (
@@ -24,6 +26,7 @@ export function MovePanel({ unit, plan, lastError }: Props) {
         ) : (
           plan.reason !== "same-hex" && <p className="move-blocked">{describeRejection(plan)}</p>
         ))}
+      {attackProblem && <p className="move-blocked">Cannot attack: {attackProblem}</p>}
       {lastError && <p className="move-blocked">Order rejected: {lastError}</p>}
     </section>
   );

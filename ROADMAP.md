@@ -18,7 +18,7 @@ is approved; each iteration ends with tests, an update of this file and a git co
 | 6 | Selection | Click unit or tile, unit info panel, enlarged hex detail view (SVG) for crowded hexes, Esc clears; hit-test shares layout with drawing | Done |
 | 7 | Movement | applyAction contract; strict MP pathfinding with terrain + river costs, pass through friendly hexes, enemy hexes block; reachable hexes + path preview with reasons; right-click moves | Done |
 | 8 | Turns + hotseat | endTurn action; players alternate, turn counter, MP refresh for the player whose turn starts; only own units can move; turn bar with End Turn (Enter), ready markers | Done |
-| 9 | Combat | Damage formula (ch. 6) with seeded RNG, preview with breakdown, target choice within hex | Open |
+| 9 | Combat | Melee attack with seeded RNG (Mulberry32), doc ch. 6 formulas with strength on attack + defense, one counterattack per turn, preview with full breakdown shared with resolution, target pick or open auto-target, combat events | Done |
 
 ## Phase 1b – Remaining MVP
 

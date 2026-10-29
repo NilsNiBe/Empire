@@ -1,5 +1,6 @@
 import { hexEquals, hexKey, type Hex } from "./hex";
 import { getTile, type GameMap } from "./map";
+import type { CombatRules } from "./combat";
 import type { TerrainRules } from "./terrain";
 import { getUnitType, RuleError, type Experience, type Unit, type UnitRules } from "./units";
 
@@ -19,18 +20,21 @@ export type GameState = {
   readonly turn: number;
   /** Player whose turn it is (alternating turns, design doc 5.3). */
   readonly currentPlayerId: string;
+  /** Random generator state (see rng.ts). */
+  readonly rngState: number;
 };
 
 /** Static rule data loaded from packages/data. Not part of the saved state. */
 export type GameRules = {
   readonly terrain: TerrainRules;
   readonly units: UnitRules;
+  readonly combat: CombatRules;
 };
 
-export function createGameState(map: GameMap, players: readonly Player[]): GameState {
+export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, nextUnitId: 1, turn: 1, currentPlayerId: first.id };
+  return { map, players, units: {}, nextUnitId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0 };
 }
 
 /** Units on a hex in stable order (by creation). */
@@ -103,6 +107,7 @@ export function placeUnit(state: GameState, rules: GameRules, spec: UnitSpec): G
     hex: spec.hex,
     currentHp,
     movesLeft: type.movementPoints,
+    hasCountered: false,
     experience: spec.experience ?? "recruit",
   };
   return { ...state, units: { ...state.units, [unit.id]: unit }, nextUnitId: state.nextUnitId + 1 };
