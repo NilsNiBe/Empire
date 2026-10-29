@@ -22,8 +22,8 @@ const MAX_ZOOM = 3;
 const DRAG_THRESHOLD = 4;
 const SELECTION_COLOR = 0xffd54a;
 const ATTACK_COLOR = 0xff5a4f;
-const FULL_MOVES_COLOR = 0x4caf50;
-const PARTIAL_MOVES_COLOR = 0xffeb3b;
+/** Same light blue as reachable hexes: blue means movement. */
+const MOVES_MARKER_COLOR = 0x9be7ff;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -191,12 +191,15 @@ export class MapRenderer {
         g.rect(x, barY, box.width, bar.height).fill(0x222222);
         g.rect(x, barY, box.width * hpRatio, bar.height).fill(hpColor(hpRatio));
 
-        // Movement marker for the current player's units: green = full MP, yellow = partly used, none = no MP left.
+        // Movement marker for the current player's units, encoded by shape (not color, which HP bars and
+        // selection already use): filled dot = full MP, ring = partly used, none = no MP left.
         if (unit.ownerId === this.state.currentPlayerId && unit.movesLeft > 0) {
           const fullMoves = unit.movesLeft >= getUnitType(this.rules.units, unit.typeId).movementPoints;
-          g.circle(x + box.width, y, 2.5)
-            .fill(fullMoves ? FULL_MOVES_COLOR : PARTIAL_MOVES_COLOR)
-            .stroke({ width: 0.8, color: 0x111111 });
+          if (fullMoves) {
+            g.circle(x + box.width, y, 2.6).fill(MOVES_MARKER_COLOR).stroke({ width: 0.8, color: 0x111111 });
+          } else {
+            g.circle(x + box.width, y, 2.6).fill(0x111111).stroke({ width: 1.4, color: MOVES_MARKER_COLOR });
+          }
         }
       }
     }
