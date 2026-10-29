@@ -23,7 +23,7 @@ const DRAG_THRESHOLD = 4;
 const SELECTION_COLOR = 0xffd54a;
 const ATTACK_COLOR = 0xff5a4f;
 const FULL_MOVES_COLOR = 0x4caf50;
-const PARTIAL_MOVES_COLOR = 0xffa726;
+const PARTIAL_MOVES_COLOR = 0xffeb3b;
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -191,7 +191,7 @@ export class MapRenderer {
         g.rect(x, barY, box.width, bar.height).fill(0x222222);
         g.rect(x, barY, box.width * hpRatio, bar.height).fill(hpColor(hpRatio));
 
-        // Movement marker for the current player's units: green = full MP, orange = partly used, none = no MP left.
+        // Movement marker for the current player's units: green = full MP, yellow = partly used, none = no MP left.
         if (unit.ownerId === this.state.currentPlayerId && unit.movesLeft > 0) {
           const fullMoves = unit.movesLeft >= getUnitType(this.rules.units, unit.typeId).movementPoints;
           g.circle(x + box.width, y, 2.5)
