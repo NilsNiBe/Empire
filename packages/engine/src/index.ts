@@ -19,3 +19,4 @@ export * from "./state";
 export * from "./terrain";
 export * from "./units";
 export * from "./version";
+export * from "./victory";

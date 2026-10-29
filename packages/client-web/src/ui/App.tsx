@@ -32,6 +32,7 @@ import { SavePanel } from "./SavePanel";
 import { TileInfo } from "./TileInfo";
 import { TurnBar } from "./TurnBar";
 import { UnitInfo } from "./UnitInfo";
+import { VictoryBanner } from "./VictoryBanner";
 
 const NO_HOVER: MapClick = { hex: null, unitId: null, shiftKey: false };
 const SINGLE_UNIT_ATTACK = "Select a single unit to attack; groups can only move together.";
@@ -215,6 +216,9 @@ export function App() {
         onDoubleClick={handleDoubleClick}
         onSecondaryClick={handleSecondaryClick}
       />
+      {state.winnerId !== null && (
+        <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(initialState)} />
+      )}
       <aside className="sidebar">
         <h1>Empire Reimagined</h1>
         <p className="muted">Engine v{ENGINE_VERSION}</p>
@@ -298,7 +302,7 @@ export function App() {
           Right-click moves the selection or attacks an adjacent enemy with a single unit. Esc clears, Enter ends the
           turn. Scroll to zoom, drag to pan. Blue unit markers: filled dot = full movement points, ring = partly used,
           none = no movement points left. End a move in an undefended enemy city to capture it; the star marks a
-          capital. Click a city to choose what it builds; select settlers and press B to found a city.
+          capital; taking the enemy capital wins the game. Click a city to choose what it builds; select settlers and press B to found a city.
         </p>
       </aside>
     </div>

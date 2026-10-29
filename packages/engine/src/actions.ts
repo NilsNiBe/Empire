@@ -17,6 +17,7 @@ import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./mo
 import { nextRandom } from "./rng";
 import type { GameRules, GameState } from "./state";
 import { getUnitType, type Unit } from "./units";
+import { applyVictoryRules, isDefeated, type GameWonEvent, type PlayerDefeatedEvent } from "./victory";
 
 /**
  * Everything a player (or AI) can do is an Action: plain JSON data, so
@@ -37,7 +38,9 @@ export type GameEvent =
   | CityCapturedEvent
   | CityFoundedEvent
   | UnitProducedEvent
-  | ProductionBlockedEvent;
+  | ProductionBlockedEvent
+  | PlayerDefeatedEvent
+  | GameWonEvent;
 
 export type CombatEvent = {
   readonly type: "combat";
@@ -56,7 +59,7 @@ export type ActionRejection =
   | AttackRejection
   | ProductionRejection
   | FoundCityRejection
-  | { readonly ok: false; readonly reason: "not-your-unit" };
+  | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
 
 export type ActionResult =
   | { readonly ok: true; readonly state: GameState; readonly events: readonly GameEvent[] }
@@ -64,6 +67,15 @@ export type ActionResult =
 
 /** The single entry point for changing game state. Never mutates its input. */
 export function applyAction(state: GameState, rules: GameRules, action: Action): ActionResult {
+  if (state.winnerId !== null) return reject({ ok: false, reason: "game-over" });
+  const result = applyRules(state, rules, action);
+  if (!result.ok) return result;
+  const capitalsLost = result.events.flatMap((e) => (e.type === "cityCaptured" && e.capital ? [e.previousOwnerId] : []));
+  const victory = applyVictoryRules(state, result.state, state.currentPlayerId, capitalsLost);
+  return { ok: true, state: victory.state, events: [...result.events, ...victory.events] };
+}
+
+function applyRules(state: GameState, rules: GameRules, action: Action): ActionResult {
   switch (action.type) {
     case "moveUnit": {
       const unit = state.units[action.unitId];
@@ -166,8 +178,13 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
 
 /** Passes the turn to the next player, refreshes that player's units and runs their cities' production. */
 function endTurn(state: GameState, rules: GameRules): { state: GameState; events: readonly GameEvent[] } {
-  const index = state.players.findIndex((p) => p.id === state.currentPlayerId);
-  const nextIndex = (index + 1) % state.players.length;
+  // Defeated players are skipped; the turn counter advances whenever the order wraps around.
+  let nextIndex = state.players.findIndex((p) => p.id === state.currentPlayerId);
+  let wrapped = false;
+  do {
+    nextIndex = (nextIndex + 1) % state.players.length;
+    if (nextIndex === 0) wrapped = true;
+  } while (isDefeated(state, state.players[nextIndex]!.id));
   const next = state.players[nextIndex]!;
 
   const units: Record<string, Unit> = {};
@@ -180,7 +197,7 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     ...state,
     units,
     currentPlayerId: next.id,
-    turn: nextIndex === 0 ? state.turn + 1 : state.turn,
+    turn: wrapped ? state.turn + 1 : state.turn,
   };
   return runProduction(passed, rules, next.id);
 }

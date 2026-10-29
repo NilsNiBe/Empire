@@ -26,6 +26,10 @@ export type GameState = {
   readonly currentPlayerId: string;
   /** Random generator state (see rng.ts). */
   readonly rngState: number;
+  /** Players out of the game (victory.ts); their turns are skipped. */
+  readonly defeatedPlayerIds: readonly string[];
+  /** Set once a single player is left; no further actions are accepted. */
+  readonly winnerId: string | null;
 };
 
 /** Static rule data loaded from packages/data. Not part of the saved state. */
@@ -39,7 +43,7 @@ export type GameRules = {
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, nextUnitId: 1, nextCityId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0 };
+  return { map, players, units: {}, cities: {}, nextUnitId: 1, nextCityId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, defeatedPlayerIds: [], winnerId: null };
 }
 
 /** Units on a hex in stable order (by creation). */

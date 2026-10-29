@@ -14,6 +14,12 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${cityName(before, event.cityId)} built ${getUnitType(rules.units, event.unitTypeId).name}.`;
     case "productionBlocked":
       return `${cityName(before, event.cityId)} finished ${getUnitType(rules.units, event.unitTypeId).name} but has no room (needs ${event.needed}, ${event.free} free).`;
+    case "playerDefeated":
+      return event.cause === "capital-lost"
+        ? `${playerName(before, event.playerId)} lost the capital and is defeated.`
+        : `${playerName(before, event.playerId)} has no cities or units left and is defeated.`;
+    case "gameWon":
+      return `${playerName(before, event.winnerId)} wins the game!`;
   }
 }
 
@@ -26,8 +32,7 @@ function cityName(state: GameState, cityId: string): string {
 }
 
 function describeCapture(event: CityCapturedEvent, before: GameState): string {
-  const city = before.cities[event.cityId];
-  const name = city?.name ?? event.cityId;
-  const what = city?.capital ? `${name}, the capital of ${playerName(before, event.previousOwnerId)}` : name;
+  const name = cityName(before, event.cityId);
+  const what = event.capital ? `${name}, the capital of ${playerName(before, event.previousOwnerId)}` : name;
   return `${playerName(before, event.newOwnerId)} captured ${what}.`;
 }

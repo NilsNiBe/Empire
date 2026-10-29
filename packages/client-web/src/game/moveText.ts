@@ -8,6 +8,8 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
   switch (rejection.reason) {
     case "unknown-unit":
       return "Unit no longer exists.";
+    case "game-over":
+      return "The game is over.";
     case "not-your-unit":
       return "This unit belongs to another player.";
     case "off-map":

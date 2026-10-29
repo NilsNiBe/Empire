@@ -63,6 +63,8 @@ export type CityFoundedEvent = {
 export type CityCapturedEvent = {
   readonly type: "cityCaptured";
   readonly cityId: string;
+  /** The city was the previous owner's capital, which defeats them (see victory.ts). */
+  readonly capital: boolean;
   readonly previousOwnerId: string;
   readonly newOwnerId: string;
 };
@@ -110,11 +112,12 @@ export function captureCity(
   const event: CityCapturedEvent = {
     type: "cityCaptured",
     cityId: city.id,
+    capital: city.capital,
     previousOwnerId: city.ownerId,
     newOwnerId: playerId,
   };
-  // Work in progress belongs to the old owner and is lost.
-  const captured: City = { ...city, ownerId: playerId, producing: null, progress: 0 };
+  // Work in progress belongs to the old owner and is lost; a captured capital is nobody's capital.
+  const captured: City = { ...city, ownerId: playerId, capital: false, producing: null, progress: 0 };
   return { state: { ...state, cities: { ...state.cities, [city.id]: captured } }, events: [event] };
 }
 

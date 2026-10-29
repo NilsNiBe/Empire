@@ -359,3 +359,35 @@ body {
   color: #ffb74d;
   font-size: 12px;
 }
+
+.victory-overlay {
+  position: fixed;
+  /* Sidebar: 280px content + 2 × 16px padding + 1px border. */
+  inset: 0 313px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 15, 0.55);
+  z-index: 10;
+}
+
+.victory-box {
+  padding: 24px 32px;
+  border: 3px solid #ffd54a;
+  border-radius: 8px;
+  background: #1b2026;
+  text-align: center;
+}
+
+.victory-box h2 {
+  margin: 0 0 8px;
+  font-size: 28px;
+}
+
+.victory-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 16px;
+}

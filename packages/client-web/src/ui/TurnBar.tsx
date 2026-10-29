@@ -7,6 +7,21 @@ type Props = {
 };
 
 export function TurnBar({ state, playerColors, onEndTurn }: Props) {
+  if (state.winnerId !== null) {
+    const winner = state.players.find((p) => p.id === state.winnerId);
+    return (
+      <section className="turn-bar" style={{ borderColor: playerColors[state.winnerId] }}>
+        <div>
+          <div className="turn-label">Game over after turn {state.turn}</div>
+          <div className="turn-player">
+            <span className="swatch" style={{ background: playerColors[state.winnerId] }} />
+            {winner?.name ?? state.winnerId} wins
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   const player = state.players.find((p) => p.id === state.currentPlayerId);
   const readyUnits = Object.values(state.units).filter(
     (u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0,

@@ -61,7 +61,9 @@ describe("capture by movement (design doc 6.5)", () => {
     const result = applyAction(state, rules, { type: "moveUnit", unitId: "u15", to: at(11, 2) });
     if (!result.ok) throw new Error(result.rejection.reason);
     expect(result.state.cities.c4?.ownerId).toBe("p1");
-    expect(result.events).toEqual([{ type: "cityCaptured", cityId: "c4", previousOwnerId: "p2", newOwnerId: "p1" }]);
+    expect(result.events).toEqual([
+      { type: "cityCaptured", cityId: "c4", capital: false, previousOwnerId: "p2", newOwnerId: "p1" },
+    ]);
     // Other cities are untouched.
     expect(result.state.cities.c3).toBe(start.cities.c3);
   });
