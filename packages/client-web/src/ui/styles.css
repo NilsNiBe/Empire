@@ -1,0 +1,40 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+  background: #111418;
+  color: #e6e6e6;
+}
+
+.app {
+  display: flex;
+  height: 100%;
+}
+
+.game-canvas {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 280px;
+  padding: 16px;
+  border-left: 1px solid #2a2f36;
+  background: #161a1f;
+}
+
+.sidebar h1 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.muted {
+  color: #8a929c;
+  font-size: 12px;
+}

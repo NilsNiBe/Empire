@@ -1,0 +1,50 @@
+# Architecture
+
+Empire Reimagined starts as a browser game, but it may later be shipped on Steam
+or reimplemented in another language or engine (e.g. C#/Godot, Rust). The code is
+split so that each layer can be replaced independently.
+
+## Layers
+
+```
+packages/
+  data/        JSON only: terrain, unit types, maps, golden test scenarios
+  engine/      Pure TypeScript rules engine, no runtime dependencies
+  client-web/  Browser client: React (UI panels) + PixiJS (map rendering)
+```
+
+Dependency direction: `client-web -> engine -> (data, passed in as plain objects)`.
+Nothing ever depends on `client-web`.
+
+### data
+
+- Plain JSON; no code. Every implementation can load the same files.
+- All balance values (movement costs, HP, space cost, ...) live here, not in code.
+
+### engine
+
+- No DOM, no browser APIs, no rendering, no npm runtime dependencies.
+  Enforced by `packages/engine/tsconfig.json` (`lib: ["ES2022"]`, `types: []`).
+- Core contract: `applyAction(state, action) -> new state` (plus events/errors).
+- `GameState` and `Action` are JSON-serializable: no classes, functions, `Map`/`Set` or cycles.
+- Randomness only through a seeded deterministic RNG stored in the state.
+  The algorithm is documented so a port produces identical results.
+- Rule queries (reachable hexes, combat preview, ...) are pure functions too, so UI
+  previews show exactly what the engine will compute.
+
+### client-web
+
+- `src/render/`: PixiJS map drawing. Reads engine state, never mutates it.
+- `src/ui/`: React panels. Sends actions to the engine.
+- `src/platform/` (added with save/load): interfaces for storage, settings and
+  later achievements/cloud saves, with a browser implementation (IndexedDB).
+  A desktop/Steam build swaps in a filesystem/Steamworks implementation.
+
+## Porting paths
+
+1. **Desktop/Steam wrapper:** package `client-web` with Electron or Tauri and add a
+   desktop `platform` implementation. No engine changes.
+2. **New client, same engine:** e.g. a native renderer talking to the TS engine.
+3. **Full reimplementation:** port `engine` to the target language, reuse `data`
+   unchanged, and verify against the JSON golden scenarios
+   (initial state + actions + seed -> expected state) that the TS engine also passes.

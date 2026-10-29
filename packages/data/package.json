@@ -1,0 +1,9 @@
+{
+  "name": "@empire/data",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Language-neutral game data (JSON only). Shared by every engine/client implementation.",
+  "exports": {
+    "./*": "./*"
+  }
+}

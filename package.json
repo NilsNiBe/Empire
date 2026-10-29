@@ -1,0 +1,19 @@
+{
+  "name": "empire-reimagined",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @empire/client-web",
+    "build": "npm run build -w @empire/client-web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p packages/engine && tsc -p packages/client-web"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3",
+    "vitest": "^3.1.4"
+  }
+}

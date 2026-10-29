@@ -1,0 +1,34 @@
+# Roadmap
+
+Source: [Empire_Reimagined_Game_Design_Plan.md](Empire_Reimagined_Game_Design_Plan.md).
+Architecture rules: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Working mode: small iterations, one visible feature each. Before every iteration a short plan
+is approved; each iteration ends with tests, an update of this file and a git commit.
+
+## Phase 1a – Hex-field prototype
+
+| # | Iteration | Acceptance | Status |
+|---|---|---|---|
+| 1 | Project scaffold (workspaces: engine / data / client-web) | `npm run dev` shows empty map area + sidebar; `npm test` green; engine compiles without DOM | Done |
+| 2 | Hex math + fixed test map | Axial coords, distance, neighbors (tested); ~15×10 map with 7 terrain types as JSON | Open |
+| 3 | Render map | Hex map in Pixi, zoom/pan, hover shows tile info | Open |
+| 4 | Unit types + space cost | 6 unit types as JSON; capacity check (12 points) tested | Open |
+| 5 | Unit layout within a hex | Several units per hex, area ∝ space cost, stable layout, HP bars | Open |
+| 6 | Selection | Click single unit, info panel, detail view for crowded hexes | Open |
+| 7 | Movement | Pathfinding with terrain costs, reachable hexes highlighted, capacity-checked destination, pass through friendly hexes | Open |
+| 8 | Turns + hotseat | Two players alternate, movement points reset | Open |
+| 9 | Combat | Damage formula (ch. 6) with seeded RNG, preview with breakdown, target choice within hex | Open |
+
+## Phase 1b – Remaining MVP
+
+- Cities, founding and production
+- Two to three technologies
+- Simple AI opponent
+- Save/load (introduces `platform` layer)
+- Simplified military victory (capture enemy capital)
+- First JSON golden scenarios for engine portability
+
+## Later phases
+
+See design document ch. 13 (tactical depth, empire management, long-term strategy, expansion).

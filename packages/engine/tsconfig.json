@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // ES only, no DOM: the engine must stay portable and must not touch browser APIs.
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src"]
+}
