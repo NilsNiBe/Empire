@@ -136,9 +136,11 @@ export class MapRenderer {
     }
   }
 
-  /** Redraws units for a new state; the map itself is static and the camera is kept. */
+  /** Redraws for a new state; terrain only when the map changed (founded cities). The camera is kept. */
   setState(state: GameState): void {
+    const mapChanged = state.map !== this.state.map;
     this.state = state;
+    if (mapChanged) this.drawMap();
     this.drawCities();
     this.drawUnits();
     this.drawSelection();
@@ -156,6 +158,7 @@ export class MapRenderer {
 
   private drawMap(): void {
     const g = this.terrainLayer;
+    g.clear();
     for (const tile of this.map.tiles) {
       const corners = hexCorners(hexToPixel(tile.hex));
       g.poly(corners)
@@ -164,6 +167,7 @@ export class MapRenderer {
     }
 
     const rivers = this.riverLayer;
+    rivers.clear();
     for (const key of Object.keys(this.map.riverEdges)) {
       const [a, b] = parseEdgeKey(key);
       const [p1, p2] = sharedEdge(a, b);

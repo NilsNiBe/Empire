@@ -18,6 +18,8 @@ export type GameState = {
   readonly cities: Readonly<Record<string, City>>;
   /** Counter for deterministic unit ids ("u1", "u2", ...). */
   readonly nextUnitId: number;
+  /** Counter for ids of founded cities ("c1", "c2", ...); ids taken by the scenario are skipped. */
+  readonly nextCityId: number;
   /** Starts at 1 and increases once every player has ended their turn. */
   readonly turn: number;
   /** Player whose turn it is (alternating turns, design doc 5.3). */
@@ -37,7 +39,7 @@ export type GameRules = {
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, nextUnitId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0 };
+  return { map, players, units: {}, cities: {}, nextUnitId: 1, nextCityId: 1, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0 };
 }
 
 /** Units on a hex in stable order (by creation). */

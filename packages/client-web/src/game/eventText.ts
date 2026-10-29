@@ -8,6 +8,8 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return describeCombat(event, before, rules);
     case "cityCaptured":
       return describeCapture(event, before);
+    case "cityFounded":
+      return `${playerName(before, event.ownerId)} founded ${event.name}.`;
     case "unitProduced":
       return `${cityName(before, event.cityId)} built ${getUnitType(rules.units, event.unitTypeId).name}.`;
     case "productionBlocked":
@@ -15,14 +17,17 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
   }
 }
 
+function playerName(state: GameState, playerId: string): string {
+  return state.players.find((p) => p.id === playerId)?.name ?? playerId;
+}
+
 function cityName(state: GameState, cityId: string): string {
   return state.cities[cityId]?.name ?? cityId;
 }
 
 function describeCapture(event: CityCapturedEvent, before: GameState): string {
-  const playerName = (id: string) => before.players.find((p) => p.id === id)?.name ?? id;
   const city = before.cities[event.cityId];
   const name = city?.name ?? event.cityId;
-  const what = city?.capital ? `${name}, the capital of ${playerName(event.previousOwnerId)}` : name;
-  return `${playerName(event.newOwnerId)} captured ${what}.`;
+  const what = city?.capital ? `${name}, the capital of ${playerName(before, event.previousOwnerId)}` : name;
+  return `${playerName(before, event.newOwnerId)} captured ${what}.`;
 }

@@ -1,4 +1,4 @@
-import { hexEquals, hexKey, hexNeighbors, type Hex } from "./hex";
+import { hexDistance, hexEquals, hexKey, hexNeighbors, hexToOffset, type Hex } from "./hex";
 import { getTile } from "./map";
 import { canFit, placeUnit, type GameRules, type GameState } from "./state";
 import { getUnitType, RuleError } from "./units";
@@ -17,6 +17,8 @@ export type CityRules = {
   readonly capitalResearch: number;
   /** Minimum hex distance between two cities when founding one. */
   readonly minCityDistance: number;
+  /** Names offered for new cities, in order; see suggestCityName. */
+  readonly cityNames: readonly string[];
 };
 
 /** A city as part of the game state: its owner changes during play, so it lives here and not in the map. */
@@ -47,6 +49,15 @@ export type ProductionBlockedEvent = {
   readonly unitTypeId: string;
   readonly needed: number;
   readonly free: number;
+};
+
+export type CityFoundedEvent = {
+  readonly type: "cityFounded";
+  readonly cityId: string;
+  readonly name: string;
+  readonly ownerId: string;
+  /** The settlers unit, which is used up. */
+  readonly unitId: string;
 };
 
 export type CityCapturedEvent = {
@@ -105,6 +116,69 @@ export function captureCity(
   // Work in progress belongs to the old owner and is lost.
   const captured: City = { ...city, ownerId: playerId, producing: null, progress: 0 };
   return { state: { ...state, cities: { ...state.cities, [city.id]: captured } }, events: [event] };
+}
+
+export type FoundCityRejection =
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-found" | "invalid-name" }
+  | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number }
+  | { readonly ok: false; readonly reason: "already-city" }
+  | { readonly ok: false; readonly reason: "too-close-to-city"; readonly cityId: string; readonly minDistance: number };
+
+/** Whether settlers `unitId` may found a city where it stands (design doc 13, phase 1). */
+export function checkFoundCity(state: GameState, rules: GameRules, unitId: string, name: string): FoundCityRejection | null {
+  const unit = state.units[unitId];
+  if (!unit) return { ok: false, reason: "unknown-unit" };
+  if (unit.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-unit" };
+  if (!getUnitType(rules.units, unit.typeId).foundsCity) return { ok: false, reason: "cannot-found" };
+  if (unit.movesLeft < 1) return { ok: false, reason: "not-enough-moves", needed: 1, movesLeft: unit.movesLeft };
+  if (cityAt(state, unit.hex)) return { ok: false, reason: "already-city" };
+  const minDistance = rules.cities.minCityDistance;
+  const near = Object.values(state.cities).find((c) => hexDistance(c.hex, unit.hex) < minDistance);
+  if (near) return { ok: false, reason: "too-close-to-city", cityId: near.id, minDistance };
+  if (name.trim() === "") return { ok: false, reason: "invalid-name" };
+  return null;
+}
+
+/**
+ * Founds the city (call checkFoundCity first): the tile becomes a city tile and
+ * the settlers are used up. A player without a capital gets the new city as capital.
+ */
+export function foundCity(
+  state: GameState,
+  unitId: string,
+  name: string,
+): { readonly state: GameState; readonly events: readonly CityFoundedEvent[] } {
+  const unit = state.units[unitId]!;
+  let number = state.nextCityId;
+  while (state.cities[`c${number}`]) number++;
+  const hasCapital = Object.values(state.cities).some((c) => c.capital && c.ownerId === unit.ownerId);
+  const city: City = {
+    id: `c${number}`,
+    name: name.trim(),
+    ownerId: unit.ownerId,
+    hex: unit.hex,
+    capital: !hasCapital,
+    producing: null,
+    progress: 0,
+  };
+  const { col, row } = hexToOffset(unit.hex);
+  const tiles = state.map.tiles.map((t, i) => (i === row * state.map.width + col ? { ...t, terrainId: CITY_TERRAIN_ID } : t));
+  const units = { ...state.units };
+  delete units[unitId];
+  const next: GameState = {
+    ...state,
+    map: { ...state.map, tiles },
+    units,
+    cities: { ...state.cities, [city.id]: city },
+    nextCityId: number + 1,
+  };
+  return { state: next, events: [{ type: "cityFounded", cityId: city.id, name: city.name, ownerId: city.ownerId, unitId }] };
+}
+
+/** First name from the configured list that no city uses yet. */
+export function suggestCityName(state: GameState, rules: GameRules): string {
+  const used = new Set(Object.values(state.cities).map((c) => c.name));
+  return rules.cities.cityNames.find((n) => !used.has(n)) ?? `City ${Object.keys(state.cities).length + 1}`;
 }
 
 export type ProductionPart = { readonly source: "base" | "capital" | "terrain"; readonly amount: number };

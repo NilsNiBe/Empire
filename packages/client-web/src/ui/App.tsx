@@ -23,6 +23,7 @@ import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Sele
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
 import { AttackPanel } from "./AttackPanel";
 import { CityPanel } from "./CityPanel";
+import { FoundCityPanel } from "./FoundCityPanel";
 import { GameCanvas } from "./GameCanvas";
 import { GroupPanel } from "./GroupPanel";
 import { HexDetail } from "./HexDetail";
@@ -268,6 +269,16 @@ export function App() {
             lastError={lastError}
           />
         )}
+        {singleUnit && getUnitType(rules.units, singleUnit.typeId).foundsCity && (
+          <FoundCityPanel
+            state={state}
+            rules={rules}
+            unit={singleUnit}
+            onFound={(name) => {
+              if (runAction({ type: "foundCity", unitId: singleUnit.id, name }).ok) setSelection({ kind: "hex", hex: singleUnit.hex });
+            }}
+          />
+        )}
         {groupUnits.length > 1 && selection?.kind === "units" && (
           <GroupPanel
             rules={rules}
@@ -287,7 +298,7 @@ export function App() {
           Right-click moves the selection or attacks an adjacent enemy with a single unit. Esc clears, Enter ends the
           turn. Scroll to zoom, drag to pan. Blue unit markers: filled dot = full movement points, ring = partly used,
           none = no movement points left. End a move in an undefended enemy city to capture it; the star marks a
-          capital. Click a city to choose what it builds.
+          capital. Click a city to choose what it builds; select settlers and press B to found a city.
         </p>
       </aside>
     </div>

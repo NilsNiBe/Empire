@@ -57,6 +57,7 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
     });
   }
   checkCityTiles(state);
+  state = { ...state, nextCityId: def.cities.length + 1 };
   for (const u of def.units) {
     state = placeUnit(state, rules, {
       ownerId: u.ownerId,

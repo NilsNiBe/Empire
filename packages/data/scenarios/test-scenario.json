@@ -52,6 +52,9 @@
     { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8] },
     { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8] },
     { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8], "hp": 6 },
-    { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8] }
+    { "ownerId": "p2", "typeId": "cavalry", "at": [13, 8] },
+
+    { "ownerId": "p1", "typeId": "settlers", "at": [5, 3] },
+    { "ownerId": "p2", "typeId": "settlers", "at": [13, 4] }
   ]
 }

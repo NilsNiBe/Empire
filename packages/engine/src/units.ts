@@ -16,6 +16,8 @@ export type UnitType = {
   readonly supplyCost: number;
   /** Production points a city needs to build one unit. */
   readonly productionCost: number;
+  /** Settlers: can found a city and is used up doing so. */
+  readonly foundsCity?: boolean;
 };
 
 export type UnitRules = {

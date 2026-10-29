@@ -42,6 +42,14 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "This city belongs to another player.";
     case "unknown-unit-type":
       return `Unknown unit type "${rejection.unitTypeId}".`;
+    case "cannot-found":
+      return "Only settlers can found cities.";
+    case "invalid-name":
+      return "The city needs a name.";
+    case "already-city":
+      return "There is already a city here.";
+    case "too-close-to-city":
+      return `Too close to another city: keep at least ${rejection.minDistance} hexes apart.`;
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

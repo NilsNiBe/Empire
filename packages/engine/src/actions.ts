@@ -1,8 +1,12 @@
 import {
   captureCity,
+  checkFoundCity,
   checkSetProduction,
+  foundCity,
   runProduction,
   type CityCapturedEvent,
+  type CityFoundedEvent,
+  type FoundCityRejection,
   type ProductionBlockedEvent,
   type ProductionRejection,
   type UnitProducedEvent,
@@ -23,11 +27,17 @@ export type Action =
   | { readonly type: "moveUnit"; readonly unitId: string; readonly to: Hex }
   | { readonly type: "moveGroup"; readonly unitIds: readonly string[]; readonly to: Hex }
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
+  | { readonly type: "foundCity"; readonly unitId: string; readonly name: string }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
   | { readonly type: "endTurn" };
 
 /** What happened as a result of an action; plain data for logs and UI messages. */
-export type GameEvent = CombatEvent | CityCapturedEvent | UnitProducedEvent | ProductionBlockedEvent;
+export type GameEvent =
+  | CombatEvent
+  | CityCapturedEvent
+  | CityFoundedEvent
+  | UnitProducedEvent
+  | ProductionBlockedEvent;
 
 export type CombatEvent = {
   readonly type: "combat";
@@ -45,6 +55,7 @@ export type ActionRejection =
   | Extract<GroupMovePlan, { ok: false }>
   | AttackRejection
   | ProductionRejection
+  | FoundCityRejection
   | { readonly ok: false; readonly reason: "not-your-unit" };
 
 export type ActionResult =
@@ -81,6 +92,11 @@ export function applyAction(state: GameState, rules: GameRules, action: Action):
       const rejection = checkAttack(state, rules, action.attackerId, action.targetId);
       if (rejection) return reject(rejection);
       return resolveAttack(state, rules, attacker!, state.units[action.targetId]!);
+    }
+    case "foundCity": {
+      const rejection = checkFoundCity(state, rules, action.unitId, action.name);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...foundCity(state, action.unitId, action.name) };
     }
     case "setProduction": {
       const rejection = checkSetProduction(state, rules, action.cityId, action.unitTypeId);

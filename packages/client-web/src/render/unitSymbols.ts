@@ -66,6 +66,26 @@ export function unitSymbolShapes(typeId: string, x: number, y: number, w: number
         { kind: "line", points: [{ x: cx, y: top }, { x: cx, y: bottom }] },
       ];
     }
+    case "settlers": {
+      // House outline: a city to be.
+      const left = ix + iw * 0.2;
+      const right = ix + iw * 0.8;
+      const bottom = iy + ih;
+      const eaves = iy + ih * 0.45;
+      return [
+        {
+          kind: "line",
+          points: [
+            { x: left, y: bottom },
+            { x: left, y: eaves },
+            { x: cx, y: iy },
+            { x: right, y: eaves },
+            { x: right, y: bottom },
+            { x: left, y: bottom },
+          ],
+        },
+      ];
+    }
     default:
       return [];
   }
