@@ -1,0 +1,65 @@
+import type { Hex } from "./hex";
+
+export type UnitType = {
+  readonly id: string;
+  readonly name: string;
+  /** Internal space points occupied in a hex. Never depends on HP. */
+  readonly spaceCost: number;
+  readonly maxHp: number;
+  readonly attack: number;
+  readonly defense: number;
+  /** Present only for units that can fire at range (e.g. artillery). */
+  readonly rangedAttack?: number;
+  /** Attack range in hexes; 1 means adjacent only. */
+  readonly range: number;
+  readonly movementPoints: number;
+  readonly supplyCost: number;
+};
+
+export type UnitRules = {
+  /** Space points available in every land hex. */
+  readonly hexCapacity: number;
+  readonly unitTypes: readonly UnitType[];
+};
+
+export type Experience = "recruit" | "regular" | "veteran" | "elite";
+
+/**
+ * A unit instance. Static stats (max HP, space cost, attack, ...) are looked
+ * up from its UnitType so they have a single source of truth.
+ */
+export type Unit = {
+  readonly id: string;
+  readonly ownerId: string;
+  readonly typeId: string;
+  readonly hex: Hex;
+  readonly currentHp: number;
+  readonly experience: Experience;
+};
+
+export class RuleError extends Error {
+  override name = "RuleError";
+}
+
+export function getUnitType(rules: UnitRules, typeId: string): UnitType {
+  const type = rules.unitTypes.find((t) => t.id === typeId);
+  if (!type) throw new RuleError(`Unknown unit type "${typeId}"`);
+  return type;
+}
+
+/** Returns a list of problems; empty when the rules are consistent. */
+export function validateUnitRules(rules: UnitRules): string[] {
+  const problems: string[] = [];
+  if (!(rules.hexCapacity > 0)) problems.push("hexCapacity must be positive");
+  const seen = new Set<string>();
+  for (const t of rules.unitTypes) {
+    if (seen.has(t.id)) problems.push(`Duplicate unit type "${t.id}"`);
+    seen.add(t.id);
+    if (!(t.spaceCost > 0)) problems.push(`${t.id}: spaceCost must be positive`);
+    if (t.spaceCost > rules.hexCapacity) problems.push(`${t.id}: spaceCost exceeds hexCapacity`);
+    if (!(t.maxHp > 0)) problems.push(`${t.id}: maxHp must be positive`);
+    if (!(t.range >= 1)) problems.push(`${t.id}: range must be at least 1`);
+    if (!(t.movementPoints >= 0)) problems.push(`${t.id}: movementPoints must not be negative`);
+  }
+  return problems;
+}

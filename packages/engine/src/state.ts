@@ -1,0 +1,106 @@
+import { hexEquals, hexKey, type Hex } from "./hex";
+import { getTile, type GameMap } from "./map";
+import type { TerrainRules } from "./terrain";
+import { getUnitType, RuleError, type Experience, type Unit, type UnitRules } from "./units";
+
+export type Player = {
+  readonly id: string;
+  readonly name: string;
+};
+
+/** Complete game state. Plain data, JSON-serializable. */
+export type GameState = {
+  readonly map: GameMap;
+  readonly players: readonly Player[];
+  readonly units: Readonly<Record<string, Unit>>;
+  /** Counter for deterministic unit ids ("u1", "u2", ...). */
+  readonly nextUnitId: number;
+};
+
+/** Static rule data loaded from packages/data. Not part of the saved state. */
+export type GameRules = {
+  readonly terrain: TerrainRules;
+  readonly units: UnitRules;
+};
+
+export function createGameState(map: GameMap, players: readonly Player[]): GameState {
+  return { map, players, units: {}, nextUnitId: 1 };
+}
+
+/** Units on a hex in stable order (by creation). */
+export function unitsAt(state: GameState, h: Hex): Unit[] {
+  return Object.values(state.units)
+    .filter((u) => hexEquals(u.hex, h))
+    .sort((a, b) => unitNumber(a.id) - unitNumber(b.id));
+}
+
+export function usedSpace(state: GameState, rules: GameRules, h: Hex, ignoreUnitId?: string): number {
+  return unitsAt(state, h)
+    .filter((u) => u.id !== ignoreUnitId)
+    .reduce((sum, u) => sum + getUnitType(rules.units, u.typeId).spaceCost, 0);
+}
+
+export type FitResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: "off-map" }
+  | { readonly ok: false; readonly reason: "enemy-occupied"; readonly occupantOwnerId: string }
+  | { readonly ok: false; readonly reason: "no-space"; readonly needed: number; readonly free: number };
+
+/**
+ * Whether a unit of `typeId` owned by `ownerId` may end its move on `h`.
+ * Pass `ignoreUnitId` when checking a unit that is already on that hex.
+ */
+export function canFit(
+  state: GameState,
+  rules: GameRules,
+  typeId: string,
+  ownerId: string,
+  h: Hex,
+  ignoreUnitId?: string,
+): FitResult {
+  if (!getTile(state.map, h)) return { ok: false, reason: "off-map" };
+  const others = unitsAt(state, h).filter((u) => u.id !== ignoreUnitId);
+  const enemy = others.find((u) => u.ownerId !== ownerId);
+  if (enemy) return { ok: false, reason: "enemy-occupied", occupantOwnerId: enemy.ownerId };
+  const needed = getUnitType(rules.units, typeId).spaceCost;
+  const free = rules.units.hexCapacity - usedSpace(state, rules, h, ignoreUnitId);
+  if (needed > free) return { ok: false, reason: "no-space", needed, free };
+  return { ok: true };
+}
+
+export type UnitSpec = {
+  readonly ownerId: string;
+  readonly typeId: string;
+  readonly hex: Hex;
+  readonly currentHp?: number;
+  readonly experience?: Experience;
+};
+
+/** Adds a new unit, e.g. for scenario setup. Throws RuleError if it does not fit. */
+export function placeUnit(state: GameState, rules: GameRules, spec: UnitSpec): GameState {
+  if (!state.players.some((p) => p.id === spec.ownerId)) {
+    throw new RuleError(`Unknown player "${spec.ownerId}"`);
+  }
+  const type = getUnitType(rules.units, spec.typeId);
+  const fit = canFit(state, rules, spec.typeId, spec.ownerId, spec.hex);
+  if (!fit.ok) {
+    throw new RuleError(`Cannot place ${spec.typeId} at ${hexKey(spec.hex)}: ${fit.reason}`);
+  }
+  const currentHp = spec.currentHp ?? type.maxHp;
+  if (currentHp <= 0 || currentHp > type.maxHp) {
+    throw new RuleError(`Invalid HP ${currentHp} for ${spec.typeId} (max ${type.maxHp})`);
+  }
+  const unit: Unit = {
+    id: `u${state.nextUnitId}`,
+    ownerId: spec.ownerId,
+    typeId: spec.typeId,
+    hex: spec.hex,
+    currentHp,
+    experience: spec.experience ?? "recruit",
+  };
+  return { ...state, units: { ...state.units, [unit.id]: unit }, nextUnitId: state.nextUnitId + 1 };
+}
+
+function unitNumber(id: string): number {
+  return Number(id.slice(1));
+}
