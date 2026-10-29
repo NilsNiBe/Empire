@@ -7,6 +7,7 @@ describe("describeCombat", () => {
     const text = describeCombat(
       {
         type: "combat",
+        kind: "melee",
         attackerId: "u1",
         targetId: "u5",
         damageDealt: 4,
@@ -17,7 +18,7 @@ describe("describeCombat", () => {
       initialState,
       rules,
     );
-    expect(text).toBe("Infantry dealt 4 damage to Heavy Tank, target destroyed, no counterattack.");
+    expect(text).toBe("Infantry attacked Heavy Tank for 4 damage, target destroyed, no counterattack.");
   });
 });
 

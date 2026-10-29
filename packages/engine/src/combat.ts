@@ -1,13 +1,16 @@
-import { hexDistance, type Hex } from "./hex";
+import { hexDistance, hexLine, type Hex } from "./hex";
 import { getTile } from "./map";
 import { unitsAt, type GameRules, type GameState } from "./state";
 import { getUnitType, type Experience, type Unit } from "./units";
 
 /**
- * Melee combat (design doc 6). Every number that influences a fight is
- * returned as an explicit factor so the UI can show exactly what the engine
- * uses; previewAttack and the attack action share these functions.
+ * Melee combat (design doc 6) and ranged fire (design doc 7). Every number
+ * that influences a fight is returned as an explicit factor so the UI can show
+ * exactly what the engine uses; previews and actions share these functions.
  */
+
+/** Melee: adjacent attack with the attack value. Ranged: bombardment with rangedAttack over distance. */
+export type StrikeKind = "melee" | "ranged";
 
 export type CombatRules = {
   readonly damageScale: number;
@@ -36,6 +39,7 @@ export type DamageRange = {
 };
 
 export type AttackPreview = {
+  readonly kind: StrikeKind;
   readonly attackerId: string;
   readonly targetId: string;
   readonly attack: CombatValue;
@@ -45,10 +49,16 @@ export type AttackPreview = {
   readonly destroyChancePercent: number;
   /**
    * Counterattack damage to the attacker over all outcomes where the target
-   * survives; null if the target is destroyed in every outcome.
+   * survives; null if the target is destroyed in every outcome or cannot reach the attacker.
    */
   readonly counter: { readonly min: number; readonly max: number } | null;
 };
+
+export type BombardRejection =
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "cannot-bombard" }
+  | { readonly ok: false; readonly reason: "out-of-range"; readonly distance: number; readonly range: number }
+  | { readonly ok: false; readonly reason: "moved-this-turn" }
+  | { readonly ok: false; readonly reason: "no-line-of-sight"; readonly blockedAt: Hex };
 
 export type AttackRejection =
   | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "not-adjacent" | "cannot-attack" }
@@ -72,8 +82,9 @@ function experienceFactor(rules: GameRules, unit: Unit): number {
 }
 
 /** Effective attack; `hp` overrides current HP (used for counterattacks after damage). */
-export function effectiveAttack(rules: GameRules, unit: Unit, hp = unit.currentHp): CombatValue {
-  return combine(getUnitType(rules.units, unit.typeId).attack, [
+export function effectiveAttack(rules: GameRules, unit: Unit, hp = unit.currentHp, kind: StrikeKind = "melee"): CombatValue {
+  const type = getUnitType(rules.units, unit.typeId);
+  return combine(kind === "ranged" ? (type.rangedAttack ?? 0) : type.attack, [
     factor("strength", strengthFactor(rules, unit, hp)),
     factor("experience", experienceFactor(rules, unit)),
   ]);
@@ -132,31 +143,100 @@ export function previewAttack(
 ): AttackPreview | AttackRejection {
   const rejection = checkAttack(state, rules, attackerId, targetId);
   if (rejection) return rejection;
-  const attacker = state.units[attackerId]!;
-  const target = state.units[targetId]!;
+  return previewStrike(state, rules, state.units[attackerId]!, state.units[targetId]!, "melee");
+}
 
-  const attack = effectiveAttack(rules, attacker);
+/** First hex between `from` and `to` (both excluded) whose terrain blocks sight, or null for a clear line. */
+export function lineOfSightBlocker(state: GameState, rules: GameRules, from: Hex, to: Hex): Hex | null {
+  const between = hexLine(from, to).slice(1, -1);
+  return (
+    between.find((h) => {
+      const terrainId = getTile(state.map, h)?.terrainId;
+      return rules.terrain.terrains.find((t) => t.id === terrainId)?.blocksSight === true;
+    }) ?? null
+  );
+}
+
+/**
+ * Whether `attacker` may bombard `target` (design doc 7.1): needs a ranged attack,
+ * the target within range and in sight, and no movement this turn. Ignores whose turn it is.
+ */
+export function checkBombard(state: GameState, rules: GameRules, attackerId: string, targetId: string): BombardRejection | null {
+  const attacker = state.units[attackerId];
+  const target = state.units[targetId];
+  if (!attacker || !target) return { ok: false, reason: "unknown-unit" };
+  if (attacker.ownerId === target.ownerId) return { ok: false, reason: "not-enemy" };
+  const type = getUnitType(rules.units, attacker.typeId);
+  if (!type.rangedAttack) return { ok: false, reason: "cannot-bombard" };
+  const distance = hexDistance(attacker.hex, target.hex);
+  if (distance > type.range) return { ok: false, reason: "out-of-range", distance, range: type.range };
+  if (attacker.movesLeft < type.movementPoints) return { ok: false, reason: "moved-this-turn" };
+  const blockedAt = lineOfSightBlocker(state, rules, attacker.hex, target.hex);
+  if (blockedAt) return { ok: false, reason: "no-line-of-sight", blockedAt };
+  return null;
+}
+
+export function previewBombard(
+  state: GameState,
+  rules: GameRules,
+  attackerId: string,
+  targetId: string,
+): AttackPreview | BombardRejection {
+  const rejection = checkBombard(state, rules, attackerId, targetId);
+  if (rejection) return rejection;
+  return previewStrike(state, rules, state.units[attackerId]!, state.units[targetId]!, "ranged");
+}
+
+/**
+ * How the target strikes back (design doc 6.5): after melee always in melee; after
+ * bombardment only if the attacker is within the target's range, with its ranged
+ * attack if it has one (point-blank melee otherwise).
+ */
+export function counterKind(rules: GameRules, attacker: Unit, target: Unit, kind: StrikeKind): StrikeKind | null {
+  if (kind === "melee") return "melee";
+  const type = getUnitType(rules.units, target.typeId);
+  const distance = hexDistance(attacker.hex, target.hex);
+  if (distance > type.range) return null;
+  if (type.rangedAttack) return "ranged";
+  return distance === 1 ? "melee" : null;
+}
+
+function previewStrike(state: GameState, rules: GameRules, attacker: Unit, target: Unit, kind: StrikeKind): AttackPreview {
+  const attackerId = attacker.id;
+  const targetId = target.id;
+  const attack = effectiveAttack(rules, attacker, attacker.currentHp, kind);
   const defense = effectiveDefense(state, rules, target);
   const damage = damageRange(rules, attack.total, defense.total, target.currentHp);
   const destroyChancePercent = damage.outcomes
     .filter((o) => o.damage >= target.currentHp)
     .reduce((sum, o) => sum + o.chancePercent, 0);
 
-  // The defender always strikes back if it survives (design doc 6.5).
-  const counterRanges = damage.outcomes
-    .filter((o) => o.damage < target.currentHp)
-    .map((o) => counterDamage(state, rules, attacker, target, target.currentHp - o.damage));
+  // A surviving defender strikes back if it can reach the attacker (design doc 6.5).
+  const counterWith = counterKind(rules, attacker, target, kind);
+  const counterRanges =
+    counterWith === null
+      ? []
+      : damage.outcomes
+          .filter((o) => o.damage < target.currentHp)
+          .map((o) => counterDamage(state, rules, attacker, target, target.currentHp - o.damage, counterWith));
   const counter =
     counterRanges.length === 0
       ? null
       : { min: Math.min(...counterRanges.map((r) => r.min)), max: Math.max(...counterRanges.map((r) => r.max)) };
 
-  return { attackerId, targetId, attack, defense, damage, destroyChancePercent, counter };
+  return { kind, attackerId, targetId, attack, defense, damage, destroyChancePercent, counter };
 }
 
 /** Damage range of the target striking back at the attacker with `targetHp` left. */
-export function counterDamage(state: GameState, rules: GameRules, attacker: Unit, target: Unit, targetHp: number): DamageRange {
-  const attack = effectiveAttack(rules, target, targetHp);
+export function counterDamage(
+  state: GameState,
+  rules: GameRules,
+  attacker: Unit,
+  target: Unit,
+  targetHp: number,
+  kind: StrikeKind = "melee",
+): DamageRange {
+  const attack = effectiveAttack(rules, target, targetHp, kind);
   const defense = effectiveDefense(state, rules, attacker);
   return damageRange(rules, attack.total, defense.total, attacker.currentHp);
 }

@@ -7,6 +7,8 @@ export type TerrainType = {
   readonly defenseBonusPercent: number;
   /** Production a city gains per turn for each neighboring tile of this terrain. */
   readonly productionYield: number;
+  /** Blocks lines of sight passing through the tile (design doc 7.1), e.g. mountains. */
+  readonly blocksSight?: boolean;
 };
 
 export type TerrainRules = {

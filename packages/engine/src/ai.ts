@@ -1,7 +1,18 @@
 import type { Action } from "./actions";
 import { CITY_TERRAIN_ID, checkFoundCity, cityAt, suggestCityName, turnsToComplete, type City } from "./cities";
-import { autoTarget, counterDamage, damageRange, effectiveAttack, effectiveDefense, type DamageRange } from "./combat";
-import { hexDistance, hexEquals, hexNeighbors, type Hex } from "./hex";
+import {
+  autoTarget,
+  checkAttack,
+  checkBombard,
+  counterDamage,
+  counterKind,
+  damageRange,
+  effectiveAttack,
+  effectiveDefense,
+  type DamageRange,
+  type StrikeKind,
+} from "./combat";
+import { hexDistance, hexEquals, hexesInRange, hexNeighbors, type Hex } from "./hex";
 import { getTile } from "./map";
 import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
@@ -15,9 +26,9 @@ import { getUnitType, type Unit, type UnitType } from "./units";
  * reacts to combat results. Every action other than endTurn uses up movement,
  * a unit or an idle slot, so a turn always ends.
  *
- * Priorities: research, idle cities, then per unit: found cities, attack with
- * good odds, take undefended cities, hold garrisons, reinforce empty cities,
- * advance on the nearest enemy city.
+ * Priorities: research, idle cities, then per unit: found cities, attack or
+ * bombard with good odds, take undefended cities, hold garrisons, keep artillery
+ * in firing position, reinforce empty cities, advance on the nearest enemy city.
  */
 export function nextAiAction(state: GameState, rules: GameRules): Action {
   return researchAction(state, rules) ?? productionAction(state, rules) ?? unitAction(state, rules) ?? { type: "endTurn" };
@@ -107,6 +118,10 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
   });
   if (undefended) return { type: "moveUnit", unitId: unit.id, to: undefended.hex };
 
+  // Artillery that has enemies within reach stays put so it can fire next turn.
+  const type = getUnitType(rules.units, unit.typeId);
+  if (type.rangedAttack && enemyWithin(state, unit.hex, me, type.range + 1)) return null;
+
   const home = cityAt(state, unit.hex);
   if (home?.ownerId === me && needsGarrison(state, home) && militaryAt(state, rules, home.hex, me).length <= 1) return null;
 
@@ -123,26 +138,46 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
   return target ? moveTowards(state, rules, unit, target.hex) : null;
 }
 
-/** Best attack on an adjacent enemy, if the expected result is worth it. */
+/** Best melee attack on a neighbor or bombardment in range, if the expected result is worth it. */
 function bestAttack(state: GameState, rules: GameRules, unit: Unit): Action | null {
-  if (unit.movesLeft < rules.combat.minMovesToAttack) return null;
-  let best: { action: Action; score: number } | null = null;
+  const candidates: { target: Unit; kind: StrikeKind }[] = [];
   for (const h of hexNeighbors(unit.hex)) {
     const target = autoTarget(state, rules, unit.id, h);
-    if (!target) continue;
-    const strike = damageRange(rules, effectiveAttack(rules, unit).total, effectiveDefense(state, rules, target).total, target.currentHp);
+    if (target && !checkAttack(state, rules, unit.id, target.id)) candidates.push({ target, kind: "melee" });
+  }
+  const type = getUnitType(rules.units, unit.typeId);
+  if (type.rangedAttack) {
+    for (const h of hexesInRange(unit.hex, type.range)) {
+      for (const target of unitsAt(state, h)) {
+        if (!checkBombard(state, rules, unit.id, target.id)) candidates.push({ target, kind: "ranged" });
+      }
+    }
+  }
+
+  let best: { action: Action; score: number } | null = null;
+  for (const { target, kind } of candidates) {
+    const attack = effectiveAttack(rules, unit, unit.currentHp, kind).total;
+    const strike = damageRange(rules, attack, effectiveDefense(state, rules, target).total, target.currentHp);
+    const counterWith = counterKind(rules, unit, target, kind);
     const dealt = expected(strike);
     let taken = 0;
     let destroyChance = 0;
     for (const outcome of strike.outcomes) {
       if (outcome.damage >= target.currentHp) destroyChance += outcome.chancePercent / 100;
-      else taken += (outcome.chancePercent / 100) * expected(counterDamage(state, rules, unit, target, target.currentHp - outcome.damage));
+      else if (counterWith) {
+        const counter = counterDamage(state, rules, unit, target, target.currentHp - outcome.damage, counterWith);
+        taken += (outcome.chancePercent / 100) * expected(counter);
+      }
     }
     // Attack when likely to kill or when trading damage favorably; never suicide.
     if (taken >= unit.currentHp) continue;
     const score = dealt + destroyChance * 5 - taken;
-    if ((destroyChance >= 0.5 || dealt >= taken) && (!best || score > best.score)) {
-      best = { action: { type: "attack", attackerId: unit.id, targetId: target.id }, score };
+    if ((destroyChance >= 0.5 || dealt >= taken) && dealt > 0 && (!best || score > best.score)) {
+      const action: Action =
+        kind === "melee"
+          ? { type: "attack", attackerId: unit.id, targetId: target.id }
+          : { type: "bombard", attackerId: unit.id, targetId: target.id };
+      best = { action, score };
     }
   }
   return best?.action ?? null;
@@ -177,7 +212,11 @@ function needsGarrison(state: GameState, city: City): boolean {
 }
 
 function enemyNear(state: GameState, h: Hex, playerId: string): boolean {
-  return Object.values(state.units).some((u) => u.ownerId !== playerId && hexDistance(u.hex, h) <= THREAT_RANGE);
+  return enemyWithin(state, h, playerId, THREAT_RANGE);
+}
+
+function enemyWithin(state: GameState, h: Hex, playerId: string, distance: number): boolean {
+  return Object.values(state.units).some((u) => u.ownerId !== playerId && hexDistance(u.hex, h) <= distance);
 }
 
 function ownCities(state: GameState, playerId: string): City[] {

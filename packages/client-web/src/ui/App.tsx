@@ -8,7 +8,6 @@ import {
   nextAiAction,
   setController,
   planGroupMove,
-  previewAttack,
   cityAt,
   unitsAt,
   type Action,
@@ -22,7 +21,7 @@ import { initialState, mapDisplay, newGame, rules, scenarioId } from "../game/co
 import { AUTOSAVE_ID, defaultSaveName, storeGame } from "../game/saves";
 import { createBrowserPlatform } from "../platform";
 import { describeRejection } from "../game/moveText";
-import { attackableHexes, attackTargetFor } from "../game/orders";
+import { attackableHexes, previewStrike, strikeAction, strikeFor } from "../game/orders";
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
 import { AttackPanel } from "./AttackPanel";
@@ -147,14 +146,13 @@ export function App() {
   const hoverHasEnemy =
     hoveredHex !== null && commandable.length > 0 && unitsAt(state, hoveredHex).some((u) => u.ownerId !== state.currentPlayerId);
 
-  const attackTarget = useMemo(
-    () =>
-      singleUnit && hoveredHex && hoverHasEnemy ? attackTargetFor(state, rules, singleUnit, hoveredHex, hover.unitId) : null,
+  const strike = useMemo(
+    () => (singleUnit && hoveredHex && hoverHasEnemy ? strikeFor(state, rules, singleUnit, hoveredHex, hover.unitId) : null),
     [state, singleUnit, hoveredHex, hoverHasEnemy, hover.unitId],
   );
   const attackPreview = useMemo(
-    () => (singleUnit && attackTarget ? previewAttack(state, rules, singleUnit.id, attackTarget.id) : null),
-    [state, singleUnit, attackTarget],
+    () => (singleUnit && strike ? previewStrike(state, rules, singleUnit, strike) : null),
+    [state, singleUnit, strike],
   );
   const movePlan = useMemo(
     () => (commandable.length > 0 && hoveredHex && !hoverHasEnemy ? planGroupMove(state, rules, commandableIds, hoveredHex) : null),
@@ -233,9 +231,8 @@ export function App() {
         setLastError(SINGLE_UNIT_ATTACK);
         return;
       }
-      const target = attackTargetFor(state, rules, singleUnit, hex, unitId);
-      if (!target) return;
-      runAction({ type: "attack", attackerId: singleUnit.id, targetId: target.id });
+      const clicked = strikeFor(state, rules, singleUnit, hex, unitId);
+      if (clicked) runAction(strikeAction(singleUnit, clicked));
     },
     [state, commandable, commandableIds, singleUnit, runAction, aiToMove],
   );

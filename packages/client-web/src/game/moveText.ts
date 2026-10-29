@@ -63,6 +63,14 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "This technology is already known.";
     case "prerequisites-missing":
       return `Research ${rejection.missing.map(techName).join(", ")} first.`;
+    case "cannot-bombard":
+      return "This unit has no ranged attack.";
+    case "out-of-range":
+      return `Out of range: ${rejection.distance} hexes, range ${rejection.range}.`;
+    case "moved-this-turn":
+      return "Artillery cannot fire after moving this turn.";
+    case "no-line-of-sight":
+      return "No line of sight: mountains block the shot.";
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

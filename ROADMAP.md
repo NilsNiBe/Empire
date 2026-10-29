@@ -41,3 +41,9 @@ for autonomous work through Phase 1 and beyond, so design choices are recorded h
 ## Later phases
 
 See design document ch. 13 (tactical depth, empire management, long-term strategy, expansion).
+
+## Phase 2 – Tactical depth (design doc 13)
+
+| # | Iteration | Acceptance | Status |
+|---|---|---|---|
+| 18 | Artillery fire + line of sight | bombard action with rangedAttack up to the unit's range; not after moving this turn; terrain with blocksSight (mountains) between shooter and target blocks the shot (hexLine, deterministic nudge); counter fire only if the attacker is within the target's range (ranged if it has one, point-blank melee otherwise); combat events carry kind melee/ranged; right-click with artillery fires, preview shows ranged attack and why it cannot fire; AI bombards with good odds and keeps artillery in firing position | Done |

@@ -11,7 +11,19 @@ import {
   type ProductionRejection,
   type UnitProducedEvent,
 } from "./cities";
-import { checkAttack, counterDamage, damageRange, effectiveAttack, effectiveDefense, pickOutcome, type AttackRejection } from "./combat";
+import {
+  checkAttack,
+  checkBombard,
+  counterDamage,
+  counterKind,
+  damageRange,
+  effectiveAttack,
+  effectiveDefense,
+  pickOutcome,
+  type AttackRejection,
+  type BombardRejection,
+  type StrikeKind,
+} from "./combat";
 import type { Hex } from "./hex";
 import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
 import { nextRandom } from "./rng";
@@ -29,6 +41,7 @@ export type Action =
   | { readonly type: "moveUnit"; readonly unitId: string; readonly to: Hex }
   | { readonly type: "moveGroup"; readonly unitIds: readonly string[]; readonly to: Hex }
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string }
+  | { readonly type: "bombard"; readonly attackerId: string; readonly targetId: string }
   | { readonly type: "foundCity"; readonly unitId: string; readonly name: string }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
   | { readonly type: "setResearch"; readonly techId: string | null }
@@ -47,6 +60,7 @@ export type GameEvent =
 
 export type CombatEvent = {
   readonly type: "combat";
+  readonly kind: StrikeKind;
   readonly attackerId: string;
   readonly targetId: string;
   readonly damageDealt: number;
@@ -60,6 +74,7 @@ export type ActionRejection =
   | Extract<MovePlan, { ok: false }>
   | Extract<GroupMovePlan, { ok: false }>
   | AttackRejection
+  | BombardRejection
   | ProductionRejection
   | FoundCityRejection
   | ResearchRejection
@@ -107,7 +122,14 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       if (attacker && attacker.ownerId !== state.currentPlayerId) return reject({ ok: false, reason: "not-your-unit" });
       const rejection = checkAttack(state, rules, action.attackerId, action.targetId);
       if (rejection) return reject(rejection);
-      return resolveAttack(state, rules, attacker!, state.units[action.targetId]!);
+      return resolveAttack(state, rules, attacker!, state.units[action.targetId]!, "melee");
+    }
+    case "bombard": {
+      const attacker = state.units[action.attackerId];
+      if (attacker && attacker.ownerId !== state.currentPlayerId) return reject({ ok: false, reason: "not-your-unit" });
+      const rejection = checkBombard(state, rules, action.attackerId, action.targetId);
+      if (rejection) return reject(rejection);
+      return resolveAttack(state, rules, attacker!, state.units[action.targetId]!, "ranged");
     }
     case "foundCity": {
       const rejection = checkFoundCity(state, rules, action.unitId, action.name);
@@ -135,10 +157,10 @@ function reject(rejection: ActionRejection): ActionResult {
 }
 
 /**
- * Attack, then a counterattack if the target survives (design doc 6.5). Uses the same functions as previewAttack, so the preview
- * always matches the result. The attacker's turn ends.
+ * Melee attack or bombardment, then a counterattack if the target survives and can reach the attacker
+ * (design doc 6.5). Uses the same functions as the previews, so they always match the result. The attacker's turn ends.
  */
-function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, target: Unit): ActionResult {
+function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, target: Unit, kind: StrikeKind): ActionResult {
   let rng = state.rngState;
   const roll = () => {
     const r = nextRandom(rng);
@@ -148,7 +170,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
 
   const strike = damageRange(
     rules,
-    effectiveAttack(rules, attacker).total,
+    effectiveAttack(rules, attacker, attacker.currentHp, kind).total,
     effectiveDefense(state, rules, target).total,
     target.currentHp,
   );
@@ -156,8 +178,9 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
   const targetHp = target.currentHp - damageDealt;
 
   let damageTaken: number | null = null;
-  if (targetHp > 0) {
-    damageTaken = pickOutcome(counterDamage(state, rules, attacker, target, targetHp), roll());
+  const counterWith = counterKind(rules, attacker, target, kind);
+  if (targetHp > 0 && counterWith !== null) {
+    damageTaken = pickOutcome(counterDamage(state, rules, attacker, target, targetHp, counterWith), roll());
   }
   const attackerHp = attacker.currentHp - (damageTaken ?? 0);
 
@@ -175,6 +198,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
 
   const event: CombatEvent = {
     type: "combat",
+    kind,
     attackerId: attacker.id,
     targetId: target.id,
     damageDealt,

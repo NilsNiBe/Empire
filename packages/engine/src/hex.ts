@@ -64,6 +64,21 @@ export function hexRound(q: number, r: number): Hex {
   return { q: rq + 0, r: rr + 0 };
 }
 
+/**
+ * Hexes on the straight line from `a` to `b`, both included. A tiny fixed nudge
+ * resolves lines running exactly along hex edges the same way every time, so
+ * line-of-sight rules stay deterministic and portable.
+ */
+export function hexLine(a: Hex, b: Hex): Hex[] {
+  const n = hexDistance(a, b);
+  const line: Hex[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = n === 0 ? 0 : i / n;
+    line.push(hexRound(a.q + (b.q - a.q) * t + 1e-6, a.r + (b.r - a.r) * t + 1e-6));
+  }
+  return line;
+}
+
 export function hexKey(h: Hex): HexKey {
   return `${h.q},${h.r}`;
 }

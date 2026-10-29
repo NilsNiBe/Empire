@@ -20,7 +20,8 @@ export function describeCombat(event: CombatEvent, before: GameState, rules: Gam
     const unit = before.units[unitId];
     return unit ? getUnitType(rules.units, unit.typeId).name : unitId;
   };
-  const parts = [`${name(event.attackerId)} dealt ${event.damageDealt} damage to ${name(event.targetId)}`];
+  const verb = event.kind === "ranged" ? "shelled" : "attacked";
+  const parts = [`${name(event.attackerId)} ${verb} ${name(event.targetId)} for ${event.damageDealt} damage`];
   if (event.targetDestroyed) parts.push("target destroyed");
   if (event.damageTaken === null) parts.push("no counterattack");
   else parts.push(`took ${event.damageTaken} in return`);

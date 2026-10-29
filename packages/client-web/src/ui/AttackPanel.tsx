@@ -17,10 +17,13 @@ export function AttackPanel({ state, rules, preview }: Props) {
   return (
     <section className="panel attack-panel">
       <h2>
-        Attack {targetType.name} ({target.currentHp}/{targetType.maxHp} HP)
+        {preview.kind === "ranged" ? "Bombard" : "Attack"} {targetType.name} ({target.currentHp}/{targetType.maxHp} HP)
       </h2>
       <div className="combat-columns">
-        <Breakdown title={`${attackerType.name} attack`} value={preview.attack} />
+        <Breakdown
+          title={`${attackerType.name} ${preview.kind === "ranged" ? "ranged attack" : "attack"}`}
+          value={preview.attack}
+        />
         <Breakdown title={`${targetType.name} defense`} value={preview.defense} />
       </div>
       <dl className="stats">
@@ -37,10 +40,14 @@ export function AttackPanel({ state, rules, preview }: Props) {
         <dd>
           {preview.counter
             ? `${formatRange(preview.counter.min, preview.counter.max)} HP to your ${attackerType.name}`
-            : "none (target destroyed)"}
+            : preview.destroyChancePercent === 100
+              ? "none (target destroyed)"
+              : "none (target cannot reach your unit)"}
         </dd>
       </dl>
-      <p className="muted">Right-click to attack. The attacking unit's turn ends.</p>
+      <p className="muted">
+        Right-click to {preview.kind === "ranged" ? "fire" : "attack"}. The attacking unit's turn ends.
+      </p>
     </section>
   );
 }
