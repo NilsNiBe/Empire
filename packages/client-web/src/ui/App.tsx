@@ -28,7 +28,7 @@ import {
   type Hex,
 } from "@empire/engine";
 import { describeEvent, visibleEvents } from "../game/eventText";
-import { initialState, mapDisplay, newGame, rules as baseRules, scenarioId } from "../game/content";
+import { defaultDefinitions, initialState, mapDisplay, newGame, rules as baseRules, scenarioId } from "../game/content";
 import { AUTOSAVE_ID, defaultSaveName, storeGame } from "../game/saves";
 import { createBrowserPlatform } from "../platform";
 import { describeRejection } from "../game/moveText";
@@ -37,6 +37,7 @@ import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Sele
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
 import { AttackPanel } from "./AttackPanel";
 import { CityPanel } from "./CityPanel";
+import { EditorView } from "./EditorView";
 import { FoundCityPanel } from "./FoundCityPanel";
 import { GameCanvas } from "./GameCanvas";
 import { DiplomacyPanel } from "./DiplomacyPanel";
@@ -88,6 +89,7 @@ export function App() {
   /** Hotseat: the next human must confirm before their side of the map is shown. */
   const [handoverTo, setHandoverTo] = useState<string | null>(null);
   const [showSupply, setShowSupply] = useState(false);
+  const [editing, setEditing] = useState(false);
   const projectRoutes = useMemo(
     () => Object.values(state.projects).filter((p) => p.ownerId === viewerId).map((p) => p.path),
     [state, viewerId],
@@ -304,6 +306,21 @@ export function App() {
   const detailOwnIds = detailHex ? ownUnitIdsAt(detailHex) : [];
   const detailCity = detailHex ? cityAt(state, detailHex) : undefined;
 
+  if (editing) {
+    return (
+      <EditorView
+        rules={rules}
+        display={mapDisplay}
+        start={defaultDefinitions}
+        onClose={() => setEditing(false)}
+        onPlay={(next) => {
+          setEditing(false);
+          replaceGame(next, mods);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="app">
       <GameCanvas
@@ -334,7 +351,12 @@ export function App() {
       )}
       <aside className="sidebar">
         <h1>Empire Reimagined</h1>
-        <p className="muted">Engine v{ENGINE_VERSION}</p>
+        <p className="muted">
+          Engine v{ENGINE_VERSION} ·{" "}
+          <button type="button" className="link-button" onClick={() => setEditing(true)}>
+            Scenario editor
+          </button>
+        </p>
         <TurnBar state={state} rules={rules} playerColors={mapDisplay.playerColors} onEndTurn={endTurn} />
         <SavePanel
           platform={platform}

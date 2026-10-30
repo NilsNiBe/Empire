@@ -483,3 +483,22 @@ ul.combat-log li + li {
   max-width: 100%;
   font-size: 12px;
 }
+
+textarea.export {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  background: #111418;
+  color: #e6e6e6;
+  border: 1px solid #2a2f36;
+}
+
+.save-row input[type="number"] {
+  width: 56px;
+}
+
+.new-game-row .build-option {
+  width: auto;
+  text-transform: capitalize;
+}

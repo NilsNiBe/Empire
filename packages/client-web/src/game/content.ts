@@ -75,3 +75,9 @@ export function newGame(blueIsAi: boolean, gameRules: GameRules = rules): GameSt
 }
 
 export const initialState = newGame(true);
+
+/** Definitions of the default scenario, the starting point of the editor. */
+export const defaultDefinitions = {
+  map: twinRiversMap as unknown as MapDefinition,
+  scenario: twinRiversScenario as unknown as ScenarioDefinition,
+};
