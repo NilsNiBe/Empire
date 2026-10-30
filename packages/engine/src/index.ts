@@ -18,6 +18,7 @@ export * from "./fortification";
 export * from "./hex";
 export * from "./infrastructure";
 export * from "./map";
+export * from "./mods";
 export * from "./movement";
 export * from "./rail";
 export * from "./resources";

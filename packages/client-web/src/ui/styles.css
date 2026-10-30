@@ -473,3 +473,13 @@ ul.combat-log li + li {
 .proposal p {
   margin: 0;
 }
+
+.mods {
+  margin-top: 12px;
+  border-top: 1px solid #2a2f36;
+}
+
+.mods input[type="file"] {
+  max-width: 100%;
+  font-size: 12px;
+}

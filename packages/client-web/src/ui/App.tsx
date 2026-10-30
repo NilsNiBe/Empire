@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   applyAction,
+  applyMods,
   cityAt,
   ENGINE_VERSION,
   getUnitType,
@@ -22,11 +23,12 @@ import {
   type Action,
   type ActionResult,
   type GameEvent,
+  type Mod,
   type GameState,
   type Hex,
 } from "@empire/engine";
 import { describeEvent, visibleEvents } from "../game/eventText";
-import { initialState, mapDisplay, newGame, rules, scenarioId } from "../game/content";
+import { initialState, mapDisplay, newGame, rules as baseRules, scenarioId } from "../game/content";
 import { AUTOSAVE_ID, defaultSaveName, storeGame } from "../game/saves";
 import { createBrowserPlatform } from "../platform";
 import { describeRejection } from "../game/moveText";
@@ -75,6 +77,9 @@ function viewerOf(game: GameState): string | null {
 export function App() {
   /** The full game; only actions, saves and the AI see all of it. */
   const [game, setGame] = useState(initialState);
+  /** Mods of the running game and the rules they produce. */
+  const [mods, setMods] = useState<readonly Mod[]>([]);
+  const rules = useMemo(() => applyMods(baseRules, mods).rules, [mods]);
   /** Whose eyes the screen shows (fog of war); null when no human plays. */
   const viewerId = viewerOf(game);
   /** What the viewer knows: enemy units outside their vision are left out. Everything on screen uses this. */
@@ -99,7 +104,8 @@ export function App() {
   const [savesVersion, setSavesVersion] = useState(0);
 
   /** Replaces the whole game (load or new game) and clears all UI state tied to the old one. */
-  const replaceGame = useCallback((next: GameState) => {
+  const replaceGame = useCallback((next: GameState, nextMods: readonly Mod[] = []) => {
+    setMods(nextMods);
     setGame(next);
     setHandoverTo(null);
     setSelection(null);
@@ -121,11 +127,11 @@ export function App() {
   const autosave = useCallback((next: GameState) => {
     if (isAiPlayer(next, next.currentPlayerId)) return;
     const slot = { id: AUTOSAVE_ID, name: defaultSaveName(next), autosave: true };
-    storeGame(platform.saves, next, scenarioId, slot).then(
+    storeGame(platform.saves, next, scenarioId, slot, new Date(), mods).then(
       () => setSavesVersion((v) => v + 1),
       (e: unknown) => setLastError(`Autosave failed: ${e}`),
     );
-  }, []);
+  }, [mods]);
 
   const endTurn = useCallback(() => {
     if (aiToMove || handoverTo) return;
@@ -302,7 +308,7 @@ export function App() {
     <div className="app">
       <GameCanvas
         // A different map needs a new renderer; same-map loads just update the state.
-        key={state.map.id}
+        key={`${state.map.id}|${mods.map((m) => m.id).join(",")}`}
         state={state}
         rules={rules}
         display={mapDisplay}
@@ -335,8 +341,11 @@ export function App() {
           state={game}
           scenarioId={scenarioId}
           savesVersion={savesVersion}
+          mods={mods}
+          baseRules={baseRules}
           onLoad={replaceGame}
-          onNewGame={(blueIsAi) => replaceGame(newGame(blueIsAi))}
+          onStartWithMods={(nextMods) => replaceGame(newGame(true, applyMods(baseRules, nextMods).rules), nextMods)}
+          onNewGame={(blueIsAi) => replaceGame(newGame(blueIsAi, rules), mods)}
           onSetAi={(playerId, ai) => setGame((g) => setController(g, playerId, ai ? "ai" : "human"))}
         />
         {state.winnerId === null && !aiToMove && (

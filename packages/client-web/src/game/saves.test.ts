@@ -10,7 +10,7 @@ describe("storeGame / restoreGame", () => {
     const storage = createMemorySaveStorage();
     const info = await storeGame(storage, initialState, scenarioId, slot, new Date("2026-10-29T20:00:00Z"));
     expect(info).toEqual({ ...slot, savedAt: "2026-10-29T20:00:00.000Z", turn: 1, currentPlayerName: "Red" });
-    expect(await restoreGame(storage, AUTOSAVE_ID)).toEqual({ ok: true, state: initialState });
+    expect(await restoreGame(storage, AUTOSAVE_ID)).toEqual({ ok: true, state: initialState, mods: [] });
   });
 
   it("explains missing, damaged and too new saves", async () => {

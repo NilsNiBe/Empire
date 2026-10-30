@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import type { GameState } from "@empire/engine";
+import type { GameRules, GameState, Mod } from "@empire/engine";
+import { ModsPanel } from "./ModsPanel";
 import { defaultSaveName, newSlotId, restoreGame, storeGame } from "../game/saves";
 import type { Platform, SaveSlotInfo } from "../platform";
 
@@ -9,14 +10,19 @@ type Props = {
   scenarioId: string;
   /** Changes whenever saves were written elsewhere (e.g. autosave), to refresh the list. */
   savesVersion: number;
-  onLoad: (state: GameState) => void;
+  /** Mods of the running game, saved along with it. */
+  mods: readonly Mod[];
+  onLoad: (state: GameState, mods: readonly Mod[]) => void;
+  onStartWithMods: (mods: readonly Mod[]) => void;
+  baseRules: GameRules;
   onNewGame: (blueIsAi: boolean) => void;
   onSetAi: (playerId: string, ai: boolean) => void;
 };
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
 
-export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, onNewGame, onSetAi }: Props) {
+export function SavePanel(props: Props) {
+  const { platform, state, scenarioId, savesVersion, mods, onLoad, onNewGame, onSetAi } = props;
   const [slots, setSlots] = useState<SaveSlotInfo[]>([]);
   const [name, setName] = useState("");
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -35,7 +41,7 @@ export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, o
         id: newSlotId(),
         name: name.trim() || defaultSaveName(state),
         autosave: false,
-      });
+      }, new Date(), mods);
       setName("");
       setMessage({ kind: "ok", text: `Saved "${info.name}".` });
       refresh();
@@ -47,7 +53,7 @@ export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, o
   const load = async (slot: SaveSlotInfo) => {
     const result = await restoreGame(platform.saves, slot.id);
     if (result.ok) {
-      onLoad(result.state);
+      onLoad(result.state, result.mods);
       setMessage({ kind: "ok", text: `Loaded "${slot.name}".` });
     } else {
       setMessage({ kind: "error", text: result.message });
@@ -131,6 +137,7 @@ export function SavePanel({ platform, state, scenarioId, savesVersion, onLoad, o
           {confirming === "new-hotseat" ? "Discard game?" : "New hotseat game"}
         </button>
       </div>
+      <ModsPanel baseRules={props.baseRules} activeMods={mods} onStart={props.onStartWithMods} />
     </details>
   );
 }

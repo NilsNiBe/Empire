@@ -66,8 +66,12 @@ const scenarioStart = loadScenario(
 );
 
 /** A fresh game: Red is always human; Blue is the AI unless both play at one screen (hotseat). */
-export function newGame(blueIsAi: boolean): GameState {
-  return setController(scenarioStart, "p2", blueIsAi ? "ai" : "human");
+export function newGame(blueIsAi: boolean, gameRules: GameRules = rules): GameState {
+  const start =
+    gameRules === rules
+      ? scenarioStart
+      : loadScenario(twinRiversScenario as unknown as ScenarioDefinition, twinRiversMap as unknown as MapDefinition, gameRules);
+  return setController(start, "p2", blueIsAi ? "ai" : "human");
 }
 
 export const initialState = newGame(true);

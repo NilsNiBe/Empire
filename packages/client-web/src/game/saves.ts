@@ -5,6 +5,7 @@ import {
   SAVE_FORMAT_VERSION,
   type GameState,
   type LoadResult,
+  type Mod,
 } from "@empire/engine";
 import type { SaveSlotInfo, SaveStorage } from "../platform";
 
@@ -27,20 +28,25 @@ export async function storeGame(
   scenarioId: string,
   slot: SlotSpec,
   now: Date = new Date(),
+  mods: readonly Mod[] = [],
 ): Promise<SaveSlotInfo> {
   const savedAt = now.toISOString();
   const info: SaveSlotInfo = { ...slot, savedAt, turn: state.turn, currentPlayerName: currentPlayerName(state) };
-  await storage.save(info, serializeSaveGame(createSaveGame(state, scenarioId, savedAt)));
+  await storage.save(info, serializeSaveGame(createSaveGame(state, scenarioId, savedAt, mods)));
   return info;
 }
 
-export type RestoreResult = { readonly ok: true; readonly state: GameState } | { readonly ok: false; readonly message: string };
+export type RestoreResult =
+  | { readonly ok: true; readonly state: GameState; readonly mods: readonly Mod[] }
+  | { readonly ok: false; readonly message: string };
 
 export async function restoreGame(storage: SaveStorage, id: string): Promise<RestoreResult> {
   const data = await storage.load(id);
   if (data === null) return { ok: false, message: "This save no longer exists." };
   const result = parseSaveGame(data);
-  return result.ok ? { ok: true, state: result.save.state } : { ok: false, message: describeLoadProblem(result) };
+  return result.ok
+    ? { ok: true, state: result.save.state, mods: result.save.mods ?? [] }
+    : { ok: false, message: describeLoadProblem(result) };
 }
 
 export function describeLoadProblem(result: Extract<LoadResult, { ok: false }>): string {

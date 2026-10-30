@@ -55,6 +55,12 @@ Nothing ever depends on `client-web`.
    unchanged, and verify against the JSON golden scenarios
    (initial state + actions + seed -> expected state) that the TS engine also passes.
 
+## Mods
+
+`packages/data/mods/*.json` are partial rule sets (`{ id, name, rules }`). `applyMods` merges them
+into the base rules: lists of objects with an `id` are merged by id, other values replaced. A
+save game stores its mods in full, so it always reloads with the rules it was played with.
+
 ## Golden scenarios
 
 `packages/data/golden/*.json` record complete games: `scenarioId`, `aiPlayers`

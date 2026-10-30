@@ -1,3 +1,4 @@
+import type { Mod } from "./mods";
 import type { GameState } from "./state";
 import { ENGINE_VERSION } from "./version";
 
@@ -17,6 +18,8 @@ export type SaveGame = {
   /** ISO 8601 timestamp, supplied by the caller (the engine has no clock). */
   readonly savedAt: string;
   readonly scenarioId: string;
+  /** Mods the game was started with, in full, so a save always loads with the same rules. */
+  readonly mods?: readonly Mod[];
   readonly state: GameState;
 };
 
@@ -91,8 +94,14 @@ function mapRecord(value: unknown, update: (entry: Record<string, unknown>) => R
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, isRecord(v) ? update(v) : v]));
 }
 
-export function createSaveGame(state: GameState, scenarioId: string, savedAt: string): SaveGame {
-  return { formatVersion: SAVE_FORMAT_VERSION, engineVersion: ENGINE_VERSION, savedAt, scenarioId, state };
+export function createSaveGame(
+  state: GameState,
+  scenarioId: string,
+  savedAt: string,
+  mods: readonly Mod[] = [],
+): SaveGame {
+  const base = { formatVersion: SAVE_FORMAT_VERSION, engineVersion: ENGINE_VERSION, savedAt, scenarioId };
+  return mods.length > 0 ? { ...base, mods, state } : { ...base, state };
 }
 
 export function serializeSaveGame(save: SaveGame): string {
