@@ -1,6 +1,6 @@
 # @empire/data
 
-Language-neutral game data: terrain, unit types, city, combat, technology, supply, economy, stability, resource, government, wonder, civilization and diplomacy rules, example mods (`mods/`), maps, scenarios and golden test scenarios (`golden/`, see ARCHITECTURE.md).
+Language-neutral game data: terrain, unit types, city, combat, technology, supply, economy, stability, resource, government, wonder, civilization, diplomacy, climate and event rules, example mods (`mods/`), maps, scenarios and golden test scenarios (`golden/`, see ARCHITECTURE.md).
 
 Rules:
 

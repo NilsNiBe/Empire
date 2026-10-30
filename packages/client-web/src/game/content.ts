@@ -16,6 +16,8 @@ import governmentRules from "@empire/data/governments.json";
 import wonderRules from "@empire/data/wonders.json";
 import civilizationRules from "@empire/data/civilizations.json";
 import diplomacyRules from "@empire/data/diplomacy.json";
+import climateRules from "@empire/data/climate.json";
+import eventRules from "@empire/data/events.json";
 import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
@@ -40,6 +42,8 @@ export const rules: GameRules = {
   wonders: wonderRules,
   civilizations: civilizationRules,
   diplomacy: diplomacyRules,
+  climate: climateRules,
+  events: eventRules,
 };
 
 export const terrainById: Readonly<Record<string, TerrainDisplay>> = Object.fromEntries(

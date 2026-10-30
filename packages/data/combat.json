@@ -14,6 +14,7 @@
     "infantry": { "armor": 70 },
     "mounted": { "armor": 60, "artillery": 125 },
     "artillery": { "infantry": 120, "armor": 75 },
-    "armor": { "infantry": 110, "artillery": 120 }
+    "armor": { "infantry": 110, "artillery": 120, "antitank": 80 },
+    "antitank": { "armor": 160 }
   }
 }

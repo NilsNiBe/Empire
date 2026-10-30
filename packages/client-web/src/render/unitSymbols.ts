@@ -99,6 +99,16 @@ export function unitSymbolShapes(typeId: string, x: number, y: number, w: number
         },
       ];
     }
+    case "anti_tank":
+      // Inverted V: the NATO anti-tank sign.
+      return [{ kind: "line", points: [{ x: ix, y: iy + ih }, { x: cx, y: iy }, { x: ix + iw, y: iy + ih }] }];
+    case "mechanized_infantry":
+      // Infantry cross inside the armor ring.
+      return [
+        { kind: "ring", cx, cy, rx: iw / 2, ry: ih / 2 },
+        { kind: "line", points: [{ x: cx - iw * 0.3, y: cy - ih * 0.3 }, { x: cx + iw * 0.3, y: cy + ih * 0.3 }] },
+        { kind: "line", points: [{ x: cx + iw * 0.3, y: cy - ih * 0.3 }, { x: cx - iw * 0.3, y: cy + ih * 0.3 }] },
+      ];
     default:
       return [];
   }

@@ -1,4 +1,4 @@
-import { getResource, getTechnology, getUnitType, getWonder, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
+import { getHistoricalEvent, getResource, getTechnology, getUnitType, getWonder, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
 import { describeCombat } from "./combatText";
 
 /**
@@ -65,6 +65,10 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${cityName(before, event.cityId)} completed the wonder ${getWonder(rules, event.wonderId)?.name ?? event.wonderId}.`;
     case "wonderLost":
       return `${cityName(before, event.cityId)} stops building ${getWonder(rules, event.wonderId)?.name ?? event.wonderId}: it was completed elsewhere.`;
+    case "historicalEvent": {
+      const historical = getHistoricalEvent(rules, event.eventId);
+      return `Historical event: ${historical?.name ?? event.eventId}. ${historical?.description ?? ""} (until turn ${event.untilTurn})`;
+    }
     case "techResearched":
       return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
     case "playerDefeated":

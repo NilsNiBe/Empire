@@ -1,0 +1,8 @@
+{
+  "events": [
+    { "id": "industrial_boom", "name": "Industrial Boom", "description": "Factories run day and night.", "chancePercent": 10, "durationTurns": 4, "effects": [{ "kind": "cityProduction", "amount": 1 }] },
+    { "id": "epidemic", "name": "Epidemic", "description": "Disease spreads through the armies and towns.", "chancePercent": 8, "durationTurns": 3, "effects": [{ "kind": "healing", "amount": -1 }, { "kind": "stability", "amount": -5 }] },
+    { "id": "gold_rush", "name": "Gold Rush", "description": "New deposits fill the treasuries.", "chancePercent": 8, "durationTurns": 3, "effects": [{ "kind": "cityIncome", "amount": 2 }] },
+    { "id": "enlightenment", "name": "Age of Enlightenment", "description": "Scholars exchange ideas across borders.", "chancePercent": 6, "durationTurns": 5, "effects": [{ "kind": "cityResearch", "amount": 1 }] }
+  ]
+}

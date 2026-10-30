@@ -45,6 +45,7 @@ import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type 
 import { checkRailMove, railMove, type RailRejection } from "./rail";
 import { runCityLife, type CityLifeEvent } from "./stability";
 import { chooseProduction } from "./ai";
+import { rollEvents, type WorldEvent } from "./world";
 import {
   answer,
   checkAnswer,
@@ -108,6 +109,7 @@ export type GameEvent =
   | GoldChangedEvent
   | ProjectEvent
   | CivicsEvent
+  | WorldEvent
   | DiplomacyEvent
   | CityLifeEvent
   | PlayerDefeatedEvent
@@ -381,8 +383,10 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
   } while (isDefeated(state, state.players[nextIndex]!.id));
   const next = state.players[nextIndex]!;
 
-  // Supply and healing are settled once per full round (design doc 8.5).
-  const settled = wrapped ? applySupply(state, rules) : state;
+  // Supply and healing are settled once per full round (design doc 8.5); then new historical events may start.
+  const supplied = wrapped ? applySupply(state, rules) : state;
+  const world = wrapped ? rollEvents(supplied, rules, state.turn + 1) : { state: supplied, events: [] };
+  const settled = world.state;
   const units: Record<string, Unit> = {};
   for (const unit of Object.values(settled.units)) {
     const movesLeft = unit.ownerId === next.id ? getUnitType(rules.units, unit.typeId).movementPoints : unit.movesLeft;
@@ -406,7 +410,7 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
   const research = runResearch(governed, rules, next.id);
   return {
     state: research.state,
-    events: [...life.events, ...income.events, ...projects.events, ...production.events, ...research.events],
+    events: [...world.events, ...life.events, ...income.events, ...projects.events, ...production.events, ...research.events],
   };
 }
 

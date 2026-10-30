@@ -1,5 +1,7 @@
 import {
   accessibleResources,
+  activeEvents,
+  currentSeason,
   availableTechs,
   civilizationOf,
   getResource,
@@ -56,6 +58,7 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
   const researchIdle =
     researchOf(state, state.currentPlayerId).current === null && availableTechs(state, rules, state.currentPlayerId).length > 0;
   const civilization = civilizationOf(state, rules, state.currentPlayerId);
+  const events = activeEvents(state, rules);
   const gold = treasury(state, state.currentPlayerId);
   const resources = [...accessibleResources(state, rules, state.currentPlayerId)].sort();
   const net = playerBudget(state, rules, state.currentPlayerId).net;
@@ -75,6 +78,10 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
         <div className="turn-player">
           <span className="swatch" style={{ background: playerColors[state.currentPlayerId] }} />
           {player?.name ?? state.currentPlayerId}
+        </div>
+        <div className="muted">
+          {currentSeason(state, rules).name}
+          {events.length > 0 && ` · ${events.map((e) => e.name).join(", ")}`}
         </div>
         {civilization && (
           <div className="muted">

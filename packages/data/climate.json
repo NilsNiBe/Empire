@@ -1,0 +1,9 @@
+{
+  "seasonLength": 4,
+  "seasons": [
+    { "id": "summer", "name": "Summer", "effects": [] },
+    { "id": "autumn", "name": "Autumn", "effects": [{ "kind": "cityIncome", "amount": 1 }] },
+    { "id": "winter", "name": "Winter", "effects": [{ "kind": "supplyRange", "amount": -1 }, { "kind": "healing", "amount": -1 }] },
+    { "id": "spring", "name": "Spring", "effects": [{ "kind": "cityProduction", "amount": 1 }] }
+  ]
+}

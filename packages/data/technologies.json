@@ -1,7 +1,7 @@
 {
   "epochs": ["Industrial Age", "Mechanized Age", "Modern Age"],
   "technologies": [
-    { "id": "ballistics", "name": "Ballistics", "epoch": 1, "cost": 16, "requires": [], "unlocks": ["artillery"] },
+    { "id": "ballistics", "name": "Ballistics", "epoch": 1, "cost": 16, "requires": [], "unlocks": ["artillery", "anti_tank"] },
     { "id": "railway_engineering", "name": "Railway Engineering", "epoch": 1, "cost": 18, "requires": [], "unlocks": [], "effects": [{ "kind": "railCapacity", "amount": 6 }] },
     { "id": "banking", "name": "Banking", "epoch": 1, "cost": 20, "requires": [], "unlocks": [], "effects": [{ "kind": "cityIncome", "amount": 1 }] },
     { "id": "logistics", "name": "Logistics", "epoch": 1, "cost": 22, "requires": [], "unlocks": [], "effects": [{ "kind": "supplyRange", "amount": 1 }] },
@@ -11,7 +11,7 @@
     { "id": "administration", "name": "Public Administration", "epoch": 2, "cost": 30, "requires": ["banking"], "unlocks": [], "effects": [{ "kind": "adminStep", "amount": 2 }] },
     { "id": "radio", "name": "Radio", "epoch": 3, "cost": 40, "requires": ["logistics"], "unlocks": [], "effects": [{ "kind": "sight", "amount": 1 }] },
     { "id": "mass_media", "name": "Mass Media", "epoch": 3, "cost": 40, "requires": ["administration"], "unlocks": [], "effects": [{ "kind": "stability", "amount": 5 }] },
-    { "id": "combined_arms", "name": "Combined Arms", "epoch": 3, "cost": 45, "requires": ["heavy_armor", "logistics"], "unlocks": [], "effects": [{ "kind": "healing", "amount": 1 }] },
+    { "id": "combined_arms", "name": "Combined Arms", "epoch": 3, "cost": 45, "requires": ["heavy_armor", "logistics"], "unlocks": ["mechanized_infantry"], "effects": [{ "kind": "healing", "amount": 1 }] },
     { "id": "rocketry", "name": "Rocketry", "epoch": 3, "cost": 60, "requires": ["radio", "industrialization"], "unlocks": [], "effects": [{ "kind": "cityResearch", "amount": 1 }] },
     { "id": "space_program", "name": "Space Program", "epoch": 3, "cost": 90, "requires": ["rocketry", "mass_media"], "unlocks": [] }
   ]

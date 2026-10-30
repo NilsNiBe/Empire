@@ -9,6 +9,7 @@ import type { CivilizationRules, GovernmentRules, WonderRules } from "./civics";
 import type { DiplomacyRules, Proposal, Relation } from "./diplomacy";
 import type { ResourceRules } from "./resources";
 import type { VictoryCondition } from "./victory";
+import type { ActiveEvent, ClimateRules, EventRules } from "./world";
 import type { StabilityRules } from "./stability";
 import type { SupplyRules } from "./supply";
 import type { PlayerResearch, TechnologyRules } from "./technology";
@@ -64,6 +65,9 @@ export type GameState = {
   readonly wonders: Readonly<Record<string, { readonly cityId: string }>>;
   /** Relations by relationKey (diplomacy.ts); missing pairs are at war. */
   readonly diplomacy: Readonly<Record<string, Relation>>;
+  /** Historical events in force (world.ts) and all that have happened. */
+  readonly activeEvents: readonly ActiveEvent[];
+  readonly pastEventIds: readonly string[];
   /** Treaty proposals waiting for an answer. */
   readonly proposals: readonly Proposal[];
   /** Gold per player id (economy.ts). */
@@ -93,12 +97,14 @@ export type GameRules = {
   readonly wonders: WonderRules;
   readonly civilizations: CivilizationRules;
   readonly diplomacy: DiplomacyRules;
+  readonly climate: ClimateRules;
+  readonly events: EventRules;
 };
 
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, diplomacy: {}, proposals: [], projects: {}, nextProjectId: 1, defeatedPlayerIds: [], winnerId: null, victoryCondition: null };
+  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, diplomacy: {}, proposals: [], activeEvents: [], pastEventIds: [], projects: {}, nextProjectId: 1, defeatedPlayerIds: [], winnerId: null, victoryCondition: null };
 }
 
 /** Units on a hex in stable order (by creation). */

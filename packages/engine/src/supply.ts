@@ -157,7 +157,7 @@ export function applySupply(state: GameState, rules: GameRules): GameState {
       const inOwnCity = Object.values(state.cities).some((c) => c.ownerId === unit.ownerId && hexKey(c.hex) === hexKey(unit.hex));
       const heal =
         supply.status === "full"
-          ? (inOwnCity ? rules.supply.cityHealPerRound : rules.supply.healPerRound) + effectTotal(state, rules, player.id, "healing")
+          ? Math.max(0, (inOwnCity ? rules.supply.cityHealPerRound : rules.supply.healPerRound) + effectTotal(state, rules, player.id, "healing"))
           : 0;
       units[unitId] = { ...unit, supply: supply.status, currentHp: Math.min(maxHp, unit.currentHp + heal) };
     }
