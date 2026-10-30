@@ -1,4 +1,5 @@
 import { hexDistance, type Hex } from "./hex";
+import { atWar } from "./diplomacy";
 import { fortificationPercent, type FortificationRules } from "./fortification";
 import { getTile } from "./map";
 import { canSee, lineOfSightBlocker } from "./vision";
@@ -59,13 +60,13 @@ export type AttackPreview = {
 };
 
 export type BombardRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "cannot-bombard" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "cannot-bombard" | "at-peace" }
   | { readonly ok: false; readonly reason: "out-of-range"; readonly distance: number; readonly range: number }
   | { readonly ok: false; readonly reason: "moved-this-turn" | "not-visible" }
   | { readonly ok: false; readonly reason: "no-line-of-sight"; readonly blockedAt: Hex };
 
 export type AttackRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "not-adjacent" | "cannot-attack" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "not-adjacent" | "cannot-attack" | "at-peace" }
   | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number };
 
 function factor(kind: FactorKind, multiplier: number): Factor {
@@ -151,6 +152,7 @@ export function checkAttack(state: GameState, rules: GameRules, attackerId: stri
   const target = state.units[targetId];
   if (!attacker || !target) return { ok: false, reason: "unknown-unit" };
   if (attacker.ownerId === target.ownerId) return { ok: false, reason: "not-enemy" };
+  if (!atWar(state, attacker.ownerId, target.ownerId)) return { ok: false, reason: "at-peace" };
   if (hexDistance(attacker.hex, target.hex) !== 1) return { ok: false, reason: "not-adjacent" };
   if (getUnitType(rules.units, attacker.typeId).attack <= 0) return { ok: false, reason: "cannot-attack" };
   const needed = rules.combat.minMovesToAttack;
@@ -180,6 +182,7 @@ export function checkBombard(state: GameState, rules: GameRules, attackerId: str
   const target = state.units[targetId];
   if (!attacker || !target) return { ok: false, reason: "unknown-unit" };
   if (attacker.ownerId === target.ownerId) return { ok: false, reason: "not-enemy" };
+  if (!atWar(state, attacker.ownerId, target.ownerId)) return { ok: false, reason: "at-peace" };
   const type = getUnitType(rules.units, attacker.typeId);
   if (!type.rangedAttack) return { ok: false, reason: "cannot-bombard" };
   const distance = hexDistance(attacker.hex, target.hex);
@@ -278,7 +281,7 @@ export function planGroupAttack(
   if (units.some((u) => !u)) return { ok: false, reason: "unknown-unit" };
   const ownerId = units[0]!.ownerId;
   if (units.some((u) => u!.ownerId !== ownerId)) return { ok: false, reason: "mixed-owners" };
-  const enemies = unitsAt(state, h).filter((u) => u.ownerId !== ownerId);
+  const enemies = unitsAt(state, h).filter((u) => atWar(state, u.ownerId, ownerId));
   if (enemies.length === 0) return { ok: false, reason: "no-enemy" };
 
   const ranged: GroupStrike[] = [];
@@ -300,7 +303,7 @@ export function autoTarget(state: GameState, rules: GameRules, attackerId: strin
   if (!attacker) return null;
   let best: { unit: Unit; resistance: number } | null = null;
   for (const unit of unitsAt(state, h)) {
-    if (unit.ownerId === attacker.ownerId) continue;
+    if (!atWar(state, unit.ownerId, attacker.ownerId)) continue;
     const resistance = effectiveDefense(state, rules, unit).total / classModifier(rules, attacker, unit);
     if (!best || resistance < best.resistance) best = { unit, resistance };
   }

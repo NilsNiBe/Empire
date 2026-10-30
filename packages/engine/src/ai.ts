@@ -24,6 +24,7 @@ import {
   governmentOf,
   type Government,
 } from "./civics";
+import { atWar, checkDeclareWar, checkPropose, relation } from "./diplomacy";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
 import { missingResources } from "./resources";
@@ -47,6 +48,7 @@ import { getUnitType, type Unit, type UnitType } from "./units";
  */
 export function nextAiAction(state: GameState, rules: GameRules): Action {
   return (
+    diplomacyAction(state, rules) ??
     researchAction(state, rules) ??
     productionAction(state, rules) ??
     economyAction(state, rules) ??
@@ -73,6 +75,47 @@ function researchAction(state: GameState, rules: GameRules): Action | null {
   return best ? { type: "setResearch", techId: best.id } : null;
 }
 
+/** Military strength: attack + defense of every combat unit, scaled by its health. */
+function strength(state: GameState, rules: GameRules, playerId: string): number {
+  return Object.values(state.units)
+    .filter((u) => u.ownerId === playerId)
+    .reduce((sum, u) => {
+      const type = getUnitType(rules.units, u.typeId);
+      return type.attack > 0 ? sum + ((type.attack + type.defense) * u.currentHp) / type.maxHp : sum;
+    }, 0);
+}
+
+/**
+ * Answers proposals (partnerships always, peace when weaker), offers peace when
+ * clearly losing, a partnership in peace, and declares war when much stronger.
+ */
+function diplomacyAction(state: GameState, rules: GameRules): Action | null {
+  const me = state.currentPlayerId;
+  const ratio = (other: string) => strength(state, rules, me) / Math.max(1, strength(state, rules, other));
+  const incoming = state.proposals.find((p) => p.toPlayerId === me);
+  if (incoming) {
+    const accept = incoming.treaty === "partnership" || ratio(incoming.fromPlayerId) < PEACE_ACCEPT_RATIO;
+    return { type: "answerTreaty", fromPlayerId: incoming.fromPlayerId, treaty: incoming.treaty, accept };
+  }
+  for (const other of state.players.filter((p) => p.id !== me && !state.defeatedPlayerIds.includes(p.id))) {
+    const rel = relation(state, me, other.id);
+    if (rel.status === "war" && ratio(other.id) < PEACE_OFFER_RATIO && !checkPropose(state, other.id, "peace")) {
+      return { type: "proposeTreaty", toPlayerId: other.id, treaty: "peace" };
+    }
+    if (rel.status === "peace" && ratio(other.id) > WAR_RATIO && !checkDeclareWar(state, rules, other.id)) {
+      return { type: "declareWar", onPlayerId: other.id };
+    }
+    if (rel.status === "peace" && !rel.partnership && !checkPropose(state, other.id, "partnership")) {
+      return { type: "proposeTreaty", toPlayerId: other.id, treaty: "partnership" };
+    }
+  }
+  return null;
+}
+
+/** Strength ratios (own / other) that drive diplomacy. */
+const PEACE_ACCEPT_RATIO = 0.9;
+const PEACE_OFFER_RATIO = 0.6;
+const WAR_RATIO = 1.6;
 /** First turn in which the AI considers wonders. */
 const WONDER_FROM_TURN = 6;
 /** Gold kept back for emergencies. */
@@ -252,7 +295,7 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
   const reachable = moveTargets(state, rules, unit.id);
   const undefended = reachable.find(({ hex }) => {
     const city = cityAt(state, hex);
-    return city !== undefined && city.ownerId !== me;
+    return city !== undefined && atWar(state, city.ownerId, me);
   });
   if (undefended) return { type: "moveUnit", unitId: unit.id, to: undefended.hex };
 
@@ -272,7 +315,7 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
   );
   if (reinforce) return { type: "moveUnit", unitId: unit.id, to: reinforce.hex };
 
-  const targets = Object.values(state.cities).filter((c) => c.ownerId !== me);
+  const targets = Object.values(state.cities).filter((c) => atWar(state, c.ownerId, me));
   // A capital counts as two hexes closer: it decides the game.
   const target = minBy(targets, (c) => hexDistance(c.hex, unit.hex) - (c.capital ? 2 : 0));
   return target ? moveTowards(state, rules, unit, target.hex) : null;
@@ -330,7 +373,7 @@ function bestShelling(state: GameState, rules: GameRules, unit: Unit): Action | 
   const targets = hexesInRange(unit.hex, type.range).filter(
     (h) =>
       fortificationLevel(state, h) > 0 &&
-      unitsAt(state, h).some((u) => u.ownerId !== unit.ownerId) &&
+      unitsAt(state, h).some((u) => atWar(state, u.ownerId, unit.ownerId)) &&
       !checkShell(state, rules, unit.id, h),
   );
   const target = maxBy(targets, (h) => fortificationLevel(state, h));

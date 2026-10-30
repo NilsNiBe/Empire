@@ -1,6 +1,7 @@
 import { hexDistance, hexKey, type Hex } from "./hex";
+import { atWar } from "./diplomacy";
 import { getTile } from "./map";
-import type { GameRules, GameState } from "./state";
+import { unitsAt, type GameRules, type GameState } from "./state";
 import { getUnitType } from "./units";
 import { canSee, lineOfSightBlocker } from "./vision";
 
@@ -26,7 +27,7 @@ export type HoldRejection =
   | { readonly ok: false; readonly reason: "moved-this-turn" };
 
 export type ShellRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-bombard" | "not-fortified" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-bombard" | "not-fortified" | "at-peace" }
   | { readonly ok: false; readonly reason: "out-of-range"; readonly distance: number; readonly range: number }
   | { readonly ok: false; readonly reason: "moved-this-turn" | "not-visible" }
   | { readonly ok: false; readonly reason: "no-line-of-sight"; readonly blockedAt: Hex };
@@ -102,6 +103,9 @@ export function checkShell(state: GameState, rules: GameRules, unitId: string, h
   const type = getUnitType(rules.units, unit.typeId);
   if (!type.rangedAttack) return { ok: false, reason: "cannot-bombard" };
   if (!getTile(state.map, h) || fortificationLevel(state, h) === 0) return { ok: false, reason: "not-fortified" };
+  if (unitsAt(state, h).some((u) => u.ownerId !== unit.ownerId && !atWar(state, u.ownerId, unit.ownerId))) {
+    return { ok: false, reason: "at-peace" };
+  }
   const distance = hexDistance(unit.hex, h);
   if (distance > type.range) return { ok: false, reason: "out-of-range", distance, range: type.range };
   if (unit.movesLeft < type.movementPoints) return { ok: false, reason: "moved-this-turn" };

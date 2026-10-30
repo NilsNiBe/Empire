@@ -45,6 +45,17 @@ import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type 
 import { checkRailMove, railMove, type RailRejection } from "./rail";
 import { runCityLife, type CityLifeEvent } from "./stability";
 import { chooseProduction } from "./ai";
+import {
+  answer,
+  checkAnswer,
+  checkDeclareWar,
+  checkPropose,
+  declareWar,
+  propose,
+  type DiplomacyEvent,
+  type DiplomacyRejection,
+  type Treaty,
+} from "./diplomacy";
 import { checkSetGovernment, setGovernment, type CivicsEvent, type GovernmentRejection } from "./civics";
 import { cancelProject, runProjects, startRailProject, type ProjectEvent, type ProjectRejection } from "./infrastructure";
 import { nextRandom } from "./rng";
@@ -79,6 +90,9 @@ export type Action =
   | { readonly type: "cancelProject"; readonly projectId: string }
   | { readonly type: "setResearch"; readonly techId: string | null }
   | { readonly type: "setGovernment"; readonly governmentId: string }
+  | { readonly type: "proposeTreaty"; readonly toPlayerId: string; readonly treaty: Treaty }
+  | { readonly type: "answerTreaty"; readonly fromPlayerId: string; readonly treaty: Treaty; readonly accept: boolean }
+  | { readonly type: "declareWar"; readonly onPlayerId: string }
   | { readonly type: "endTurn" };
 
 /** What happened as a result of an action; plain data for logs and UI messages. */
@@ -94,6 +108,7 @@ export type GameEvent =
   | GoldChangedEvent
   | ProjectEvent
   | CivicsEvent
+  | DiplomacyEvent
   | CityLifeEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
@@ -127,7 +142,8 @@ export type ActionRejection =
   | EconomyRejection
   | ProjectRejection
   | GovernmentRejection
-  | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
+  | DiplomacyRejection
+  | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" | "at-peace" };
 
 export type ActionResult =
   | { readonly ok: true; readonly state: GameState; readonly events: readonly GameEvent[] }
@@ -139,7 +155,7 @@ export function applyAction(state: GameState, rules: GameRules, action: Action):
   const result = applyRules(state, rules, action);
   if (!result.ok) return result;
   const capitalsLost = result.events.flatMap((e) => (e.type === "cityCaptured" && e.capital ? [e.previousOwnerId] : []));
-  const victory = applyVictoryRules(state, result.state, state.currentPlayerId, capitalsLost);
+  const victory = applyVictoryRules(rules, state, result.state, state.currentPlayerId, capitalsLost);
   return { ok: true, state: victory.state, events: [...result.events, ...victory.events] };
 }
 
@@ -260,6 +276,21 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const result = cancelProject(state, action.projectId);
       return "reason" in result ? reject(result) : { ok: true, state: result.state, events: [] };
     }
+    case "proposeTreaty": {
+      const rejection = checkPropose(state, action.toPlayerId, action.treaty);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...propose(state, action.toPlayerId, action.treaty) };
+    }
+    case "answerTreaty": {
+      const rejection = checkAnswer(state, action.fromPlayerId, action.treaty);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...answer(state, action.fromPlayerId, action.treaty, action.accept) };
+    }
+    case "declareWar": {
+      const rejection = checkDeclareWar(state, rules, action.onPlayerId);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...declareWar(state, action.onPlayerId) };
+    }
     case "setGovernment": {
       const rejection = checkSetGovernment(state, rules, action.governmentId);
       if (rejection) return reject(rejection);
@@ -358,8 +389,10 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     units[unit.id] = { ...unit, movesLeft };
   }
 
+  // Proposals expire when their author's turn comes round again unanswered.
   const passed: GameState = {
     ...settled,
+    proposals: settled.proposals.filter((p) => p.fromPlayerId !== next.id),
     units,
     currentPlayerId: next.id,
     turn: wrapped ? state.turn + 1 : state.turn,

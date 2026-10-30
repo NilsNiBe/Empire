@@ -1,6 +1,7 @@
 import { effectTotal } from "./effects";
 import { hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { edgeKey } from "./map";
+import { isPeaceCity } from "./movement";
 import { canFit, unitsAt, type GameRules, type GameState } from "./state";
 import { getUnitType } from "./units";
 
@@ -16,7 +17,7 @@ export type RailRejection =
   | { readonly ok: false; readonly reason: "rail-capacity"; readonly needed: number; readonly left: number }
   | { readonly ok: false; readonly reason: "enemy-occupied"; readonly occupantOwnerId: string }
   | { readonly ok: false; readonly reason: "no-space"; readonly needed: number; readonly free: number }
-  | { readonly ok: false; readonly reason: "off-map" };
+  | { readonly ok: false; readonly reason: "off-map" | "at-peace" };
 
 export function hasRail(state: GameState, h: Hex): boolean {
   return hexNeighbors(h).some((n) => state.map.railEdges[edgeKey(h, n)]);
@@ -56,6 +57,7 @@ export function checkRailMove(state: GameState, rules: GameRules, unitId: string
   const type = getUnitType(rules.units, unit.typeId);
   if (unit.movesLeft < type.movementPoints) return { ok: false, reason: "moved-this-turn" };
   if (hexKey(unit.hex) === hexKey(to)) return { ok: false, reason: "same-hex" };
+  if (isPeaceCity(state, unit.ownerId, to)) return { ok: false, reason: "at-peace" };
   if (!railNetworkFrom(state, unit.ownerId, unit.hex).has(hexKey(to))) {
     const enemy = unitsAt(state, to).find((u) => u.ownerId !== unit.ownerId);
     return enemy ? { ok: false, reason: "enemy-occupied", occupantOwnerId: enemy.ownerId } : { ok: false, reason: "rail-unreachable" };

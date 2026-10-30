@@ -6,7 +6,9 @@ import type { EconomyRules } from "./economy";
 import type { HexKey } from "./hex";
 import type { RailProject } from "./infrastructure";
 import type { CivilizationRules, GovernmentRules, WonderRules } from "./civics";
+import type { DiplomacyRules, Proposal, Relation } from "./diplomacy";
 import type { ResourceRules } from "./resources";
+import type { VictoryCondition } from "./victory";
 import type { StabilityRules } from "./stability";
 import type { SupplyRules } from "./supply";
 import type { PlayerResearch, TechnologyRules } from "./technology";
@@ -60,14 +62,20 @@ export type GameState = {
   readonly governments: Readonly<Record<string, string>>;
   /** Built wonders by id, with the city that holds them. */
   readonly wonders: Readonly<Record<string, { readonly cityId: string }>>;
+  /** Relations by relationKey (diplomacy.ts); missing pairs are at war. */
+  readonly diplomacy: Readonly<Record<string, Relation>>;
+  /** Treaty proposals waiting for an answer. */
+  readonly proposals: readonly Proposal[];
   /** Gold per player id (economy.ts). */
   readonly treasury: Readonly<Record<string, number>>;
   /** Research per player id (technology.ts); missing players have researched nothing. */
   readonly research: Readonly<Record<string, PlayerResearch>>;
   /** Players out of the game (victory.ts); their turns are skipped. */
   readonly defeatedPlayerIds: readonly string[];
-  /** Set once a single player is left; no further actions are accepted. */
+  /** Set once the game is decided; no further actions are accepted. */
   readonly winnerId: string | null;
+  /** How the game was won (victory.ts). */
+  readonly victoryCondition: VictoryCondition | null;
 };
 
 /** Static rule data loaded from packages/data. Not part of the saved state. */
@@ -84,12 +92,13 @@ export type GameRules = {
   readonly governments: GovernmentRules;
   readonly wonders: WonderRules;
   readonly civilizations: CivilizationRules;
+  readonly diplomacy: DiplomacyRules;
 };
 
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, projects: {}, nextProjectId: 1, defeatedPlayerIds: [], winnerId: null };
+  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, diplomacy: {}, proposals: [], projects: {}, nextProjectId: 1, defeatedPlayerIds: [], winnerId: null, victoryCondition: null };
 }
 
 /** Units on a hex in stable order (by creation). */

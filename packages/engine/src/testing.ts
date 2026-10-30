@@ -10,6 +10,7 @@ import resourceRules from "@empire/data/resources.json";
 import governmentRules from "@empire/data/governments.json";
 import wonderRules from "@empire/data/wonders.json";
 import civilizationRules from "@empire/data/civilizations.json";
+import diplomacyRules from "@empire/data/diplomacy.json";
 import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
@@ -29,4 +30,5 @@ export const testRules: GameRules = {
   governments: governmentRules,
   wonders: wonderRules,
   civilizations: civilizationRules,
+  diplomacy: diplomacyRules,
 };

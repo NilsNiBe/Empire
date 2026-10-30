@@ -1,4 +1,5 @@
 import { hexEquals, hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
+import { atWar } from "./diplomacy";
 import { getTile, hasRiverBetween } from "./map";
 import { canFit, unitsAt, usedSpace, type GameRules, type GameState } from "./state";
 import { getUnitType, type Unit } from "./units";
@@ -14,7 +15,7 @@ import { getUnitType, type Unit } from "./units";
 
 export type MovePlan =
   | { readonly ok: true; readonly path: readonly Hex[]; readonly cost: number }
-  | { readonly ok: false; readonly reason: "unknown-unit" | "off-map" | "same-hex" | "unreachable" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "off-map" | "same-hex" | "unreachable" | "at-peace" }
   | { readonly ok: false; readonly reason: "too-far"; readonly cost: number; readonly movesLeft: number }
   | { readonly ok: false; readonly reason: "enemy-occupied"; readonly occupantOwnerId: string }
   | { readonly ok: false; readonly reason: "no-space"; readonly needed: number; readonly free: number };
@@ -77,12 +78,19 @@ function buildPath(nodes: Map<HexKey, PathNode>, target: HexKey): Hex[] {
   return path.reverse();
 }
 
+/** Cities of players at peace with `playerId` may be passed through but not entered (diplomacy.ts). */
+export function isPeaceCity(state: GameState, playerId: string, h: Hex): boolean {
+  const city = Object.values(state.cities).find((c) => hexEquals(c.hex, h));
+  return city !== undefined && city.ownerId !== playerId && !atWar(state, city.ownerId, playerId);
+}
+
 /** Checks a move and returns the cheapest path, or the reason it is not allowed. */
 export function planMove(state: GameState, rules: GameRules, unitId: string, to: Hex): MovePlan {
   const unit = state.units[unitId];
   if (!unit) return { ok: false, reason: "unknown-unit" };
   if (!getTile(state.map, to)) return { ok: false, reason: "off-map" };
   if (hexEquals(unit.hex, to)) return { ok: false, reason: "same-hex" };
+  if (isPeaceCity(state, unit.ownerId, to)) return { ok: false, reason: "at-peace" };
 
   const fit = canFit(state, rules, unit.typeId, unit.ownerId, to);
   if (!fit.ok) {
@@ -112,7 +120,7 @@ export type BlockedUnit = { readonly unitId: string; readonly problem: UnitMoveP
 
 export type GroupMovePlan =
   | { readonly ok: true; readonly moves: readonly UnitMove[] }
-  | { readonly ok: false; readonly reason: "empty-group" | "mixed-owners" | "unknown-unit" | "off-map" | "same-hex" }
+  | { readonly ok: false; readonly reason: "empty-group" | "mixed-owners" | "unknown-unit" | "off-map" | "same-hex" | "at-peace" }
   | { readonly ok: false; readonly reason: "enemy-occupied"; readonly occupantOwnerId: string }
   /** Every unit that cannot reach the destination, so the UI can name all of them. */
   | { readonly ok: false; readonly reason: "units-blocked"; readonly blocked: readonly BlockedUnit[] }
@@ -135,6 +143,7 @@ export function planGroupMove(state: GameState, rules: GameRules, unitIds: reado
   const ownerId = units[0]!.ownerId;
   if (units.some((u) => u.ownerId !== ownerId)) return { ok: false, reason: "mixed-owners" };
   if (!getTile(state.map, to)) return { ok: false, reason: "off-map" };
+  if (isPeaceCity(state, ownerId, to)) return { ok: false, reason: "at-peace" };
 
   const enemy = unitsAt(state, to).find((u) => u.ownerId !== ownerId);
   if (enemy) return { ok: false, reason: "enemy-occupied", occupantOwnerId: enemy.ownerId };
@@ -175,7 +184,9 @@ export function moveTargets(state: GameState, rules: GameRules, unitId: string):
   const result: { hex: Hex; cost: number }[] = [];
   for (const [key, node] of findPaths(state, rules, unit, unit.movesLeft)) {
     const h = parseHexKey(key);
-    if (node.cost > 0 && canFit(state, rules, unit.typeId, unit.ownerId, h).ok) result.push({ hex: h, cost: node.cost });
+    if (node.cost > 0 && canFit(state, rules, unit.typeId, unit.ownerId, h).ok && !isPeaceCity(state, unit.ownerId, h)) {
+      result.push({ hex: h, cost: node.cost });
+    }
   }
   return result;
 }

@@ -31,7 +31,7 @@ describe("victory by capturing the enemy capital (design doc 10.8)", () => {
     expect(result.events).toEqual([
       { type: "cityCaptured", cityId: "c3", capital: true, previousOwnerId: "p2", newOwnerId: "p1" },
       { type: "playerDefeated", playerId: "p2", byPlayerId: "p1", cause: "capital-lost" },
-      { type: "gameWon", winnerId: "p1" },
+      { type: "gameWon", winnerId: "p1", condition: "conquest" },
     ]);
     const state = result.state;
     expect(state).toMatchObject({ winnerId: "p1", defeatedPlayerIds: ["p2"] });

@@ -5,6 +5,7 @@ import { canFit, placeUnit, type GameRules, type GameState } from "./state";
 import { missingResources } from "./resources";
 import { cityStability } from "./stability";
 import { getWonder, type CivicsEvent } from "./civics";
+import { atWar } from "./diplomacy";
 import { canBuildUnit, knowsTech, requiredTech } from "./technology";
 import { getUnitType, RuleError } from "./units";
 
@@ -137,7 +138,7 @@ export function captureCity(
   h: Hex,
 ): { readonly state: GameState; readonly events: readonly CityCapturedEvent[] } {
   const city = cityAt(state, h);
-  if (!city || city.ownerId === playerId) return { state, events: [] };
+  if (!city || !atWar(state, city.ownerId, playerId)) return { state, events: [] };
   const event: CityCapturedEvent = {
     type: "cityCaptured",
     cityId: city.id,

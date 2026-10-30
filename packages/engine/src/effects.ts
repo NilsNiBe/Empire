@@ -1,4 +1,5 @@
 import { civilizationOf, governmentOf, wondersOf } from "./civics";
+import { partnershipCount } from "./diplomacy";
 import type { GameRules, GameState } from "./state";
 
 /**
@@ -20,7 +21,7 @@ export type EffectKind =
 
 export type Effect = { readonly kind: string; readonly amount: number };
 
-export type EffectSource = "technology" | "government" | "wonder" | "civilization";
+export type EffectSource = "technology" | "government" | "wonder" | "civilization" | "treaty";
 
 export type EffectPart = { readonly source: EffectSource; readonly name: string; readonly amount: number };
 
@@ -36,6 +37,9 @@ export function effectParts(state: GameState, rules: GameRules, playerId: string
   ];
   const civilization = civilizationOf(state, rules, playerId);
   if (civilization) holders.push({ source: "civilization", name: civilization.name, effects: civilization.effects });
+  for (let i = 0; i < partnershipCount(state, playerId); i++) {
+    holders.push({ source: "treaty", name: "Research partnership", effects: rules.diplomacy.partnershipEffects });
+  }
   return holders.flatMap((h) =>
     h.effects.filter((e) => e.kind === kind).map((e) => ({ source: h.source, name: h.name, amount: e.amount })),
   );

@@ -22,6 +22,7 @@ import resourceRules from "@empire/data/resources.json";
 import governmentRules from "@empire/data/governments.json";
 import wonderRules from "@empire/data/wonders.json";
 import civilizationRules from "@empire/data/civilizations.json";
+import diplomacyRules from "@empire/data/diplomacy.json";
 import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
@@ -54,6 +55,7 @@ const rules: GameRules = {
   governments: governmentRules,
   wonders: wonderRules,
   civilizations: civilizationRules,
+  diplomacy: diplomacyRules,
 };
 const SCENARIOS: Record<string, () => GameState> = {
   "test-scenario": () =>
@@ -133,6 +135,21 @@ const CASES: readonly GoldenCase[] = [
       { type: "startRailProject", fromCityId: "c1", toCityId: "c5" },
       { type: "setGovernor", cityId: "c2", on: true },
       ...rounds(6),
+    ],
+  },
+  {
+    name: "diplomacy",
+    description: "Peace is proposed and accepted, a research partnership follows, and war is declared once the peace has lasted.",
+    actions: [
+      { type: "proposeTreaty", toPlayerId: "p2", treaty: "peace" },
+      END,
+      { type: "answerTreaty", fromPlayerId: "p1", treaty: "peace", accept: true },
+      { type: "proposeTreaty", toPlayerId: "p1", treaty: "partnership" },
+      END,
+      { type: "answerTreaty", fromPlayerId: "p2", treaty: "partnership", accept: true },
+      ...rounds(5),
+      { type: "declareWar", onPlayerId: "p2" },
+      END,
     ],
   },
   {

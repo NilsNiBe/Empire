@@ -122,6 +122,26 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "This government is already in place.";
     case "wonder-built":
       return "This wonder has already been built.";
+    case "at-peace":
+      return "You are at peace with this player.";
+    case "unknown-player":
+      return "This player is no longer in the game.";
+    case "same-player":
+      return "That is you.";
+    case "already-at-peace":
+      return "You are already at peace.";
+    case "already-at-war":
+      return "You are already at war.";
+    case "needs-peace":
+      return "Only possible in peacetime.";
+    case "already-partners":
+      return "You are already research partners.";
+    case "no-proposal":
+      return "There is no such proposal.";
+    case "proposal-pending":
+      return "This proposal is still waiting for an answer.";
+    case "peace-too-recent":
+      return `The peace is too recent: wait ${rejection.turnsLeft} more ${rejection.turnsLeft === 1 ? "turn" : "turns"}.`;
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

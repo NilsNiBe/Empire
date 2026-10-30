@@ -1,4 +1,4 @@
-import type { GameState } from "./state";
+import type { GameRules, GameState } from "./state";
 import type { Unit } from "./units";
 
 /**
@@ -15,7 +15,10 @@ export type PlayerDefeatedEvent = {
   readonly cause: "capital-lost" | "eliminated";
 };
 
-export type GameWonEvent = { readonly type: "gameWon"; readonly winnerId: string };
+/** Conquest (last player standing), science (victory technology) or culture (culture points). */
+export type VictoryCondition = "conquest" | "science" | "culture";
+
+export type GameWonEvent = { readonly type: "gameWon"; readonly winnerId: string; readonly condition: VictoryCondition };
 
 export function isDefeated(state: GameState, playerId: string): boolean {
   return state.defeatedPlayerIds.includes(playerId);
@@ -36,6 +39,7 @@ function ownsSomething(state: GameState, playerId: string): boolean {
  * other cities go to the acting player.
  */
 export function applyVictoryRules(
+  rules: GameRules,
   before: GameState,
   state: GameState,
   actingPlayerId: string,
@@ -66,8 +70,29 @@ export function applyVictoryRules(
   const standing = next.players.filter((p) => !isDefeated(next, p.id));
   if (next.winnerId === null && standing.length === 1) {
     const winnerId = standing[0]!.id;
-    next = { ...next, winnerId };
-    events.push({ type: "gameWon", winnerId });
+    next = { ...next, winnerId, victoryCondition: "conquest" };
+    events.push({ type: "gameWon", winnerId, condition: "conquest" });
+  }
+  // Peaceful victories (design doc 10.8), checked in player order.
+  for (const player of standing) {
+    if (next.winnerId !== null) break;
+    const condition = peacefulVictory(next, rules, player.id);
+    if (condition) {
+      next = { ...next, winnerId: player.id, victoryCondition: condition };
+      events.push({ type: "gameWon", winnerId: player.id, condition });
+    }
   }
   return { state: next, events };
+}
+
+export function cultureTotal(state: GameState, playerId: string): number {
+  return Object.values(state.cities)
+    .filter((c) => c.ownerId === playerId)
+    .reduce((sum, c) => sum + c.culture, 0);
+}
+
+function peacefulVictory(state: GameState, rules: GameRules, playerId: string): VictoryCondition | null {
+  if (state.research[playerId]?.known.includes(rules.diplomacy.scienceVictoryTech)) return "science";
+  if (cultureTotal(state, playerId) >= rules.diplomacy.cultureVictoryPoints) return "culture";
+  return null;
 }

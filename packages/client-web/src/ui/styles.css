@@ -463,3 +463,13 @@ ul.combat-log li + li {
 .supply-none {
   color: #ff8a80;
 }
+
+.relation,
+.proposal {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.proposal p {
+  margin: 0;
+}

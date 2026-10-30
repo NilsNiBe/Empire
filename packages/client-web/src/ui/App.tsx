@@ -37,6 +37,7 @@ import { AttackPanel } from "./AttackPanel";
 import { CityPanel } from "./CityPanel";
 import { FoundCityPanel } from "./FoundCityPanel";
 import { GameCanvas } from "./GameCanvas";
+import { DiplomacyPanel } from "./DiplomacyPanel";
 import { GovernmentPanel } from "./GovernmentPanel";
 import { GroupAttackPanel } from "./GroupAttackPanel";
 import { GroupPanel } from "./GroupPanel";
@@ -342,6 +343,9 @@ export function App() {
           <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
         )}
         {state.winnerId === null && !aiToMove && <ProjectsPanel state={state} rules={rules} onAction={runAction} />}
+        {state.winnerId === null && !aiToMove && (
+          <DiplomacyPanel state={state} rules={rules} playerColors={mapDisplay.playerColors} onAction={runAction} />
+        )}
         {state.winnerId === null && !aiToMove && (
           <GovernmentPanel state={state} rules={rules} onAdopt={(governmentId) => runAction({ type: "setGovernment", governmentId })} />
         )}

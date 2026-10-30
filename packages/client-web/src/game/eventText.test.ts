@@ -16,6 +16,8 @@ describe("describeEvent", () => {
   it("announces defeat and victory", () => {
     const defeated = { type: "playerDefeated", playerId: "p2", byPlayerId: "p1", cause: "capital-lost" } as const;
     expect(describeEvent(defeated, initialState, rules)).toBe("Blue lost the capital and is defeated.");
-    expect(describeEvent({ type: "gameWon", winnerId: "p1" }, initialState, rules)).toBe("Red wins the game!");
+    expect(describeEvent({ type: "gameWon", winnerId: "p1", condition: "conquest" }, initialState, rules)).toBe(
+      "Red wins the game by conquest!",
+    );
   });
 });

@@ -72,7 +72,13 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
         ? `${playerName(before, event.playerId)} lost the capital and is defeated.`
         : `${playerName(before, event.playerId)} has no cities or units left and is defeated.`;
     case "gameWon":
-      return `${playerName(before, event.winnerId)} wins the game!`;
+      return `${playerName(before, event.winnerId)} wins the game by ${event.condition}!`;
+    case "treatyProposed":
+      return `${playerName(before, event.fromPlayerId)} offers ${playerName(before, event.toPlayerId)} ${event.treaty === "peace" ? "peace" : "a research partnership"}.`;
+    case "treatyAnswered":
+      return `${playerName(before, event.toPlayerId)} ${event.accepted ? "accepts" : "declines"} ${event.treaty === "peace" ? "peace" : "the research partnership"}.`;
+    case "warDeclared":
+      return `${playerName(before, event.byPlayerId)} declares war on ${playerName(before, event.onPlayerId)}!`;
   }
 }
 

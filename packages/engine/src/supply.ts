@@ -1,3 +1,4 @@
+import { atWar } from "./diplomacy";
 import { effectTotal } from "./effects";
 import { hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { stepCost } from "./movement";
@@ -190,7 +191,7 @@ export function buildDepot(state: GameState, unitId: string): { state: GameState
 /** An enemy unit ending its move on a depot destroys it. */
 export function destroyDepot(state: GameState, playerId: string, h: Hex): { state: GameState; events: DepotEvent[] } {
   const owner = state.depots[hexKey(h)];
-  if (!owner || owner === playerId) return { state, events: [] };
+  if (!owner || !atWar(state, owner, playerId)) return { state, events: [] };
   const depots = { ...state.depots };
   delete depots[hexKey(h)];
   return { state: { ...state, depots }, events: [{ type: "depotDestroyed", hex: h, ownerId: owner }] };

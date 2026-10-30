@@ -12,6 +12,7 @@
     { "id": "radio", "name": "Radio", "epoch": 3, "cost": 40, "requires": ["logistics"], "unlocks": [], "effects": [{ "kind": "sight", "amount": 1 }] },
     { "id": "mass_media", "name": "Mass Media", "epoch": 3, "cost": 40, "requires": ["administration"], "unlocks": [], "effects": [{ "kind": "stability", "amount": 5 }] },
     { "id": "combined_arms", "name": "Combined Arms", "epoch": 3, "cost": 45, "requires": ["heavy_armor", "logistics"], "unlocks": [], "effects": [{ "kind": "healing", "amount": 1 }] },
-    { "id": "rocketry", "name": "Rocketry", "epoch": 3, "cost": 60, "requires": ["radio", "industrialization"], "unlocks": [], "effects": [{ "kind": "cityResearch", "amount": 1 }] }
+    { "id": "rocketry", "name": "Rocketry", "epoch": 3, "cost": 60, "requires": ["radio", "industrialization"], "unlocks": [], "effects": [{ "kind": "cityResearch", "amount": 1 }] },
+    { "id": "space_program", "name": "Space Program", "epoch": 3, "cost": 90, "requires": ["rocketry", "mass_media"], "unlocks": [] }
   ]
 }
