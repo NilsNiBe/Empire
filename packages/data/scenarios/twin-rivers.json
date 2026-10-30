@@ -1,0 +1,270 @@
+{
+  "id": "twin-rivers",
+  "name": "Twin Rivers",
+  "mapId": "twin-rivers",
+  "seed": 20261030,
+  "players": [
+    {
+      "id": "p1",
+      "name": "Red",
+      "color": "#c0392b",
+      "civilizationId": "ardenians"
+    },
+    {
+      "id": "p2",
+      "name": "Blue",
+      "color": "#2e6fd1",
+      "civilizationId": "valerians"
+    }
+  ],
+  "cities": [
+    {
+      "id": "c1",
+      "name": "Redhold",
+      "ownerId": "p1",
+      "at": [
+        2,
+        1
+      ],
+      "capital": true
+    },
+    {
+      "id": "c2",
+      "name": "Westford",
+      "ownerId": "p1",
+      "at": [
+        5,
+        4
+      ]
+    },
+    {
+      "id": "c3",
+      "name": "Bluecrest",
+      "ownerId": "p2",
+      "at": [
+        17,
+        8
+      ],
+      "capital": true
+    },
+    {
+      "id": "c4",
+      "name": "Eastmere",
+      "ownerId": "p2",
+      "at": [
+        14,
+        5
+      ]
+    }
+  ],
+  "fortifications": [
+    {
+      "at": [
+        2,
+        1
+      ],
+      "level": 1
+    },
+    {
+      "at": [
+        17,
+        8
+      ],
+      "level": 1
+    }
+  ],
+  "units": [
+    {
+      "ownerId": "p1",
+      "typeId": "infantry",
+      "at": [
+        2,
+        1
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "infantry",
+      "at": [
+        17,
+        8
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "infantry",
+      "at": [
+        2,
+        1
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "infantry",
+      "at": [
+        17,
+        8
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "tank",
+      "at": [
+        3,
+        1
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "tank",
+      "at": [
+        16,
+        8
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "artillery",
+      "at": [
+        3,
+        1
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "artillery",
+      "at": [
+        16,
+        8
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "cavalry",
+      "at": [
+        3,
+        2
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "cavalry",
+      "at": [
+        16,
+        7
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "cavalry",
+      "at": [
+        3,
+        2
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "cavalry",
+      "at": [
+        16,
+        7
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "infantry",
+      "at": [
+        4,
+        3
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "infantry",
+      "at": [
+        15,
+        6
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "infantry",
+      "at": [
+        4,
+        3
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "infantry",
+      "at": [
+        15,
+        6
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "pioneers",
+      "at": [
+        4,
+        3
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "pioneers",
+      "at": [
+        15,
+        6
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "infantry",
+      "at": [
+        5,
+        4
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "infantry",
+      "at": [
+        14,
+        5
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "infantry",
+      "at": [
+        5,
+        4
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "infantry",
+      "at": [
+        14,
+        5
+      ]
+    },
+    {
+      "ownerId": "p1",
+      "typeId": "settlers",
+      "at": [
+        1,
+        2
+      ]
+    },
+    {
+      "ownerId": "p2",
+      "typeId": "settlers",
+      "at": [
+        18,
+        7
+      ]
+    }
+  ]
+}

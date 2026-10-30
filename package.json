@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -p packages/engine && tsc -p packages/client-web && tsc -p tests",
     "screenshot": "node scripts/screenshot.mjs",
-    "golden:update": "vitest run tests/golden.test.ts --mode update"
+    "golden:update": "vitest run tests/golden.test.ts --mode update",
+    "balance": "vitest run tests/balance.test.ts --mode balance"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",

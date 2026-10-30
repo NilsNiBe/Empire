@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import testMap from "@empire/data/maps/test-map.json";
 import testScenario from "@empire/data/scenarios/test-scenario.json";
-import { offsetToHex } from "./hex";
-import type { MapDefinition } from "./map";
+import twinRiversMap from "@empire/data/maps/twin-rivers.json";
+import twinRiversScenario from "@empire/data/scenarios/twin-rivers.json";
+import { hexToOffset, offsetToHex } from "./hex";
+import { getTile, hasRiverBetween, parseEdgeKey, type MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import { usedSpace } from "./state";
 import { testRules } from "./testing";
@@ -46,5 +48,28 @@ describe("loadScenario", () => {
   it("rejects duplicate player ids", () => {
     const dup = { ...scenario, players: [scenario.players[0]!, scenario.players[0]!] };
     expect(() => loadScenario(dup, mapDef, rules)).toThrow(/Duplicate player/);
+  });
+});
+
+describe("Twin Rivers (balanced default scenario)", () => {
+  const twinMap = twinRiversMap as unknown as MapDefinition;
+  const state = loadScenario(twinRiversScenario as unknown as ScenarioDefinition, twinMap, rules);
+  const mirror = (col: number, row: number) => offsetToHex({ col: twinMap.width - 1 - col, row: twinMap.height - 1 - row });
+
+  it("is point-symmetric in terrain, rivers and resources", () => {
+    for (const tile of state.map.tiles) {
+      const { col, row } = hexToOffset(tile.hex);
+      expect(getTile(state.map, mirror(col, row))?.terrainId).toBe(tile.terrainId);
+    }
+    for (const key of Object.keys(state.map.riverEdges)) {
+      const [a, b] = parseEdgeKey(key).map((h) => hexToOffset(h));
+      expect(hasRiverBetween(state.map, mirror(a!.col, a!.row), mirror(b!.col, b!.row))).toBe(true);
+    }
+    const kinds = (p: string) =>
+      Object.values(state.units)
+        .filter((u) => u.ownerId === p)
+        .map((u) => u.typeId)
+        .sort();
+    expect(kinds("p1")).toEqual(kinds("p2"));
   });
 });

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { offsetToHex, unitsAt } from "@empire/engine";
-import { initialState, rules } from "../game/content";
+import { loadScenario, offsetToHex, unitsAt, type MapDefinition, type ScenarioDefinition } from "@empire/engine";
+import testMap from "@empire/data/maps/test-map.json";
+import testScenario from "@empire/data/scenarios/test-scenario.json";
+import { rules } from "../game/content";
+
+/** The capacity test scenario has the crowded stacks these tests need. */
+const initialState = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
 import { layoutHexUnits, unitAtPoint } from "./hexUnits";
 import { hexCorners, hexToPixel } from "./layout";
 

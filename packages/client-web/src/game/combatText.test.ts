@@ -18,7 +18,7 @@ describe("describeCombat", () => {
       initialState,
       rules,
     );
-    expect(text).toBe("Infantry attacked Heavy Tank for 4 damage, target destroyed, no counterattack.");
+    expect(text).toBe("Infantry attacked Tank for 4 damage, target destroyed, no counterattack.");
   });
 });
 

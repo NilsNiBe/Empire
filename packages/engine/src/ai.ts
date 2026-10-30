@@ -77,12 +77,7 @@ function researchAction(state: GameState, rules: GameRules): Action | null {
 
 /** Military strength: attack + defense of every combat unit, scaled by its health. */
 function strength(state: GameState, rules: GameRules, playerId: string): number {
-  return Object.values(state.units)
-    .filter((u) => u.ownerId === playerId)
-    .reduce((sum, u) => {
-      const type = getUnitType(rules.units, u.typeId);
-      return type.attack > 0 ? sum + ((type.attack + type.defense) * u.currentHp) / type.maxHp : sum;
-    }, 0);
+  return strengthNear(state, rules, playerId, { q: 0, r: 0 }, Infinity);
 }
 
 /**
@@ -112,6 +107,20 @@ function diplomacyAction(state: GameState, rules: GameRules): Action | null {
   return null;
 }
 
+/** Military strength of a player within `distance` of `h`. */
+function strengthNear(state: GameState, rules: GameRules, playerId: string, h: Hex, distance: number): number {
+  return Object.values(state.units)
+    .filter((u) => u.ownerId === playerId && hexDistance(u.hex, h) <= distance)
+    .reduce((sum, u) => {
+      const type = getUnitType(rules.units, u.typeId);
+      return type.attack > 0 ? sum + ((type.attack + type.defense) * u.currentHp) / type.maxHp : sum;
+    }, 0);
+}
+
+/** Distance from an enemy city where the AI gathers its army before attacking. */
+const STAGING_DISTANCE = 3;
+/** Needed ratio of gathered strength to the defenders of the city before advancing. */
+const ATTACK_SUPERIORITY = 1.3;
 /** Strength ratios (own / other) that drive diplomacy. */
 const PEACE_ACCEPT_RATIO = 0.9;
 const PEACE_OFFER_RATIO = 0.6;
@@ -318,7 +327,14 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
   const targets = Object.values(state.cities).filter((c) => atWar(state, c.ownerId, me));
   // A capital counts as two hexes closer: it decides the game.
   const target = minBy(targets, (c) => hexDistance(c.hex, unit.hex) - (c.capital ? 2 : 0));
-  return target ? moveTowards(state, rules, unit, target.hex) : null;
+  if (!target) return null;
+  // Gather at the staging distance until the army near the target clearly outweighs its defenders.
+  const gathered = strengthNear(state, rules, me, target.hex, STAGING_DISTANCE + 1);
+  const defenders = strengthNear(state, rules, target.ownerId, target.hex, 2);
+  if (hexDistance(unit.hex, target.hex) <= STAGING_DISTANCE && gathered < defenders * ATTACK_SUPERIORITY) {
+    return holdOrStay(state, rules, unit);
+  }
+  return moveTowards(state, rules, unit, target.hex);
 }
 
 /** Best melee attack on a neighbor or bombardment in range, if the expected result is worth it. */

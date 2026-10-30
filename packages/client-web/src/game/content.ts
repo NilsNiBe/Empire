@@ -20,13 +20,22 @@ import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
 import unitRules from "@empire/data/units.json";
-import testMap from "@empire/data/maps/test-map.json";
-import testScenario from "@empire/data/scenarios/test-scenario.json";
+import twinRiversMap from "@empire/data/maps/twin-rivers.json";
+import twinRiversScenario from "@empire/data/scenarios/twin-rivers.json";
 
 /** Terrain rules plus client-only display fields from terrain.json. */
 export type TerrainDisplay = TerrainType & { readonly color: string };
 
-export const rules: GameRules = { terrain: terrainRules, units: unitRules, combat: combatRules, cities: cityRules, technologies: technologyRules, supply: supplyRules, economy: economyRules, stability: stabilityRules, resources: resourceRules,
+export const rules: GameRules = {
+  terrain: terrainRules,
+  units: unitRules,
+  combat: combatRules,
+  cities: cityRules,
+  technologies: technologyRules,
+  supply: supplyRules,
+  economy: economyRules,
+  stability: stabilityRules,
+  resources: resourceRules,
   governments: governmentRules,
   wonders: wonderRules,
   civilizations: civilizationRules,
@@ -42,14 +51,19 @@ export const riverCrossingExtraCost = terrainRules.riverCrossingExtraCost;
 /** Display-only colors, read from the same JSON files the engine uses. */
 export const mapDisplay = {
   terrainColors: Object.fromEntries(terrainRules.terrains.map((t) => [t.id, t.color])),
-  playerColors: Object.fromEntries(testScenario.players.map((p) => [p.id, p.color])),
+  playerColors: Object.fromEntries(twinRiversScenario.players.map((p) => [p.id, p.color])),
 };
 
 export type MapDisplay = typeof mapDisplay;
 
-export const scenarioId = testScenario.id;
+export const scenarioId = twinRiversScenario.id;
 
-const scenarioStart = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
+/** The balanced, point-symmetric default scenario (scripts/mirror-scenario.mjs). */
+const scenarioStart = loadScenario(
+  twinRiversScenario as unknown as ScenarioDefinition,
+  twinRiversMap as unknown as MapDefinition,
+  rules,
+);
 
 /** A fresh game: Red is always human; Blue is the AI unless both play at one screen (hotseat). */
 export function newGame(blueIsAi: boolean): GameState {
