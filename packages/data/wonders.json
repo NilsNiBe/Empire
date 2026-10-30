@@ -1,0 +1,10 @@
+{
+  "wonderCulturePerTurn": 2,
+  "wonders": [
+    { "id": "national_monument", "name": "National Monument", "cost": 30, "effects": [{ "kind": "stability", "amount": 5 }] },
+    { "id": "great_library", "name": "Great Library", "cost": 40, "effects": [{ "kind": "cityResearch", "amount": 1 }] },
+    { "id": "grand_station", "name": "Grand Central Station", "cost": 40, "requires": "railway_engineering", "effects": [{ "kind": "railCapacity", "amount": 12 }] },
+    { "id": "national_bank", "name": "National Bank", "cost": 45, "requires": "banking", "effects": [{ "kind": "cityIncome", "amount": 1 }] },
+    { "id": "war_academy", "name": "War Academy", "cost": 50, "requires": "logistics", "effects": [{ "kind": "healing", "amount": 1 }, { "kind": "supplyRange", "amount": 1 }] }
+  ]
+}

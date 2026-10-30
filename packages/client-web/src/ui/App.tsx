@@ -37,6 +37,7 @@ import { AttackPanel } from "./AttackPanel";
 import { CityPanel } from "./CityPanel";
 import { FoundCityPanel } from "./FoundCityPanel";
 import { GameCanvas } from "./GameCanvas";
+import { GovernmentPanel } from "./GovernmentPanel";
 import { GroupAttackPanel } from "./GroupAttackPanel";
 import { GroupPanel } from "./GroupPanel";
 import { HandoverScreen } from "./HandoverScreen";
@@ -341,6 +342,9 @@ export function App() {
           <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
         )}
         {state.winnerId === null && !aiToMove && <ProjectsPanel state={state} rules={rules} onAction={runAction} />}
+        {state.winnerId === null && !aiToMove && (
+          <GovernmentPanel state={state} rules={rules} onAdopt={(governmentId) => runAction({ type: "setGovernment", governmentId })} />
+        )}
         <label className="map-option">
           <input type="checkbox" checked={showSupply} onChange={(e) => setShowSupply(e.target.checked)} />
           Show supply network

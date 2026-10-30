@@ -1,6 +1,11 @@
 import { resourceName } from "../game/moveText";
 import { LEVEL_COLORS, STABILITY_SOURCE_LABELS } from "../game/stabilityText";
+import { describeEffect } from "../game/effectText";
 import {
+  availableWonders,
+  getTechnology,
+  getWonder,
+  productionCost,
   buyCost,
   canBuildUnit,
   checkBuy,
@@ -31,7 +36,7 @@ const SOURCE_LABELS = {
   base: "base",
   capital: "capital",
   terrain: "terrain",
-  technology: "technology",
+  effects: "bonuses",
   stability: "stability",
 } as const;
 
@@ -39,7 +44,12 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
   const owner = state.players.find((p) => p.id === city.ownerId);
   const own = city.ownerId === state.currentPlayerId;
   const production = cityProduction(state, rules, city);
-  const current = city.producing ? getUnitType(rules.units, city.producing) : null;
+  const current = city.producing
+    ? { name: getWonder(rules, city.producing)?.name ?? getUnitType(rules.units, city.producing).name, cost: productionCost(rules, city.producing) }
+    : null;
+  const wondersHere = Object.entries(state.wonders)
+    .filter(([, w]) => w.cityId === city.id)
+    .map(([id]) => getWonder(rules, id)?.name ?? id);
   const turns = turnsToComplete(state, rules, city);
   const stability = cityStability(state, rules, city);
   const budget = own ? playerBudget(state, rules, city.ownerId).cities.find((c) => c.cityId === city.id) : undefined;
@@ -79,6 +89,12 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
         </dd>
         <dt>Culture</dt>
         <dd>{city.culture}</dd>
+        {wondersHere.length > 0 && (
+          <>
+            <dt>Wonders</dt>
+            <dd>{wondersHere.join(", ")}</dd>
+          </>
+        )}
         {budget && (
               <>
                 <dt>Gold</dt>
@@ -120,11 +136,12 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
               <div className="progress">
                 <div
                   className="progress-fill"
-                  style={{ width: `${Math.min(100, (100 * city.progress) / current.productionCost)}%` }}
+                  style={{ width: `${Math.min(100, (100 * city.progress) / current.cost)}%` }}
                 />
               </div>
               <p className="muted">
-                {current.name}: {city.progress}/{current.productionCost}, ready in {turns} {turns === 1 ? "turn" : "turns"}
+                {current.name}: {city.progress}/{current.cost}
+                {turns === null ? ", no production" : `, ready in ${turns} ${turns === 1 ? "turn" : "turns"}`}
               </p>
             </>
           ) : (
@@ -163,6 +180,36 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
                 </li>
               );
             })}
+          </ul>
+          <h3>Wonders</h3>
+          <ul className="build-list">
+            {rules.wonders.wonders
+              .filter((w) => !state.wonders[w.id])
+              .map((w) => {
+                const available = availableWonders(state, rules, city.ownerId).some((a) => a.id === w.id);
+                const wonderTurns = Math.max(1, Math.ceil(Math.max(0, w.cost - city.progress) / Math.max(1, production.total)));
+                return (
+                  <li key={w.id}>
+                    <button
+                      type="button"
+                      className={w.id === city.producing ? "build-option active" : "build-option"}
+                      disabled={!available}
+                      title={w.effects.map(describeEffect).join(", ")}
+                      onClick={(e) => {
+                        onSetProduction(city.id, w.id);
+                        e.currentTarget.blur();
+                      }}
+                    >
+                      <span>
+                        {w.name} <span className="muted">· {w.effects.map(describeEffect).join(", ")}</span>
+                      </span>
+                      <span className="muted">
+                        {available ? `${w.cost} · ${wonderTurns} turns` : `needs ${getTechnology(rules, w.requires ?? "")?.name}`}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
           </ul>
           <div className="new-game-row">
             {current && cost > 0 && (

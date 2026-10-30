@@ -1,6 +1,7 @@
 import {
   accessibleResources,
   availableTechs,
+  civilizationOf,
   getResource,
   cityStability,
   playerBudget,
@@ -54,6 +55,7 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
   ).length;
   const researchIdle =
     researchOf(state, state.currentPlayerId).current === null && availableTechs(state, rules, state.currentPlayerId).length > 0;
+  const civilization = civilizationOf(state, rules, state.currentPlayerId);
   const gold = treasury(state, state.currentPlayerId);
   const resources = [...accessibleResources(state, rules, state.currentPlayerId)].sort();
   const net = playerBudget(state, rules, state.currentPlayerId).net;
@@ -74,6 +76,11 @@ export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
           <span className="swatch" style={{ background: playerColors[state.currentPlayerId] }} />
           {player?.name ?? state.currentPlayerId}
         </div>
+        {civilization && (
+          <div className="muted">
+            {civilization.name} · {civilization.trait}
+          </div>
+        )}
         <div className="muted">
           {readyUnits} {readyUnits === 1 ? "unit" : "units"} can still move
         </div>

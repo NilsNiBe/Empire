@@ -1,4 +1,4 @@
-import { getResource, getTechnology, getUnitType, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
+import { getResource, getTechnology, getUnitType, getWonder, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
 import { describeCombat } from "./combatText";
 
 /**
@@ -8,7 +8,9 @@ import { describeCombat } from "./combatText";
 export function visibleEvents(events: readonly GameEvent[], before: GameState, after: GameState): GameEvent[] {
   const isAi = (playerId: string | undefined) => after.players.find((p) => p.id === playerId)?.controller === "ai";
   return events.filter((e) => {
-    if (e.type === "unitProduced" || e.type === "productionBlocked") return !isAi(after.cities[e.cityId]?.ownerId);
+    if (e.type === "unitProduced" || e.type === "productionBlocked" || e.type === "wonderLost") {
+      return !isAi(after.cities[e.cityId]?.ownerId);
+    }
     if (e.type === "techResearched" || e.type === "budget") return !isAi(e.playerId);
     if (e.type === "railBuilt" || e.type === "projectStalled" || e.type === "projectCompleted" || e.type === "projectCancelled") {
       return !isAi(before.projects[e.projectId]?.ownerId);
@@ -59,6 +61,10 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${cityName(before, event.cityId)} threatens to secede (crisis ${event.crisisTurns} of ${event.of}); a garrison would prevent it.`;
     case "cityRevolted":
       return `${cityName(before, event.cityId)} seceded from ${playerName(before, event.fromPlayerId)} to ${playerName(before, event.toPlayerId)}.`;
+    case "wonderBuilt":
+      return `${cityName(before, event.cityId)} completed the wonder ${getWonder(rules, event.wonderId)?.name ?? event.wonderId}.`;
+    case "wonderLost":
+      return `${cityName(before, event.cityId)} stops building ${getWonder(rules, event.wonderId)?.name ?? event.wonderId}: it was completed elsewhere.`;
     case "techResearched":
       return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
     case "playerDefeated":

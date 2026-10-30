@@ -34,21 +34,24 @@ function teleport(state: GameState, unitIds: readonly string[], to: Hex): GameSt
 const ROUND: Action[] = [{ type: "endTurn" }, { type: "endTurn" }];
 
 describe("city production", () => {
-  it("adds base, capital and neighboring terrain", () => {
+  it("adds base, capital, neighboring terrain and effects", () => {
+    // Red are the industrious Ardenians: +1 production per city.
     expect(cityProduction(start, rules, start.cities.c1!)).toEqual({
       parts: [
         { source: "base", amount: 2 },
         { source: "capital", amount: 2 },
+        { source: "effects", amount: 1 },
       ],
-      total: 4,
+      total: 5,
     });
     // Westford has two mountains and two forests around it.
     expect(cityProduction(start, rules, start.cities.c2!)).toEqual({
       parts: [
         { source: "base", amount: 2 },
         { source: "terrain", amount: 4 },
+        { source: "effects", amount: 1 },
       ],
-      total: 6,
+      total: 7,
     });
   });
 
@@ -67,14 +70,14 @@ describe("city production", () => {
     expect(turnsToComplete(state, rules, state.cities.c1!)).toBe(2);
 
     state = play(state, ROUND).state;
-    expect(state.cities.c1!.progress).toBe(4);
+    expect(state.cities.c1!.progress).toBe(5);
     expect(unitsAt(state, REDHOLD)).toEqual([]);
 
     const round2 = play(state, ROUND);
     const produced = unitsAt(round2.state, REDHOLD);
     expect(produced).toMatchObject([{ ownerId: "p1", typeId: "infantry", movesLeft: 3, currentHp: 10 }]);
     expect(round2.events.filter((e) => e.type !== "budget")).toEqual([{ type: "unitProduced", cityId: "c1", unitId: produced[0]!.id, unitTypeId: "infantry" }]);
-    expect(round2.state.cities.c1).toMatchObject({ producing: "infantry", progress: 2 });
+    expect(round2.state.cities.c1).toMatchObject({ producing: "infantry", progress: 4 });
   });
 
   it("does not build during the other player's turn", () => {

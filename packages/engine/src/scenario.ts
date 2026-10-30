@@ -49,7 +49,17 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
     ids.add(p.id);
   }
 
-  const players = def.players.map(({ id, name, controller }) => (controller ? { id, name, controller } : { id, name }));
+  for (const p of def.players) {
+    if (p.civilizationId && !rules.civilizations.civilizations.some((c) => c.id === p.civilizationId)) {
+      throw new RuleError(`Unknown civilization "${p.civilizationId}" for player "${p.id}"`);
+    }
+  }
+  const players = def.players.map(({ id, name, controller, civilizationId }) => ({
+    id,
+    name,
+    ...(civilizationId ? { civilizationId } : {}),
+    ...(controller ? { controller } : {}),
+  }));
   let state = createGameState(loadMap(mapDef, rules.terrain), players, def.seed);
   for (const c of def.cities) {
     state = addCity(state, rules, {

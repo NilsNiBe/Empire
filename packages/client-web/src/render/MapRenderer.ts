@@ -2,6 +2,7 @@ import { Application, Container, Graphics, Text } from "pixi.js";
 import {
   cityStability,
   getTile,
+  productionCost,
   getUnitType,
   hexEquals,
   hexKey,
@@ -320,7 +321,7 @@ export class MapRenderer {
 
       // Production progress, only for the player to move (hotseat: the other side's plans stay hidden).
       if (city.ownerId === this.state.currentPlayerId && city.producing) {
-        const ratio = Math.min(1, city.progress / getUnitType(this.rules.units, city.producing).productionCost);
+        const ratio = Math.min(1, city.progress / productionCost(this.rules, city.producing));
         const barX = center.x - CITY_BAR_WIDTH / 2;
         const barY = center.y + HEX_SIZE - 3;
         marks.rect(barX, barY, CITY_BAR_WIDTH, 3).fill(0x111111);

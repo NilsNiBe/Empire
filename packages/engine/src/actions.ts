@@ -45,6 +45,7 @@ import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type 
 import { checkRailMove, railMove, type RailRejection } from "./rail";
 import { runCityLife, type CityLifeEvent } from "./stability";
 import { chooseProduction } from "./ai";
+import { checkSetGovernment, setGovernment, type CivicsEvent, type GovernmentRejection } from "./civics";
 import { cancelProject, runProjects, startRailProject, type ProjectEvent, type ProjectRejection } from "./infrastructure";
 import { nextRandom } from "./rng";
 import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
@@ -77,6 +78,7 @@ export type Action =
   | { readonly type: "startRailProject"; readonly fromCityId: string; readonly toCityId: string }
   | { readonly type: "cancelProject"; readonly projectId: string }
   | { readonly type: "setResearch"; readonly techId: string | null }
+  | { readonly type: "setGovernment"; readonly governmentId: string }
   | { readonly type: "endTurn" };
 
 /** What happened as a result of an action; plain data for logs and UI messages. */
@@ -91,6 +93,7 @@ export type GameEvent =
   | DepotEvent
   | GoldChangedEvent
   | ProjectEvent
+  | CivicsEvent
   | CityLifeEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
@@ -123,6 +126,7 @@ export type ActionRejection =
   | RailRejection
   | EconomyRejection
   | ProjectRejection
+  | GovernmentRejection
   | { readonly ok: false; readonly reason: "not-your-unit" | "game-over" };
 
 export type ActionResult =
@@ -255,6 +259,11 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
     case "cancelProject": {
       const result = cancelProject(state, action.projectId);
       return "reason" in result ? reject(result) : { ok: true, state: result.state, events: [] };
+    }
+    case "setGovernment": {
+      const rejection = checkSetGovernment(state, rules, action.governmentId);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: setGovernment(state, rules, action.governmentId), events: [] };
     }
     case "setResearch": {
       const rejection = checkSetResearch(state, rules, action.techId);

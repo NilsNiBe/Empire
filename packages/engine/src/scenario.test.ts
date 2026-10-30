@@ -27,7 +27,7 @@ describe("loadScenario", () => {
 
   it("keeps only rule fields of players in the state", () => {
     const state = loadScenario(scenario, mapDef, rules);
-    expect(state.players[0]).toEqual({ id: "p1", name: "Red" });
+    expect(state.players[0]).toEqual({ id: "p1", name: "Red", civilizationId: "ardenians" });
   });
 
   it("rejects a mismatching map and overfilled hexes", () => {

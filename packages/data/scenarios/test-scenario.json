@@ -4,8 +4,8 @@
   "mapId": "test-map",
   "seed": 20261029,
   "players": [
-    { "id": "p1", "name": "Red", "color": "#c0392b" },
-    { "id": "p2", "name": "Blue", "color": "#2e6fd1" }
+    { "id": "p1", "name": "Red", "color": "#c0392b", "civilizationId": "ardenians" },
+    { "id": "p2", "name": "Blue", "color": "#2e6fd1", "civilizationId": "valerians" }
   ],
   "cities": [
     { "id": "c1", "name": "Redhold", "ownerId": "p1", "at": [2, 1], "capital": true },

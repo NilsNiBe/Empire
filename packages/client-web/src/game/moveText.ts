@@ -116,6 +116,12 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "This project no longer exists.";
     case "resource-missing":
       return `Missing resources: ${rejection.missing.map(resourceName).join(", ")}.`;
+    case "unknown-government":
+      return "Unknown government.";
+    case "already-adopted":
+      return "This government is already in place.";
+    case "wonder-built":
+      return "This wonder has already been built.";
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

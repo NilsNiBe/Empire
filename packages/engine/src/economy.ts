@@ -1,9 +1,8 @@
-import type { City } from "./cities";
+import { productionCost, type City } from "./cities";
 import { effectTotal } from "./effects";
 import { hexDistance } from "./hex";
 import { cityStability } from "./stability";
 import type { GameRules, GameState } from "./state";
-import { getUnitType } from "./units";
 
 /**
  * Treasury and administration (design doc 10.1, phase 3). Cities earn gold;
@@ -88,7 +87,7 @@ export function collectIncome(state: GameState, rules: GameRules, playerId: stri
 /** Gold needed to finish the unit a city is building now. */
 export function buyCost(rules: GameRules, city: City): number {
   if (!city.producing) return 0;
-  const missing = Math.max(0, getUnitType(rules.units, city.producing).productionCost - city.progress);
+  const missing = Math.max(0, productionCost(rules, city.producing) - city.progress);
   return missing * rules.economy.goldPerProductionPoint;
 }
 
@@ -107,7 +106,7 @@ export function checkBuy(state: GameState, rules: GameRules, cityId: string): Ec
 export function buy(state: GameState, rules: GameRules, cityId: string): GameState {
   const city = state.cities[cityId]!;
   const cost = buyCost(rules, city);
-  const progress = getUnitType(rules.units, city.producing!).productionCost;
+  const progress = productionCost(rules, city.producing!);
   return {
     ...state,
     cities: { ...state.cities, [cityId]: { ...city, progress } },

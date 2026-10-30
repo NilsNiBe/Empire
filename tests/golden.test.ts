@@ -19,6 +19,9 @@ import cityRules from "@empire/data/cities.json";
 import economyRules from "@empire/data/economy.json";
 import stabilityRules from "@empire/data/stability.json";
 import resourceRules from "@empire/data/resources.json";
+import governmentRules from "@empire/data/governments.json";
+import wonderRules from "@empire/data/wonders.json";
+import civilizationRules from "@empire/data/civilizations.json";
 import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
@@ -48,6 +51,9 @@ const rules: GameRules = {
   economy: economyRules,
   stability: stabilityRules,
   resources: resourceRules,
+  governments: governmentRules,
+  wonders: wonderRules,
+  civilizations: civilizationRules,
 };
 const SCENARIOS: Record<string, () => GameState> = {
   "test-scenario": () =>

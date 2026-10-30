@@ -16,6 +16,14 @@ import { hexDistance, hexEquals, hexesInRange, hexKey, hexNeighbors, type Hex } 
 import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
 import { buyCost, checkBuy, playerBudget, treasury } from "./economy";
 import { planRailProject } from "./infrastructure";
+import {
+  availableWonders,
+  checkSetGovernment,
+  getWonder,
+  governmentChangeCost,
+  governmentOf,
+  type Government,
+} from "./civics";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
 import { missingResources } from "./resources";
@@ -65,6 +73,8 @@ function researchAction(state: GameState, rules: GameRules): Action | null {
   return best ? { type: "setResearch", techId: best.id } : null;
 }
 
+/** First turn in which the AI considers wonders. */
+const WONDER_FROM_TURN = 6;
 /** Gold kept back for emergencies. */
 const GOLD_RESERVE = 10;
 /** Treasury the AI wants before starting a railway project. */
@@ -81,6 +91,10 @@ function economyAction(state: GameState, rules: GameRules): Action | null {
   if (costly) return { type: "setProvinceSeat", cityId: costly.cityId, seat: true };
 
   const gold = treasury(state, me);
+  const government = bestGovernment(state, rules, me);
+  if (government && gold - governmentChangeCost(state, rules, me) >= GOLD_RESERVE) {
+    return { type: "setGovernment", governmentId: government.id };
+  }
   const urgent = ownCities(state, me).find(
     (c) =>
       enemyNear(state, c.hex, me) &&
@@ -103,6 +117,23 @@ function economyAction(state: GameState, rules: GameRules): Action | null {
   return "reason" in plan ? null : { type: "startRailProject", fromCityId: capital.id, toCityId: front.id };
 }
 
+/** A clearly better government the player may adopt, by a rough value of its effects for this empire. */
+function bestGovernment(state: GameState, rules: GameRules, playerId: string): Government | null {
+  const cities = ownCities(state, playerId).length;
+  const weights: Readonly<Record<string, number>> = {
+    cityProduction: 4 * cities,
+    cityIncome: 3 * cities,
+    cityResearch: 2 * cities,
+    stability: 1.5 * cities,
+    adminStep: 2,
+  };
+  const value = (g: Government) => g.effects.reduce((sum, e) => sum + (weights[e.kind] ?? 1) * e.amount, 0);
+  const current = governmentOf(state, rules, playerId);
+  const options = rules.governments.governments.filter((g) => !checkSetGovernment(state, rules, g.id) || g.id === current.id);
+  const best = maxBy(options, value);
+  return best && best.id !== current.id && value(best) > value(current) + 2 ? best : null;
+}
+
 function productionAction(state: GameState, rules: GameRules): Action | null {
   const me = state.currentPlayerId;
   const idle = ownCities(state, me).find((c) => c.producing === null);
@@ -111,7 +142,7 @@ function productionAction(state: GameState, rules: GameRules): Action | null {
 }
 
 /** What the AI (and a city governor) would build in `city` now. */
-export function chooseProduction(state: GameState, rules: GameRules, city: City): UnitType {
+export function chooseProduction(state: GameState, rules: GameRules, city: City): { readonly id: string } {
   const me = city.ownerId;
   const buildable = rules.units.unitTypes.filter(
     (t) => canBuildUnit(state, rules, me, t.id) && missingResources(state, rules, me, t.id).length === 0,
@@ -123,9 +154,15 @@ export function chooseProduction(state: GameState, rules: GameRules, city: City)
   if (militaryAt(state, rules, city.hex, me).length === 0) return fastest;
   const settling =
     Object.values(state.units).some((u) => u.ownerId === me && getUnitType(rules.units, u.typeId).foundsCity) ||
-    ownCities(state, me).some((c) => c.producing !== null && getUnitType(rules.units, c.producing).foundsCity);
+    ownCities(state, me).some((c) => c.producing !== null && rules.units.unitTypes.some((t) => t.id === c.producing && t.foundsCity));
   if (settlers && !settling && ownCities(state, me).length < MAX_CITIES && !enemyNear(state, city.hex, me)) {
     return settlers;
+  }
+  // A safe, garrisoned capital builds wonders once the game is under way.
+  if (city.capital && state.turn >= WONDER_FROM_TURN && !enemyNear(state, city.hex, me)) {
+    const wonder = minBy(availableWonders(state, rules, me), (w) => w.cost);
+    const racing = ownCities(state, me).some((c) => c.producing !== null && getWonder(rules, c.producing) !== undefined);
+    if (wonder && !racing) return wonder;
   }
   const affordable = military.filter((t) => {
     const turns = turnsToComplete(state, rules, { ...city, producing: t.id, progress: 0 }) ?? Infinity;

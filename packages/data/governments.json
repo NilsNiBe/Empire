@@ -1,0 +1,10 @@
+{
+  "startingGovernment": "despotism",
+  "changeCostPerCity": 5,
+  "governments": [
+    { "id": "despotism", "name": "Despotism", "effects": [] },
+    { "id": "monarchy", "name": "Monarchy", "requires": "banking", "effects": [{ "kind": "stability", "amount": 5 }, { "kind": "adminStep", "amount": 1 }] },
+    { "id": "republic", "name": "Republic", "requires": "administration", "effects": [{ "kind": "cityIncome", "amount": 2 }, { "kind": "cityResearch", "amount": 1 }, { "kind": "stability", "amount": -5 }] },
+    { "id": "command_economy", "name": "Command Economy", "requires": "industrialization", "effects": [{ "kind": "cityProduction", "amount": 2 }, { "kind": "cityIncome", "amount": -1 }, { "kind": "stability", "amount": -5 }] }
+  ]
+}

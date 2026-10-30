@@ -5,6 +5,7 @@ import type { CombatRules } from "./combat";
 import type { EconomyRules } from "./economy";
 import type { HexKey } from "./hex";
 import type { RailProject } from "./infrastructure";
+import type { CivilizationRules, GovernmentRules, WonderRules } from "./civics";
 import type { ResourceRules } from "./resources";
 import type { StabilityRules } from "./stability";
 import type { SupplyRules } from "./supply";
@@ -15,6 +16,8 @@ import { getUnitType, RuleError, type Experience, type Unit, type UnitRules } fr
 export type Player = {
   readonly id: string;
   readonly name: string;
+  /** Civilization with its trait and unique units (civics.ts). */
+  readonly civilizationId?: string;
   /** Who plays this side; missing means human (hotseat). The engine itself does not care. */
   readonly controller?: "human" | "ai";
 };
@@ -53,6 +56,10 @@ export type GameState = {
   /** Running infrastructure projects (infrastructure.ts). */
   readonly projects: Readonly<Record<string, RailProject>>;
   readonly nextProjectId: number;
+  /** Government per player id; missing players have the starting government (civics.ts). */
+  readonly governments: Readonly<Record<string, string>>;
+  /** Built wonders by id, with the city that holds them. */
+  readonly wonders: Readonly<Record<string, { readonly cityId: string }>>;
   /** Gold per player id (economy.ts). */
   readonly treasury: Readonly<Record<string, number>>;
   /** Research per player id (technology.ts); missing players have researched nothing. */
@@ -74,12 +81,15 @@ export type GameRules = {
   readonly economy: EconomyRules;
   readonly stability: StabilityRules;
   readonly resources: ResourceRules;
+  readonly governments: GovernmentRules;
+  readonly wonders: WonderRules;
+  readonly civilizations: CivilizationRules;
 };
 
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, projects: {}, nextProjectId: 1, defeatedPlayerIds: [], winnerId: null };
+  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, projects: {}, nextProjectId: 1, defeatedPlayerIds: [], winnerId: null };
 }
 
 /** Units on a hex in stable order (by creation). */

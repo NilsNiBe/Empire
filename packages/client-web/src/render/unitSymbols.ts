@@ -39,6 +39,19 @@ export function unitSymbolShapes(typeId: string, x: number, y: number, w: number
       ];
     case "cavalry":
       return [{ kind: "line", points: [{ x: ix, y: iy + ih }, { x: ix + iw, y: iy }] }];
+    case "hussars":
+      // Cavalry with a second stroke: elite light horse.
+      return [
+        { kind: "line", points: [{ x: ix, y: iy + ih }, { x: ix + iw, y: iy }] },
+        { kind: "line", points: [{ x: ix, y: iy + ih * 0.5 }, { x: ix + iw * 0.5, y: iy }] },
+      ];
+    case "grenadiers":
+      // Infantry cross with a grenade dot.
+      return [
+        { kind: "line", points: [{ x: ix, y: iy }, { x: ix + iw, y: iy + ih }] },
+        { kind: "line", points: [{ x: ix + iw, y: iy }, { x: ix, y: iy + ih }] },
+        { kind: "dot", cx, cy, r: Math.min(w, h) * 0.12 },
+      ];
     case "artillery":
       return [{ kind: "dot", cx, cy, r: Math.min(w, h) * 0.18 }];
     case "tank":

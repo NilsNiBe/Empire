@@ -1,4 +1,6 @@
+import { isUnitForCivilization } from "./civics";
 import { effectTotal, type Effect } from "./effects";
+import { getUnitType } from "./units";
 import type { GameRules, GameState } from "./state";
 
 /** A technology from packages/data/technologies.json. */
@@ -64,6 +66,7 @@ export function requiredTech(rules: GameRules, unitTypeId: string): Technology |
 }
 
 export function canBuildUnit(state: GameState, rules: GameRules, playerId: string, unitTypeId: string): boolean {
+  if (!isUnitForCivilization(state, playerId, getUnitType(rules.units, unitTypeId).uniqueTo)) return false;
   const tech = requiredTech(rules, unitTypeId);
   return tech === null || knowsTech(state, playerId, tech.id);
 }

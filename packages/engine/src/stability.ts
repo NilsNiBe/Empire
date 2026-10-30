@@ -45,6 +45,7 @@ export type StabilityRules = {
 };
 
 export type StabilitySource =
+  | "effects"
   | "base"
   | "capital"
   | "garrison"
@@ -95,7 +96,7 @@ export function cityStability(state: GameState, rules: GameRules, city: City): S
   const luxuries = luxuryCount(state, rules, city.ownerId);
   if (luxuries > 0) parts.push({ source: "luxury", amount: luxuries * rules.resources.luxuryStabilityBonus });
   const bonus = effectTotal(state, rules, city.ownerId, "stability");
-  if (bonus > 0) parts.push({ source: "technology", amount: bonus });
+  if (bonus !== 0) parts.push({ source: "effects", amount: bonus });
   const value = Math.max(0, Math.min(100, parts.reduce((sum, p) => sum + p.amount, 0)));
   return { parts, value, level: levelFor(rules, value) };
 }
@@ -115,9 +116,10 @@ export function runCityLife(state: GameState, rules: GameRules, playerId: string
   for (const city of own) {
     const stability = cityStability(next, rules, city);
     const crisisTurns = isCrisis(rules, stability.level) ? city.crisisTurns + 1 : 0;
+    const wonders = Object.values(next.wonders).filter((w) => w.cityId === city.id).length;
     let updated: City = {
       ...city,
-      culture: city.culture + (city.capital ? s.capitalCulturePerTurn : s.culturePerTurn),
+      culture: city.culture + (city.capital ? s.capitalCulturePerTurn : s.culturePerTurn) + wonders * rules.wonders.wonderCulturePerTurn,
       loyalty: Math.min(100, city.loyalty + s.loyaltyGainPerTurn),
       crisisTurns,
     };

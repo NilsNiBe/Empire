@@ -23,6 +23,8 @@ export type UnitType = {
   readonly productionCost: number;
   /** Strategic resources the owner needs to build this type (resources.ts). */
   readonly requiresResources?: readonly string[];
+  /** Only this civilization may build the type (civics.ts). */
+  readonly uniqueTo?: string;
   /** Pioneers: can build field fortifications. */
   readonly canFortify?: boolean;
   /** Pioneers: can build supply depots. */

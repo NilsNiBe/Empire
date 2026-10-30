@@ -9,6 +9,7 @@
 export * from "./actions";
 export * from "./ai";
 export * from "./cities";
+export * from "./civics";
 export * from "./combat";
 export * from "./economy";
 export * from "./effects";
