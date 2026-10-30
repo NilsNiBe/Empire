@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { GameRules, GameState, Mod } from "@empire/engine";
 import { ModsPanel } from "./ModsPanel";
-import { defaultSaveName, newSlotId, restoreGame, storeGame } from "../game/saves";
+import { defaultSaveName, exportGame, importGame, newSlotId, restoreGame, storeGame } from "../game/saves";
 import type { Platform, SaveSlotInfo } from "../platform";
 
 type Props = {
@@ -136,6 +136,44 @@ export function SavePanel(props: Props) {
         <button type="button" className="secondary-button" onClick={() => newGame(false)}>
           {confirming === "new-hotseat" ? "Discard game?" : "New hotseat game"}
         </button>
+      </div>
+      <div className="mods">
+        <h3>Play by file</h3>
+        <p className="muted">
+          Export the game after your turn and send the file to the other player; they import it and play their turn.
+          Each side sees only its own view.
+        </p>
+        <div className="new-game-row">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              const file = exportGame(state, scenarioId, mods);
+              platform.exportFile(file.name, file.content);
+              setMessage({ kind: "ok", text: `Exported ${file.name}.` });
+            }}
+          >
+            Export save file
+          </button>
+        </div>
+        <input
+          type="file"
+          accept=".json,application/json"
+          aria-label="Import save file"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            void file.text().then((content) => {
+              const result = importGame(content);
+              if (result.ok) {
+                onLoad(result.state, result.mods);
+                setMessage({ kind: "ok", text: `Imported ${file.name}.` });
+              } else {
+                setMessage({ kind: "error", text: result.message });
+              }
+            });
+          }}
+        />
       </div>
       <ModsPanel baseRules={props.baseRules} activeMods={mods} onStart={props.onStartWithMods} />
     </details>

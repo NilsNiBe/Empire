@@ -61,6 +61,15 @@ Nothing ever depends on `client-web`.
 into the base rules: lists of objects with an `id` are merged by id, other values replaced. A
 save game stores its mods in full, so it always reloads with the rules it was played with.
 
+## Multiplayer
+
+Today: hotseat (handover screen) and play by file (export a save game after your turn, the
+other player imports it; fog of war shows each side only its view). Network play would reuse
+the same contract: the server holds the GameState and the rules, clients send Actions as JSON,
+the server runs applyAction and broadcasts each player's viewForPlayer. WEGO (design doc 5.3)
+would collect the Actions of all players first and resolve them in a defined order; that needs
+rules for colliding moves and is not implemented.
+
 ## Golden scenarios
 
 `packages/data/golden/*.json` record complete games: `scenarioId`, `aiPlayers`

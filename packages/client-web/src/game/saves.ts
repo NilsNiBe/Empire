@@ -61,6 +61,28 @@ export function describeLoadProblem(result: Extract<LoadResult, { ok: false }>):
   }
 }
 
+/** A save file to pass to another player (play by file / e-mail). */
+export function exportGame(
+  state: GameState,
+  scenarioId: string,
+  mods: readonly Mod[],
+  now: Date = new Date(),
+): { name: string; content: string } {
+  const player = currentPlayerName(state).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  return {
+    name: `empire-turn-${state.turn}-${player}.json`,
+    content: serializeSaveGame(createSaveGame(state, scenarioId, now.toISOString(), mods)),
+  };
+}
+
+/** Reads a save file exported by exportGame (or any save game JSON). */
+export function importGame(content: string): RestoreResult {
+  const result = parseSaveGame(content);
+  return result.ok
+    ? { ok: true, state: result.save.state, mods: result.save.mods ?? [] }
+    : { ok: false, message: describeLoadProblem(result) };
+}
+
 /** New slot id for a manual save. */
 export function newSlotId(now: Date = new Date()): string {
   return `save-${now.getTime()}`;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMemorySaveStorage } from "../platform/memorySaveStorage";
 import { initialState, scenarioId } from "./content";
-import { AUTOSAVE_ID, defaultSaveName, restoreGame, storeGame } from "./saves";
+import { AUTOSAVE_ID, defaultSaveName, exportGame, importGame, restoreGame, storeGame } from "./saves";
 
 const slot = { id: AUTOSAVE_ID, name: "Autosave", autosave: true };
 
@@ -23,6 +23,15 @@ describe("storeGame / restoreGame", () => {
 
     await storage.save(meta, JSON.stringify({ formatVersion: 99 }));
     expect(await restoreGame(storage, AUTOSAVE_ID)).toMatchObject({ message: expect.stringMatching(/newer version/) });
+  });
+});
+
+describe("play by file", () => {
+  it("exports a save file that imports to the same game", () => {
+    const file = exportGame(initialState, scenarioId, [], new Date("2026-10-30T10:00:00Z"));
+    expect(file.name).toBe("empire-turn-1-red.json");
+    expect(importGame(file.content)).toEqual({ ok: true, state: initialState, mods: [] });
+    expect(importGame("nonsense")).toMatchObject({ ok: false, message: expect.stringMatching(/damaged/) });
   });
 });
 
