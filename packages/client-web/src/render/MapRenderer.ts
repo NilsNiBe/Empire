@@ -15,6 +15,7 @@ import {
 } from "@empire/engine";
 import { selectedHex, selectedUnits, type Selection } from "../game/selection";
 import { combatEffects, ease, planSlides, type MapEffects } from "./animations";
+import { useFreshBuffers } from "./freshBuffers";
 import { layoutHexUnits, unitAtPoint } from "./hexUnits";
 import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
 import { gaugeSegments, spaceUse } from "./spaceGauge";
@@ -162,6 +163,7 @@ export class MapRenderer {
       return;
     }
     this.initialized = true;
+    if ("gl" in this.app.renderer) useFreshBuffers(this.app.renderer);
     host.appendChild(this.app.canvas);
     this.app.stage.addChild(this.world);
     this.drawMap();
