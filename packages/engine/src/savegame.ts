@@ -9,7 +9,7 @@ import { ENGINE_VERSION } from "./version";
  * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
  * migration from the previous version to MIGRATIONS.
  */
-export const SAVE_FORMAT_VERSION = 17;
+export const SAVE_FORMAT_VERSION = 18;
 
 export type SaveGame = {
   readonly formatVersion: number;
@@ -27,6 +27,9 @@ export type LoadResult =
   | { readonly ok: true; readonly save: SaveGame }
   | { readonly ok: false; readonly reason: "invalid-json" | "not-a-save" }
   | { readonly ok: false; readonly reason: "unsupported-version"; readonly formatVersion: number };
+
+/** Points per level when v18 introduced them; fixed, so later balancing does not change old migrations. */
+const XP_V18: Readonly<Record<string, number>> = { recruit: 0, regular: 2, veteran: 5, elite: 9 };
 
 /** Upgrades raw save data from version N to N + 1, keyed by N. */
 const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {
@@ -87,6 +90,9 @@ const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Reco
   15: (raw) => updateState(raw, (state) => ({ activeEvents: [], pastEventIds: [], ...state })),
   // v17 added the memory of declined treaties.
   16: (raw) => updateState(raw, (state) => ({ refusals: {}, ...state })),
+  // v18 added experience points; units keep their level with no points towards the next.
+  17: (raw) =>
+    updateState(raw, (state) => ({ ...state, units: mapRecord(state.units, (u) => ({ xp: XP_V18[String(u.experience)] ?? 0, ...u })) })),
 };
 
 function updateState(raw: Record<string, unknown>, update: (state: Record<string, unknown>) => Record<string, unknown>) {

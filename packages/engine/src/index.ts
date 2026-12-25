@@ -8,12 +8,14 @@
  */
 export * from "./actions";
 export * from "./ai";
+export { strength as militaryStrength } from "./aiCommon";
 export * from "./cities";
 export * from "./civics";
 export * from "./combat";
 export * from "./diplomacy";
 export * from "./economy";
 export * from "./effects";
+export * from "./experience";
 export * from "./fortification";
 export * from "./hex";
 export * from "./infrastructure";

@@ -2,6 +2,11 @@
   "damageScale": 6,
   "minStrengthFactor": 0.5,
   "experienceBonusPercent": { "recruit": 0, "regular": 5, "veteran": 10, "elite": 15 },
+  "experience": {
+    "pointsPerFight": 1,
+    "pointsPerKill": 1,
+    "thresholds": { "recruit": 0, "regular": 2, "veteran": 5, "elite": 9 }
+  },
   "damageVariance": [
     { "delta": -1, "chancePercent": 20 },
     { "delta": 0, "chancePercent": 60 },

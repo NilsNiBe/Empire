@@ -3,6 +3,7 @@ import {
   checkPropose,
   cultureTotal,
   getTechnology,
+  militaryStrength,
   relation,
   researchOf,
   type Action,
@@ -14,6 +15,8 @@ import { describeRejection } from "../game/moveText";
 
 type Props = {
   state: GameState;
+  /** The full game, only for the public comparison of army strength. */
+  game: GameState;
   rules: GameRules;
   playerColors: Readonly<Record<string, string>>;
   onAction: (action: Action) => void;
@@ -22,7 +25,7 @@ type Props = {
 const TREATY_NAMES: Readonly<Record<Treaty, string>> = { peace: "peace", partnership: "research partnership" };
 
 /** Relations to every other player, open proposals and victory progress (design doc 10.6, 10.8). */
-export function DiplomacyPanel({ state, rules, playerColors, onAction }: Props) {
+export function DiplomacyPanel({ state, game, rules, playerColors, onAction }: Props) {
   const me = state.currentPlayerId;
   const others = state.players.filter((p) => p.id !== me && !state.defeatedPlayerIds.includes(p.id));
   const incoming = state.proposals.filter((p) => p.toPlayerId === me);
@@ -64,6 +67,10 @@ export function DiplomacyPanel({ state, rules, playerColors, onAction }: Props) 
               <span className="swatch" style={{ background: playerColors[other.id] }} /> {other.name}:{" "}
               <strong className={rel.status === "war" ? "move-blocked" : "move-ok"}>{rel.status}</strong>
               {rel.partnership && <span className="muted"> · research partners</span>}
+            </div>
+            <div className="muted">
+              Army strength: you {Math.round(militaryStrength(game, rules, me))}, {other.name}{" "}
+              {Math.round(militaryStrength(game, rules, other.id))}
             </div>
             <div className="new-game-row">
               {rel.status === "war"

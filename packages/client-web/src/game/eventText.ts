@@ -11,6 +11,8 @@ export function visibleEvents(events: readonly GameEvent[], before: GameState, a
     if (e.type === "unitProduced" || e.type === "productionBlocked" || e.type === "wonderLost") {
       return !isAi(after.cities[e.cityId]?.ownerId);
     }
+    if (e.type === "moveInterrupted") return !isAi(before.units[e.unitId]?.ownerId);
+    if (e.type === "unitPromoted") return !isAi(e.ownerId);
     if (e.type === "techResearched" || e.type === "budget") return !isAi(e.playerId);
     if (e.type === "railBuilt" || e.type === "projectStalled" || e.type === "projectCompleted" || e.type === "projectCancelled") {
       return !isAi(before.projects[e.projectId]?.ownerId);
@@ -24,6 +26,12 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
   switch (event.type) {
     case "combat":
       return describeCombat(event, before, rules);
+    case "moveInterrupted": {
+      const unit = before.units[event.unitId];
+      return `${unit ? getUnitType(rules.units, unit.typeId).name : "A unit"} ran into hidden enemy units and stopped.`;
+    }
+    case "unitPromoted":
+      return `${getUnitType(rules.units, event.unitTypeId).name} promoted to ${event.experience}.`;
     case "cityCaptured":
       return describeCapture(event, before);
     case "cityFounded":

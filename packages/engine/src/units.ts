@@ -54,6 +54,8 @@ export type Unit = {
   /** Movement points left this turn. */
   readonly movesLeft: number;
   readonly experience: Experience;
+  /** Experience points from fights (experience.ts); they set the level above. */
+  readonly xp: number;
   /** Holding position (design doc 5.2): defense bonus until the unit moves or attacks. */
   readonly holding: boolean;
   /** Supply status for this round (supply.ts), updated at the end of every round. */

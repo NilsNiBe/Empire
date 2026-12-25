@@ -42,33 +42,45 @@ const RANGED_BONUS = 1.3;
 /** How strongly a class loses value the more of the army already belongs to it. */
 const VARIETY = 1.5;
 
-/** Every city that is idle or has just finished something gets the currently best task. */
-export function productionAction(state: GameState, rules: GameRules): Action | null {
+/**
+ * Every city that is idle or has just finished something gets the currently best task.
+ * `state` is what the player sees, `truth` the full state (see chooseProduction).
+ */
+export function productionAction(state: GameState, rules: GameRules, truth: GameState = state): Action | null {
   for (const city of ownCities(state, state.currentPlayerId)) {
-    if (!isOpenToChange(state, rules, city)) continue;
-    const { id } = chooseProduction(state, rules, city);
+    if (!isOpenToChange(state, rules, city, truth)) continue;
+    const { id } = chooseProduction(state, rules, city, truth);
     if (id !== city.producing) return { type: "setProduction", cityId: city.id, unitTypeId: id };
   }
   return null;
 }
 
 /** Whether a new choice costs nothing: idle, blocked, or less than one turn of work invested in a unit. */
-function isOpenToChange(state: GameState, rules: GameRules, city: City): boolean {
+function isOpenToChange(state: GameState, rules: GameRules, city: City, truth: GameState): boolean {
   if (city.producing === null) return true;
   const undefended = militaryAt(state, rules, city.hex, city.ownerId).length === 0 && enemyNear(state, city.hex, city.ownerId);
   if (getWonder(rules, city.producing)) return undefended;
-  if (missingResources(state, rules, city.ownerId, city.producing).length > 0) return true;
+  if (missingResources(truth, rules, city.ownerId, city.producing).length > 0) return true;
   return city.progress < cityProduction(state, rules, city).total;
 }
 
 /**
  * What the AI would build in `city` now. Never looks at what `city` itself is
  * building, so the choice is stable when asked again in the same turn.
+ *
+ * `state` is what the player sees; enemy units are judged by it. The full state
+ * `truth` only answers what every player knows: whether the own deposits still
+ * deliver, and how strong each army is overall (shown in the diplomacy panel).
  */
-export function chooseProduction(state: GameState, rules: GameRules, city: City): { readonly id: string } {
+export function chooseProduction(
+  state: GameState,
+  rules: GameRules,
+  city: City,
+  truth: GameState = state,
+): { readonly id: string } {
   const me = city.ownerId;
   const buildable = rules.units.unitTypes.filter(
-    (t) => canBuildUnit(state, rules, me, t.id) && missingResources(state, rules, me, t.id).length === 0,
+    (t) => canBuildUnit(state, rules, me, t.id) && missingResources(truth, rules, me, t.id).length === 0,
   );
   const military = buildable.filter((t) => t.attack > 0 && !t.canFortify);
   const fastest = minBy(military, (t) => t.productionCost)!;
@@ -90,7 +102,7 @@ export function chooseProduction(state: GameState, rules: GameRules, city: City)
 
   // A safe capital builds wonders while the army holds its own; any safe city does when supply is used up.
   const enemies = state.players.filter((p) => atWar(state, p.id, me) && !state.defeatedPlayerIds.includes(p.id));
-  const strongest = Math.max(0, ...enemies.map((p) => strength(state, rules, p.id)));
+  const strongest = Math.max(0, ...enemies.map((p) => strength(truth, rules, p.id)));
   const armyHolds = strength(state, rules, me) >= strongest * WONDER_MIN_STRENGTH_RATIO;
   const supplyUsedUp = supplyDemand(state, rules, me) >= supplyPool(state, rules, me);
   if (safe && armyHolds && state.turn >= WONDER_FROM_TURN && (city.capital || supplyUsedUp)) {

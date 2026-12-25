@@ -375,7 +375,7 @@ export function App() {
         )}
         {state.winnerId === null && !aiToMove && <ProjectsPanel state={state} rules={rules} onAction={runAction} />}
         {state.winnerId === null && !aiToMove && (
-          <DiplomacyPanel state={state} rules={rules} playerColors={mapDisplay.playerColors} onAction={runAction} />
+          <DiplomacyPanel state={state} game={game} rules={rules} playerColors={mapDisplay.playerColors} onAction={runAction} />
         )}
         {state.winnerId === null && !aiToMove && (
           <GovernmentPanel state={state} rules={rules} onAdopt={(governmentId) => runAction({ type: "setGovernment", governmentId })} />

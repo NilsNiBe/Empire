@@ -172,6 +172,7 @@ export function placeUnit(state: GameState, rules: GameRules, spec: UnitSpec): G
   if (currentHp <= 0 || currentHp > type.maxHp) {
     throw new RuleError(`Invalid HP ${currentHp} for ${spec.typeId} (max ${type.maxHp})`);
   }
+  const experience = spec.experience ?? "recruit";
   const unit: Unit = {
     id: `u${state.nextUnitId}`,
     ownerId: spec.ownerId,
@@ -179,7 +180,8 @@ export function placeUnit(state: GameState, rules: GameRules, spec: UnitSpec): G
     hex: spec.hex,
     currentHp,
     movesLeft: type.movementPoints,
-    experience: spec.experience ?? "recruit",
+    experience,
+    xp: rules.combat.experience.thresholds[experience],
     holding: false,
     supply: "full",
   };

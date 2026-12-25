@@ -74,7 +74,7 @@ describe("elimination", () => {
   it("defeats a player who loses the last unit and skips their turns", () => {
     const result = applyAction(setup(), rules, { type: "attack", attackerId: "u1", targetId: "u2" });
     if (!result.ok) throw new Error(result.rejection.reason);
-    expect(result.events.slice(1)).toEqual([{ type: "playerDefeated", playerId: "p2", byPlayerId: "p1", cause: "eliminated" }]);
+    expect(result.events.filter((e) => e.type !== "combat" && e.type !== "unitPromoted")).toEqual([{ type: "playerDefeated", playerId: "p2", byPlayerId: "p1", cause: "eliminated" }]);
     expect(result.state.winnerId).toBe(null);
 
     // Blue (p2) is skipped: Red hands over to Green, Green back to Red in the next turn.

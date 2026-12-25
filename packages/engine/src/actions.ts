@@ -27,7 +27,8 @@ import {
   planGroupAttack,
   type StrikeKind,
 } from "./combat";
-import type { Hex } from "./hex";
+import { gainExperience, type UnitPromotedEvent } from "./experience";
+import { hexKey, type Hex } from "./hex";
 import {
   checkFortify,
   checkHold,
@@ -40,7 +41,7 @@ import {
   type HoldRejection,
   type ShellRejection,
 } from "./fortification";
-import { planGroupMove, planMove, type GroupMovePlan, type MovePlan } from "./movement";
+import { isPeaceCity, planGroupMove, planMove, type GroupMovePlan, type MovePlan, type UnitMove } from "./movement";
 import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type EconomyRejection, type GoldChangedEvent } from "./economy";
 import { checkRailMove, railMove, type RailRejection } from "./rail";
 import { runCityLife, type CityLifeEvent } from "./stability";
@@ -62,10 +63,11 @@ import { checkSetGovernment, setGovernment, type CivicsEvent, type GovernmentRej
 import { cancelProject, runProjects, startRailProject, type ProjectEvent, type ProjectRejection } from "./infrastructure";
 import { nextRandom } from "./rng";
 import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
-import type { GameRules, GameState } from "./state";
+import { canFit, unitsAt, type GameRules, type GameState } from "./state";
 import { checkSetResearch, runResearch, setResearch, type ResearchRejection, type TechResearchedEvent } from "./technology";
 import { getUnitType, type Unit } from "./units";
 import { applyVictoryRules, isDefeated, type GameWonEvent, type PlayerDefeatedEvent } from "./victory";
+import { viewForPlayer } from "./vision";
 
 /**
  * Everything a player (or AI) can do is an Action: plain JSON data, so
@@ -100,6 +102,8 @@ export type Action =
 /** What happened as a result of an action; plain data for logs and UI messages. */
 export type GameEvent =
   | CombatEvent
+  | MoveInterruptedEvent
+  | UnitPromotedEvent
   | CityCapturedEvent
   | CityFoundedEvent
   | UnitProducedEvent
@@ -115,6 +119,15 @@ export type GameEvent =
   | CityLifeEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
+
+/** A marching unit ran into enemies hidden by the fog of war and stopped; its turn is over. */
+export type MoveInterruptedEvent = {
+  readonly type: "moveInterrupted";
+  readonly unitId: string;
+  /** Where the unit stopped, and the hex the enemies hold. */
+  readonly hex: Hex;
+  readonly enemyHex: Hex;
+};
 
 export type CombatEvent = {
   readonly type: "combat";
@@ -167,23 +180,17 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
     case "moveUnit": {
       const unit = state.units[action.unitId];
       if (unit && unit.ownerId !== state.currentPlayerId) return reject({ ok: false, reason: "not-your-unit" });
-      const plan = planMove(state, rules, action.unitId, action.to);
+      const plan = planMove(viewForPlayer(state, rules, state.currentPlayerId), rules, action.unitId, action.to);
       if (!plan.ok) return reject(plan);
-      const moved = { ...unit!, hex: action.to, movesLeft: unit!.movesLeft - plan.cost, holding: false };
-      return { ok: true, ...arrive({ ...state, units: { ...state.units, [moved.id]: moved } }, rules, moved.ownerId, action.to) };
+      return { ok: true, ...march(state, rules, [{ unitId: action.unitId, path: plan.path, cost: plan.cost }]) };
     }
     case "moveGroup": {
       if (action.unitIds.some((id) => state.units[id] && state.units[id].ownerId !== state.currentPlayerId)) {
         return reject({ ok: false, reason: "not-your-unit" });
       }
-      const plan = planGroupMove(state, rules, action.unitIds, action.to);
+      const plan = planGroupMove(viewForPlayer(state, rules, state.currentPlayerId), rules, action.unitIds, action.to);
       if (!plan.ok) return reject(plan);
-      const units = { ...state.units };
-      for (const move of plan.moves) {
-        const unit = units[move.unitId]!;
-        units[move.unitId] = { ...unit, hex: action.to, movesLeft: unit.movesLeft - move.cost, holding: false };
-      }
-      return { ok: true, ...arrive({ ...state, units }, rules, state.currentPlayerId, action.to) };
+      return { ok: true, ...march(state, rules, plan.moves) };
     }
     case "railMove": {
       const rejection = checkRailMove(state, rules, action.unitId, action.to);
@@ -268,7 +275,7 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const rejection = checkCityOwner(state, action.cityId);
       if (rejection) return reject(rejection);
       const city = { ...state.cities[action.cityId]!, governor: action.on };
-      const governed = action.on && city.producing === null ? { ...city, producing: chooseProduction(state, rules, city).id } : city;
+      const governed = action.on && city.producing === null ? { ...city, producing: chooseProduction(viewForPlayer(state, rules, city.ownerId), rules, city, state).id } : city;
       return { ok: true, state: { ...state, cities: { ...state.cities, [city.id]: governed } }, events: [] };
     }
     case "startRailProject": {
@@ -307,6 +314,38 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
     case "endTurn":
       return { ok: true, ...endTurn(state, rules) };
   }
+}
+
+/**
+ * Moves units along paths planned with what the player sees. A unit whose path
+ * leads into enemies hidden by the fog of war stops at the last hex before them
+ * that has room, and loses the rest of its movement.
+ */
+function march(state: GameState, rules: GameRules, moves: readonly UnitMove[]): { state: GameState; events: GameEvent[] } {
+  const playerId = state.currentPlayerId;
+  const events: GameEvent[] = [];
+  const stops = new Map<string, Hex>();
+  let next = state;
+  for (const { unitId, path, cost } of moves) {
+    const unit = next.units[unitId]!;
+    let hex = path[path.length - 1]!;
+    let movesLeft = unit.movesLeft - cost;
+    const ambush = path.findIndex((h) => unitsAt(state, h).some((u) => u.ownerId !== playerId));
+    if (ambush > 0) {
+      const before = path.slice(0, ambush).reverse();
+      hex = before.find((h) => canFit(next, rules, unit.typeId, playerId, h, unitId).ok && !isPeaceCity(state, playerId, h)) ?? unit.hex;
+      movesLeft = 0;
+      events.push({ type: "moveInterrupted", unitId, hex, enemyHex: path[ambush]! });
+    }
+    next = { ...next, units: { ...next.units, [unitId]: { ...unit, hex, movesLeft, holding: false } } };
+    stops.set(hexKey(hex), hex);
+  }
+  for (const hex of stops.values()) {
+    const arrived = arrive(next, rules, playerId, hex);
+    next = arrived.state;
+    events.push(...arrived.events);
+  }
+  return { state: next, events };
 }
 
 /** Effects of ending a move on `h`: enemy cities are captured, enemy depots destroyed. */
@@ -349,16 +388,19 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
   const attackerHp = attacker.currentHp - (damageTaken ?? 0);
 
   const units = { ...state.units };
-  if (targetHp > 0) {
-    units[target.id] = { ...target, currentHp: targetHp };
-  } else {
-    delete units[target.id];
-  }
-  if (attackerHp > 0) {
-    units[attacker.id] = { ...attacker, currentHp: attackerHp, movesLeft: 0, holding: false };
-  } else {
-    delete units[attacker.id];
-  }
+  const promotions: UnitPromotedEvent[] = [];
+  /** Stores a unit after the fight: gone, or with its damage and new experience. */
+  const settle = (unit: Unit, killed: boolean) => {
+    if (unit.currentHp <= 0) {
+      delete units[unit.id];
+      return;
+    }
+    const gained = gainExperience(rules, unit, killed);
+    units[unit.id] = gained.unit;
+    promotions.push(...gained.events);
+  };
+  settle({ ...target, currentHp: targetHp }, attackerHp <= 0);
+  settle({ ...attacker, currentHp: attackerHp, movesLeft: 0, holding: false }, targetHp <= 0);
 
   const event: CombatEvent = {
     type: "combat",
@@ -370,7 +412,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
     targetDestroyed: targetHp <= 0,
     attackerDestroyed: attackerHp <= 0,
   };
-  return { ok: true, state: { ...state, units, rngState: rng }, events: [event] };
+  return { ok: true, state: { ...state, units, rngState: rng }, events: [event, ...promotions] };
 }
 
 /** Passes the turn to the next player, refreshes that player's units and runs their production and research. */
@@ -419,7 +461,7 @@ function runGovernors(state: GameState, rules: GameRules, playerId: string, even
   let next = state;
   for (const city of Object.values(state.cities).sort((a, b) => a.id.localeCompare(b.id))) {
     if (city.ownerId !== playerId || !city.governor || (city.producing !== null && !finished.has(city.id))) continue;
-    const producing = chooseProduction(next, rules, city).id;
+    const producing = chooseProduction(viewForPlayer(next, rules, playerId), rules, city, next).id;
     next = { ...next, cities: { ...next.cities, [city.id]: { ...city, producing } } };
   }
   return next;

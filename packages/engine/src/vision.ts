@@ -27,8 +27,31 @@ export function hexesSeenFrom(state: GameState, rules: GameRules, from: Hex, sig
   return hexesInRange(from, sight).filter((h) => getTile(state.map, h) && !lineOfSightBlocker(state, rules, from, h));
 }
 
+type Sight = { readonly seen: ReadonlySet<HexKey>; view?: GameState };
+
+/** States never change, so what a player sees is remembered per state. */
+const sightCache = new WeakMap<GameState, { readonly rules: GameRules; readonly byPlayer: Map<string, Sight> }>();
+
+function sightOf(state: GameState, rules: GameRules, playerId: string): Sight {
+  let cache = sightCache.get(state);
+  if (!cache || cache.rules !== rules) {
+    cache = { rules, byPlayer: new Map() };
+    sightCache.set(state, cache);
+  }
+  let sight = cache.byPlayer.get(playerId);
+  if (!sight) {
+    sight = { seen: computeVisible(state, rules, playerId) };
+    cache.byPlayer.set(playerId, sight);
+  }
+  return sight;
+}
+
 /** Keys of all hexes a player currently sees. */
-export function visibleHexes(state: GameState, rules: GameRules, playerId: string): Set<HexKey> {
+export function visibleHexes(state: GameState, rules: GameRules, playerId: string): ReadonlySet<HexKey> {
+  return sightOf(state, rules, playerId).seen;
+}
+
+function computeVisible(state: GameState, rules: GameRules, playerId: string): Set<HexKey> {
   const seen = new Set<HexKey>();
   const look = (from: Hex, sight: number) => {
     for (const h of hexesSeenFrom(state, rules, from, sight)) seen.add(hexKey(h));
@@ -50,14 +73,18 @@ export function canSee(state: GameState, rules: GameRules, playerId: string, h: 
 
 /**
  * The state as `playerId` knows it: enemy units outside their vision are removed.
- * For display and planning only; actions are always checked against the full state.
+ * Used for display and for planning, by humans and the AI alike; actions are checked against the
+ * full state, except that a march is planned with this view and stops at hidden enemies (actions.ts).
  */
 export function viewForPlayer(state: GameState, rules: GameRules, playerId: string): GameState {
-  const seen = visibleHexes(state, rules, playerId);
+  const sight = sightOf(state, rules, playerId);
+  if (sight.view) return sight.view;
+  const { seen } = sight;
   const units = Object.fromEntries(
     Object.values(state.units)
       .filter((u) => u.ownerId === playerId || seen.has(hexKey(u.hex)))
       .map((u) => [u.id, u]),
   );
-  return { ...state, units };
+  sight.view = { ...state, units };
+  return sight.view;
 }

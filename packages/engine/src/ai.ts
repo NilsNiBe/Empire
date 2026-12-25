@@ -39,13 +39,16 @@ import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
 import { availableTechs, researchOf } from "./technology";
 import { getUnitType, type Unit } from "./units";
+import { canSee, viewForPlayer } from "./vision";
 
 export { chooseProduction } from "./aiProduction";
 
 /**
- * Simple computer opponent (design doc 13, phase 1). Pure and deterministic:
- * it looks at the state and returns the next action for the player to move,
- * ending with endTurn. Callers apply actions one at a time, so the AI always
+ * Computer opponent (design doc 13, phase 1). Pure and deterministic: it
+ * returns the next action for the player to move, ending with endTurn. It plays
+ * under the fog of war like a human: units it does not see are not considered.
+ * Only public knowledge comes from the full state: overall army strength and
+ * whether the own deposits, rails and projects are usable. Callers apply actions one at a time, so the AI always
  * reacts to combat results. Every action other than endTurn uses up movement,
  * a unit or an idle slot, so a turn always ends.
  *
@@ -55,12 +58,13 @@ export { chooseProduction } from "./aiProduction";
  * position hold, reinforce empty cities, advance on the nearest enemy city.
  */
 export function nextAiAction(state: GameState, rules: GameRules): Action {
+  const view = viewForPlayer(state, rules, state.currentPlayerId);
   return (
     diplomacyAction(state, rules) ??
-    researchAction(state, rules) ??
-    productionAction(state, rules) ??
-    economyAction(state, rules) ??
-    unitAction(state, rules) ?? { type: "endTurn" }
+    researchAction(view, rules) ??
+    productionAction(view, rules, state) ??
+    economyAction(view, rules, state) ??
+    unitAction(view, rules, state) ?? { type: "endTurn" }
   );
 }
 
@@ -117,7 +121,7 @@ const RAIL_PROJECT_GOLD = 40;
  * government, defenders for threatened cities, railways, and finally buying
  * whatever the cities are building; always keeping a reserve.
  */
-function economyAction(state: GameState, rules: GameRules): Action | null {
+function economyAction(state: GameState, rules: GameRules, truth: GameState): Action | null {
   const me = state.currentPlayerId;
   const budget = playerBudget(state, rules, me);
   const costly = budget.cities.find((c) => c.net < 0 && c.admin >= 3);
@@ -130,7 +134,7 @@ function economyAction(state: GameState, rules: GameRules): Action | null {
   }
   const urgent = buyAction(state, rules, true);
   if (urgent) return urgent;
-  return railProjectAction(state, rules, gold) ?? buyAction(state, rules, false);
+  return railProjectAction(truth, rules, gold) ?? buyAction(state, rules, false);
 }
 
 /** With gold to spare, links the capital by rail to the city closest to the enemy. */
@@ -165,7 +169,7 @@ function bestGovernment(state: GameState, rules: GameRules, playerId: string): G
   return best && best.id !== current.id && value(best) > value(current) + 2 ? best : null;
 }
 
-function unitAction(state: GameState, rules: GameRules): Action | null {
+function unitAction(state: GameState, rules: GameRules, truth: GameState): Action | null {
   const me = state.currentPlayerId;
   const units = Object.values(state.units)
     .filter((u) => u.ownerId === me && u.movesLeft > 0)
@@ -173,18 +177,18 @@ function unitAction(state: GameState, rules: GameRules): Action | null {
   for (const unit of units) {
     const type = getUnitType(rules.units, unit.typeId);
     const action = type.foundsCity
-      ? settlerAction(state, rules, unit)
+      ? settlerAction(state, rules, unit, truth)
       : type.canFortify
-        ? pioneerAction(state, rules, unit)
+        ? pioneerAction(state, rules, unit, truth)
         : type.attack > 0
-          ? militaryAction(state, rules, unit)
+          ? militaryAction(state, rules, unit, truth)
           : null;
     if (action) return action;
   }
   return null;
 }
 
-function settlerAction(state: GameState, rules: GameRules, unit: Unit): Action | null {
+function settlerAction(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
   const name = suggestCityName(state, rules);
   if (!checkFoundCity(state, rules, unit.id, name)) return { type: "foundCity", unitId: unit.id, name };
 
@@ -193,14 +197,14 @@ function settlerAction(state: GameState, rules: GameRules, unit: Unit): Action |
     .filter((h) => hexDistance(h, unit.hex) <= SETTLE_RANGE && isCitySite(state, rules, h, unit.ownerId));
   const capital = ownCities(state, unit.ownerId).find((c) => c.capital);
   const site = maxBy(sites, (h) => siteYield(state, rules, h) * 2 - hexDistance(h, capital?.hex ?? unit.hex) - hexDistance(h, unit.hex));
-  return site ? moveTowards(state, rules, unit, site) : null;
+  return site ? moveTowards(state, rules, unit, site, truth) : null;
 }
 
 /**
  * Pioneers first extend supply towards units that are cut off (a depot at the
  * edge of the network), otherwise fortify the own city closest to the enemy.
  */
-function pioneerAction(state: GameState, rules: GameRules, unit: Unit): Action | null {
+function pioneerAction(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
   const me = unit.ownerId;
   const report = supplyReport(state, rules, me);
   const cutOff = Object.values(state.units).filter(
@@ -226,9 +230,9 @@ function pioneerAction(state: GameState, rules: GameRules, unit: Unit): Action |
     ownCities(state, me).filter((c) => fortificationLevel(state, c.hex) < maxFortificationLevel(rules)),
     (c) => exposure(c.hex) * 100 + hexDistance(c.hex, unit.hex),
   );
-  if (!site) return militaryAction(state, rules, unit);
+  if (!site) return militaryAction(state, rules, unit, truth);
   if (hexEquals(site.hex, unit.hex)) return checkFortify(state, rules, unit.id) ? null : { type: "fortify", unitId: unit.id };
-  return moveTowards(state, rules, unit, site.hex) ?? militaryAction(state, rules, unit);
+  return moveTowards(state, rules, unit, site.hex, truth) ?? militaryAction(state, rules, unit, truth);
 }
 
 /** Holding position when possible, otherwise leaving the unit where it is. */
@@ -236,7 +240,7 @@ function holdOrStay(state: GameState, rules: GameRules, unit: Unit): Action | nu
   return checkHold(state, rules, unit.id) ? null : { type: "holdPosition", unitId: unit.id };
 }
 
-function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action | null {
+function militaryAction(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
   const me = unit.ownerId;
   const attack = bestAttack(state, rules, unit);
   if (attack) return attack;
@@ -246,7 +250,7 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
   const reachable = moveTargets(state, rules, unit.id);
   const undefended = reachable.find(({ hex }) => {
     const city = cityAt(state, hex);
-    return city !== undefined && atWar(state, city.ownerId, me);
+    return city !== undefined && atWar(state, city.ownerId, me) && canSee(state, rules, me, hex);
   });
   if (undefended) return { type: "moveUnit", unitId: unit.id, to: undefended.hex };
 
@@ -272,11 +276,14 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit): Action 
   if (!target) return null;
   // Gather at the staging distance until the army near the target clearly outweighs its defenders.
   const gathered = strengthNear(state, rules, me, target.hex, STAGING_DISTANCE + 1);
-  const defenders = strengthNear(state, rules, target.ownerId, target.hex, 2);
+  // An unseen garrison is assumed to be an average share of the enemy's army.
+  const defenders = canSee(state, rules, me, target.hex)
+    ? strengthNear(state, rules, target.ownerId, target.hex, 2)
+    : strength(truth, rules, target.ownerId) / ownCities(state, target.ownerId).length;
   if (hexDistance(unit.hex, target.hex) <= STAGING_DISTANCE && gathered < defenders * ATTACK_SUPERIORITY) {
     return holdOrStay(state, rules, unit);
   }
-  return moveTowards(state, rules, unit, target.hex);
+  return moveTowards(state, rules, unit, target.hex, truth);
 }
 
 /** Best melee attack on a neighbor or bombardment in range, if the expected result is worth it. */
@@ -342,13 +349,13 @@ function bestShelling(state: GameState, rules: GameRules, unit: Unit): Action | 
  * Moves as close to `goal` as possible this turn; null if no move gets closer.
  * Takes the railway when it ends at least two hexes closer than marching.
  */
-function moveTowards(state: GameState, rules: GameRules, unit: Unit, goal: Hex): Action | null {
+function moveTowards(state: GameState, rules: GameRules, unit: Unit, goal: Hex, truth: GameState): Action | null {
   const current = hexDistance(unit.hex, goal);
   const best = minBy(
     moveTargets(state, rules, unit.id).filter((r) => hexDistance(r.hex, goal) < current),
     (r) => hexDistance(r.hex, goal) * 100 + r.cost,
   );
-  const rail = minBy(railTargets(state, rules, unit.id), (h) => hexDistance(h, goal));
+  const rail = minBy(railTargets(truth, rules, unit.id), (h) => hexDistance(h, goal));
   const marched = best ? hexDistance(best.hex, goal) : current;
   if (rail && hexDistance(rail, goal) + 2 <= marched) return { type: "railMove", unitId: unit.id, to: rail };
   return best ? { type: "moveUnit", unitId: unit.id, to: best.hex } : null;

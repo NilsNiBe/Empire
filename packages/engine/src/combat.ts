@@ -1,5 +1,6 @@
 import { hexDistance, type Hex } from "./hex";
 import { atWar } from "./diplomacy";
+import type { ExperienceRules } from "./experience";
 import { fortificationPercent, type FortificationRules } from "./fortification";
 import { getTile } from "./map";
 import { canSee, lineOfSightBlocker } from "./vision";
@@ -19,6 +20,7 @@ export type CombatRules = FortificationRules & {
   readonly damageScale: number;
   readonly minStrengthFactor: number;
   readonly experienceBonusPercent: Readonly<Record<Experience, number>>;
+  readonly experience: ExperienceRules;
   readonly damageVariance: readonly { readonly delta: number; readonly chancePercent: number }[];
   /** Movement points a unit must have left to attack; attacking ends its turn. */
   readonly minMovesToAttack: number;

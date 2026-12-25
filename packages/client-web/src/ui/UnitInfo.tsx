@@ -1,4 +1,4 @@
-import { getUnitType, type GameRules, type GameState, type Unit, type UnitSupply } from "@empire/engine";
+import { getUnitType, pointsToNextLevel, type GameRules, type GameState, type Unit, type UnitSupply } from "@empire/engine";
 
 type Props = {
   state: GameState;
@@ -11,6 +11,7 @@ type Props = {
 
 export function UnitInfo({ state, rules, unit, playerColor, next }: Props) {
   const type = getUnitType(rules.units, unit.typeId);
+  const missingXp = pointsToNextLevel(rules, unit);
   const owner = state.players.find((p) => p.id === unit.ownerId)?.name ?? unit.ownerId;
 
   return (
@@ -65,7 +66,13 @@ export function UnitInfo({ state, rules, unit, playerColor, next }: Props) {
         <dt>Supply / turn</dt>
         <dd>{type.supplyCost}</dd>
         <dt>Experience</dt>
-        <dd className="capitalize">{unit.experience}</dd>
+        <dd>
+          <span className="capitalize">{unit.experience}</span>{" "}
+          <span className="muted">
+            (+{rules.combat.experienceBonusPercent[unit.experience]}%
+            {missingXp !== null && `, ${missingXp} more ${missingXp === 1 ? "point" : "points"} to the next level`})
+          </span>
+        </dd>
         <dt>Space</dt>
         <dd>
           {type.spaceCost} of {rules.units.hexCapacity}
