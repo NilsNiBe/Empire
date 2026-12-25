@@ -2,6 +2,7 @@ import { getTile, getUnitType, type GameRules, type GameState, type Hex } from "
 import type { MapDisplay } from "../game/content";
 import { layoutHexUnits } from "../render/hexUnits";
 import { hexCorners } from "../render/layout";
+import { spaceUse } from "../render/spaceGauge";
 import { footprintHeight, hpBarMetrics } from "../render/unitLayout";
 import { experiencePips, hpColor, PIP_COLOR, symbolStrokeWidth, unitSymbolShapes } from "../render/unitSymbols";
 
@@ -27,6 +28,7 @@ type Props = {
  */
 export function HexDetail({ state, rules, display, hex, selectedUnitIds, onSelectUnit, onSelectAll }: Props) {
   const tile = getTile(state.map, hex);
+  const space = spaceUse(state, rules, hex);
   const corners = hexCorners({ x: 0, y: 0 }, DETAIL_SIZE);
   const boxes = layoutHexUnits(state, rules, hex, DETAIL_SIZE);
   const bar = hpBarMetrics(DETAIL_SIZE);
@@ -111,6 +113,9 @@ export function HexDetail({ state, rules, display, hex, selectedUnitIds, onSelec
           );
         })}
       </svg>
+      <p className={space.full ? "turn-warning" : "space-line"}>
+        {space.full ? "Full" : <strong>{space.free} space free</strong>} ({space.used} of {space.capacity} used)
+      </p>
       {onSelectAll && (
         <button type="button" className="secondary-button" onClick={onSelectAll}>
           Select all units on this hex

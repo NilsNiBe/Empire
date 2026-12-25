@@ -124,6 +124,11 @@ body {
   margin: 12px auto 0;
 }
 
+.space-line {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
 .detail-unit {
   cursor: pointer;
 }

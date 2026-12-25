@@ -48,6 +48,9 @@ export function HelpOverlay({ rules, onClose }: Props) {
         <h3>On the map</h3>
         <ul>
           <li>Blue dot on a unit: full movement. Ring: partly used. None: done for this turn.</li>
+          <li>
+            Ring and number on an occupied hex: space used, and points still free. Orange means no unit fits any more.
+          </li>
           <li>Gold pips: experience, up to three for elite units.</li>
           <li>Corner mark: supply is limited (amber) or cut off (red); the unit fights worse and does not heal.</li>
           <li>Diamonds: resources, with their first letter. Next to a city or inside your supply network they are yours.</li>

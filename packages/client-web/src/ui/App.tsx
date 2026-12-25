@@ -473,6 +473,7 @@ export function App() {
       {attackPreview && "attack" in attackPreview && <AttackPanel state={state} rules={rules} preview={attackPreview} />}
       {commandable.length > 0 && (
         <MovePanel
+          rules={rules}
           units={commandable}
           plan={movePlan}
           unitName={unitName}

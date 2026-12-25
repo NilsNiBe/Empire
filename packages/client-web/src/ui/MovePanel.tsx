@@ -1,7 +1,9 @@
-import type { GroupMovePlan, Unit } from "@empire/engine";
+import type { GameRules, GroupMovePlan, Unit } from "@empire/engine";
 import { describeRejection } from "../game/moveText";
+import { spaceNeeded } from "../render/spaceGauge";
 
 type Props = {
+  rules: GameRules;
   /** Units that receive the order: a single unit or a command group. */
   units: readonly Unit[];
   /** Plan for the hovered hex, or null when nothing useful is hovered. */
@@ -13,14 +15,15 @@ type Props = {
   lastError: string | null;
 };
 
-export function MovePanel({ units, plan, unitName, attackProblem, lastError }: Props) {
+export function MovePanel({ rules, units, plan, unitName, attackProblem, lastError }: Props) {
   const single = units.length === 1 ? units[0] : undefined;
   return (
     <section className="panel">
       <h2>Orders</h2>
       <p className="muted">
         {single ? `${single.movesLeft} MP left. ` : ""}Right-click a blue hex to move
-        {single ? ", a red hex to attack" : ""}.
+        {single ? ", a red hex to attack" : ""}. {single ? "Needs" : "Together they need"} {spaceNeeded(rules, units)} free
+        space on the hex.
       </p>
       {plan &&
         (plan.ok ? (

@@ -17,6 +17,7 @@ import { selectedHex, selectedUnits, type Selection } from "../game/selection";
 import { combatEffects, ease, planSlides, type MapEffects } from "./animations";
 import { layoutHexUnits, unitAtPoint } from "./hexUnits";
 import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
+import { gaugeSegments, spaceUse } from "./spaceGauge";
 import { footprintHeight, hpBarMetrics, type UnitBox } from "./unitLayout";
 import { experiencePips, hpColor, PIP_COLOR, symbolStrokeWidth, unitSymbolShapes } from "./unitSymbols";
 
@@ -34,6 +35,8 @@ const CITY_BAR_WIDTH = 26;
 const FOG_COLOR = 0x0b0e12;
 const STABILITY_LABEL_COLORS: Readonly<Record<string, number>> = { unrest: 0xffd54a, protest: 0xffb74d, crisis: 0xff6b5f };
 const FORT_COLOR = 0x6b5434;
+const SPACE_USED_COLOR = 0xffffff;
+const SPACE_FULL_COLOR = 0xffa726;
 const SUPPLY_COLORS = { limited: 0xffb74d, none: 0xe74c3c } as const;
 const NETWORK_COLOR = 0xfff3b0;
 const RAIL_COLOR = 0x2b2b2b;
@@ -103,6 +106,9 @@ export class MapRenderer {
   private readonly networkLayer = new Graphics();
   private readonly projectLayer = new Graphics();
   private readonly targetLayer = new Graphics();
+  /** Ring and number showing how much room is left on occupied hexes. */
+  private readonly spaceLayer = new Graphics();
+  private readonly spaceLabels = new Container<Text>();
   private readonly unitLayer = new Graphics();
   private readonly selectionLayer = new Graphics();
   private readonly pathLayer = new Graphics();
@@ -134,7 +140,9 @@ export class MapRenderer {
       this.networkLayer,
       this.projectLayer,
       this.targetLayer,
+      this.spaceLayer,
       this.unitLayer,
+      this.spaceLabels,
       this.selectionLayer,
       this.pathLayer,
       this.hoverLayer,
@@ -474,11 +482,37 @@ export class MapRenderer {
     g.clear();
     const occupied = new Map<string, Hex>();
     for (const unit of Object.values(this.state.units)) occupied.set(hexKey(unit.hex), unit.hex);
+    this.drawSpace([...occupied.values()]);
     const moving = new Set(this.animations.map((a) => a.unitId));
     for (const h of occupied.values()) {
       const center = hexToPixel(h);
       for (const box of layoutHexUnits(this.state, this.rules, h)) if (!moving.has(box.id)) this.drawUnitBox(g, box, center);
     }
+  }
+
+  /** Space gauge and free points of every occupied hex. */
+  private drawSpace(hexes: readonly Hex[]): void {
+    const g = this.spaceLayer;
+    g.clear();
+    const segments = gaugeSegments(this.rules.units.hexCapacity);
+    hexes.forEach((h, i) => {
+      const center = hexToPixel(h);
+      const { used, free, full } = spaceUse(this.state, this.rules, h);
+      const color = full ? SPACE_FULL_COLOR : SPACE_USED_COLOR;
+      segments.forEach((points, point) => {
+        const line = points.flatMap((p) => [center.x + p.x, center.y + p.y]);
+        // Used points stand on a dark base, so they also show on light city tiles.
+        g.poly(line, false).stroke({ width: 4, color: 0x111111, alpha: point < used ? 0.85 : 0.4 });
+        if (point < used) g.poly(line, false).stroke({ width: 2.4, color });
+      });
+      // Labels are reused: creating text is slow and units move often.
+      const label = this.spaceLabels.children[i] ?? this.spaceLabels.addChild(createSpaceLabel());
+      label.visible = true;
+      label.text = `${free}`;
+      label.style.fill = color;
+      label.position.set(center.x + HEX_SIZE * 0.56, center.y + HEX_SIZE * 0.42);
+    });
+    for (const label of this.spaceLabels.children.slice(hexes.length)) label.visible = false;
   }
 
   private drawUnitBox(g: Graphics, box: UnitBox, center: Point): void {
@@ -695,6 +729,16 @@ export class MapRenderer {
     if (!sameHex) this.drawHover();
     this.options.onHover?.({ hex: h, unitId, shiftKey });
   }
+}
+
+function createSpaceLabel(): Text {
+  const label = new Text({
+    text: "",
+    style: { fontFamily: "system-ui, sans-serif", fontSize: 11.5, fontWeight: "800", stroke: { color: 0x111111, width: 3 } },
+    resolution: 4,
+  });
+  label.anchor.set(0.5, 0.5);
+  return label;
 }
 
 function clamp(value: number, min: number, max: number): number {
