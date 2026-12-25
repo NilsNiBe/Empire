@@ -4,7 +4,7 @@ import { DEFAULT_GAME, newGame, rules } from "../game/content";
 import { HEX_SIZE } from "./layout";
 import { gaugeSegments, spaceNeeded, spaceUse } from "./spaceGauge";
 
-const start = newGame({ ...DEFAULT_GAME, seed: 1 });
+const start = newGame({ ...DEFAULT_GAME, map: "small", seed: 1 });
 const capital = Object.values(start.cities).find((c) => c.capital && c.ownerId === "p1")!;
 
 describe("space gauge", () => {

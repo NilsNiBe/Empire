@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_GAME, newGame, rules } from "./content";
 import { firstStepsDone, nextReadyUnit, openDecisions, readyUnits } from "./turnHelp";
 
-const start = newGame({ ...DEFAULT_GAME, seed: 1 });
+const start = newGame({ ...DEFAULT_GAME, map: "small", seed: 1 });
 
 function act(state: GameState, action: Action): GameState {
   const result = applyAction(state, rules, action);

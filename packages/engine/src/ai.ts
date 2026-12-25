@@ -98,7 +98,8 @@ function researchAction(state: GameState, rules: GameRules): Action | null {
  */
 function diplomacyAction(state: GameState, rules: GameRules): Action | null {
   const me = state.currentPlayerId;
-  const ratio = (other: string) => strength(state, rules, me) / Math.max(1, strength(state, rules, other));
+  const ratio = (other: string) =>
+    (strength(state, rules, me) + STRENGTH_BASE) / (strength(state, rules, other) + STRENGTH_BASE);
   const incoming = state.proposals.find((p) => p.toPlayerId === me);
   if (incoming) {
     const accept = incoming.treaty === "partnership" || ratio(incoming.fromPlayerId) < PEACE_ACCEPT_RATIO;
@@ -123,6 +124,11 @@ function diplomacyAction(state: GameState, rules: GameRules): Action | null {
 const STAGING_DISTANCE = 3;
 /** Needed ratio of gathered strength to the defenders of the city before advancing. */
 const ATTACK_SUPERIORITY = 1.3;
+/**
+ * Added to both sides before comparing them (about five infantry units), so that the first few
+ * units of a game do not look like a decided war.
+ */
+const STRENGTH_BASE = 60;
 /** Strength ratios (own / other) that drive diplomacy. */
 const PEACE_ACCEPT_RATIO = 0.9;
 const PEACE_OFFER_RATIO = 0.6;

@@ -65,6 +65,13 @@ describe("AI production", () => {
 });
 
 describe("AI diplomacy", () => {
+  it("does not take the first few units of a game for a lost war", () => {
+    // Red has one infantry unit, Blue nothing yet.
+    const infantry = Object.values(start.units).find((u) => u.ownerId === "p1" && u.typeId === "infantry")!;
+    const early = act({ ...start, units: { [infantry.id]: infantry } }, { type: "endTurn" });
+    expect(nextAiAction(early, rules)).not.toMatchObject({ type: "proposeTreaty" });
+  });
+
   it("does not repeat a declined peace offer every turn", () => {
     const refused = act(act(act(start, { type: "endTurn" }), { type: "proposeTreaty", toPlayerId: "p1", treaty: "peace" }), { type: "endTurn" });
     const declined = act(refused, { type: "answerTreaty", fromPlayerId: "p2", treaty: "peace", accept: false });

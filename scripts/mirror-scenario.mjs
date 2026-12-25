@@ -50,20 +50,8 @@ const map = {
   railways: [redRail, redRail.map(mirror)],
 };
 
-const redUnits = [
-  { typeId: "infantry", at: [2, 1] },
-  { typeId: "infantry", at: [2, 1] },
-  { typeId: "tank", at: [3, 1] },
-  { typeId: "artillery", at: [3, 1] },
-  { typeId: "cavalry", at: [3, 2] },
-  { typeId: "cavalry", at: [3, 2] },
-  { typeId: "infantry", at: [4, 3] },
-  { typeId: "infantry", at: [4, 3] },
-  { typeId: "pioneers", at: [4, 3] },
-  { typeId: "infantry", at: [5, 4] },
-  { typeId: "infantry", at: [5, 4] },
-  { typeId: "settlers", at: [1, 2] },
-];
+// Both sides start with settlers only; every army is built in the cities.
+const redUnits = [{ typeId: "settlers", at: [1, 2] }];
 
 const scenario = {
   id: "twin-rivers",
@@ -77,8 +65,9 @@ const scenario = {
   cities: [
     { id: "c1", name: "Redhold", ownerId: "p1", at: [2, 1], capital: true },
     { id: "c2", name: "Westford", ownerId: "p1", at: [5, 4] },
-    { id: "c3", name: "Bluecrest", ownerId: "p2", at: mirror([2, 1]), capital: true },
-    { id: "c4", name: "Eastmere", ownerId: "p2", at: mirror([5, 4]) },
+    // Blue moves second and its civilization starts more slowly; work already begun evens that out (npm run balance).
+    { id: "c3", name: "Bluecrest", ownerId: "p2", at: mirror([2, 1]), capital: true, producing: "infantry" },
+    { id: "c4", name: "Eastmere", ownerId: "p2", at: mirror([5, 4]), producing: "infantry" },
   ],
   fortifications: [
     { at: [2, 1], level: 1 },

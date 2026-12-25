@@ -45,7 +45,8 @@
         17,
         8
       ],
-      "capital": true
+      "capital": true,
+      "producing": "infantry"
     },
     {
       "id": "c4",
@@ -54,7 +55,8 @@
       "at": [
         14,
         5
-      ]
+      ],
+      "producing": "infantry"
     }
   ],
   "fortifications": [
@@ -74,182 +76,6 @@
     }
   ],
   "units": [
-    {
-      "ownerId": "p1",
-      "typeId": "infantry",
-      "at": [
-        2,
-        1
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "infantry",
-      "at": [
-        17,
-        8
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "infantry",
-      "at": [
-        2,
-        1
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "infantry",
-      "at": [
-        17,
-        8
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "tank",
-      "at": [
-        3,
-        1
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "tank",
-      "at": [
-        16,
-        8
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "artillery",
-      "at": [
-        3,
-        1
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "artillery",
-      "at": [
-        16,
-        8
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "cavalry",
-      "at": [
-        3,
-        2
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "cavalry",
-      "at": [
-        16,
-        7
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "cavalry",
-      "at": [
-        3,
-        2
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "cavalry",
-      "at": [
-        16,
-        7
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "infantry",
-      "at": [
-        4,
-        3
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "infantry",
-      "at": [
-        15,
-        6
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "infantry",
-      "at": [
-        4,
-        3
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "infantry",
-      "at": [
-        15,
-        6
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "pioneers",
-      "at": [
-        4,
-        3
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "pioneers",
-      "at": [
-        15,
-        6
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "infantry",
-      "at": [
-        5,
-        4
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "infantry",
-      "at": [
-        14,
-        5
-      ]
-    },
-    {
-      "ownerId": "p1",
-      "typeId": "infantry",
-      "at": [
-        5,
-        4
-      ]
-    },
-    {
-      "ownerId": "p2",
-      "typeId": "infantry",
-      "at": [
-        14,
-        5
-      ]
-    },
     {
       "ownerId": "p1",
       "typeId": "settlers",

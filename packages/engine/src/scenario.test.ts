@@ -71,5 +71,7 @@ describe("Twin Rivers (balanced default scenario)", () => {
         .map((u) => u.typeId)
         .sort();
     expect(kinds("p1")).toEqual(kinds("p2"));
+    // No army at the start: it is built in the cities.
+    expect(kinds("p1")).toEqual(["settlers"]);
   });
 });
