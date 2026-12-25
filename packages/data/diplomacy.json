@@ -2,6 +2,6 @@
   "minPeaceTurnsBeforeWar": 5,
   "refusalCooldownTurns": 6,
   "partnershipEffects": [{ "kind": "cityResearch", "amount": 1 }],
-  "cultureVictoryPoints": 550,
+  "cultureVictoryPoints": 620,
   "scienceVictoryTech": "space_program"
 }

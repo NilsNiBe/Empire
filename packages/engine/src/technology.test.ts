@@ -8,6 +8,7 @@ import type { GameRules, GameState } from "./state";
 import {
   availableTechs,
   canBuildUnit,
+  missingTechs,
   researchOf,
   researchPerTurn,
   turnsToResearch,
@@ -54,11 +55,12 @@ describe("research", () => {
 
   it("offers only technologies whose prerequisites are known", () => {
     expect(availableTechs(start, rules, "p1").map((t) => t.id)).toEqual([
-      "ballistics",
+      "engineering",
+      "horsemanship",
+      "elite_regiments",
       "railway_engineering",
       "banking",
       "logistics",
-      "motorization",
     ]);
     const rejected = applyAction(start, rules, { type: "setResearch", techId: "heavy_armor" });
     expect(rejected).toMatchObject({ ok: false, rejection: { reason: "prerequisites-missing", missing: ["motorization"] } });
@@ -68,7 +70,8 @@ describe("research", () => {
   });
 
   it("completes a technology at the start of the owner's turn and unlocks units", () => {
-    let { state } = play(start, [{ type: "setResearch", techId: "motorization" }]);
+    const engineers = { ...start, research: { ...start.research, p1: { known: ["engineering"], current: null, progress: 0 } } };
+    let { state } = play(engineers, [{ type: "setResearch", techId: "motorization" }]);
     expect(turnsToResearch(state, rules, "p1")).toBe(4);
     expect(canBuildUnit(state, rules, "p1", "tank")).toBe(false);
     expect(applyAction(state, rules, { type: "setProduction", cityId: "c1", unitTypeId: "tank" })).toMatchObject({
@@ -77,14 +80,24 @@ describe("research", () => {
 
     // Red's turns 2, 3 and 4 bring 18 points; turn 5 completes 24 with 6 left over.
     state = play(state, [...ROUND, ...ROUND, ...ROUND]).state;
-    expect(researchOf(state, "p1")).toEqual({ known: [], current: "motorization", progress: 18 });
+    expect(researchOf(state, "p1")).toEqual({ known: ["engineering"], current: "motorization", progress: 18 });
     const done = play(state, ROUND);
     expect(done.events).toContainEqual({ type: "techResearched", playerId: "p1", techId: "motorization" });
-    expect(researchOf(done.state, "p1")).toEqual({ known: ["motorization"], current: null, progress: 0 });
+    expect(researchOf(done.state, "p1")).toEqual({ known: ["engineering", "motorization"], current: null, progress: 0 });
     expect(canBuildUnit(done.state, rules, "p1", "tank")).toBe(true);
     expect(applyAction(done.state, rules, { type: "setResearch", techId: "motorization" })).toMatchObject({
       rejection: { reason: "already-known" },
     });
+  });
+
+  it("lists everything still missing on the way to a technology", () => {
+    const ids = (known: string[]) => {
+      const state = { ...start, research: { ...start.research, p1: { known, current: null, progress: 0 } } };
+      return missingTechs(state, rules, "p1", "heavy_armor").map((t) => t.id);
+    };
+    expect(ids([])).toEqual(["heavy_armor", "motorization", "engineering"]);
+    expect(ids(["engineering"])).toEqual(["heavy_armor", "motorization"]);
+    expect(ids(["engineering", "motorization", "heavy_armor"])).toEqual([]);
   });
 
   it("keeps collecting while idle and lets scenarios grant technologies", () => {

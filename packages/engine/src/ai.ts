@@ -30,14 +30,14 @@ import { hexDistance, hexEquals, hexesInRange, hexKey, hexNeighbors, type Hex } 
 import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
 import { playerBudget, treasury } from "./economy";
 import { planRailProject } from "./infrastructure";
-import { checkSetGovernment, governmentChangeCost, governmentOf, type Government } from "./civics";
+import { checkSetGovernment, governmentChangeCost, governmentOf, isUnitForCivilization, type Government } from "./civics";
 import { atWar, checkDeclareWar, checkPropose, relation } from "./diplomacy";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
 import { checkBuildDepot, supplyReport } from "./supply";
 import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
-import { availableTechs, researchOf } from "./technology";
+import { availableTechs, knowsTech, missingTechs, researchOf, type Technology } from "./technology";
 import { getUnitType, type Unit } from "./units";
 import { canSee, viewForPlayer } from "./vision";
 
@@ -68,14 +68,28 @@ export function nextAiAction(state: GameState, rules: GameRules): Action {
   );
 }
 
+/**
+ * Aims for the technology whose unit is worth most for the research still needed, prerequisites
+ * included, and studies the cheapest step on the way there. Without new units left: the cheapest one.
+ */
 function researchAction(state: GameState, rules: GameRules): Action | null {
-  if (researchOf(state, state.currentPlayerId).current !== null) return null;
-  // Prefer the technology that unlocks the strongest unit.
-  const options = availableTechs(state, rules, state.currentPlayerId);
-  const unlocked = (techUnlocks: readonly string[]) =>
-    Math.max(0, ...techUnlocks.map((id) => unitStrength(getUnitType(rules.units, id))));
-  const best = maxBy(options, (t) => unlocked(t.unlocks) * 1000 - t.cost);
-  return best ? { type: "setResearch", techId: best.id } : null;
+  const me = state.currentPlayerId;
+  if (researchOf(state, me).current !== null) return null;
+  const options = availableTechs(state, rules, me);
+  const strongest = (tech: Technology) =>
+    Math.max(
+      0,
+      ...tech.unlocks
+        .map((id) => getUnitType(rules.units, id))
+        .filter((type) => isUnitForCivilization(state, me, type.uniqueTo))
+        .map(unitStrength),
+    );
+  const goals = rules.technologies.technologies
+    .filter((t) => !knowsTech(state, me, t.id) && strongest(t) > 0)
+    .map((t) => ({ tech: t, path: missingTechs(state, rules, me, t.id) }));
+  const goal = maxBy(goals, ({ tech, path }) => strongest(tech) ** 2 / path.reduce((sum, t) => sum + t.cost, 0));
+  const next = minBy(goal ? options.filter((t) => goal.path.includes(t)) : options, (t) => t.cost);
+  return next ? { type: "setResearch", techId: next.id } : null;
 }
 
 /**

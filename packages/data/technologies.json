@@ -1,11 +1,14 @@
 {
   "epochs": ["Industrial Age", "Mechanized Age", "Modern Age"],
   "technologies": [
-    { "id": "ballistics", "name": "Ballistics", "epoch": 1, "cost": 16, "requires": [], "unlocks": ["artillery", "anti_tank"] },
+    { "id": "engineering", "name": "Engineering", "epoch": 1, "cost": 10, "requires": [], "unlocks": ["pioneers"] },
+    { "id": "horsemanship", "name": "Horsemanship", "epoch": 1, "cost": 12, "requires": [], "unlocks": ["cavalry"] },
+    { "id": "elite_regiments", "name": "Elite Regiments", "epoch": 1, "cost": 16, "requires": [], "unlocks": ["grenadiers", "hussars"] },
+    { "id": "ballistics", "name": "Ballistics", "epoch": 1, "cost": 16, "requires": ["engineering"], "unlocks": ["artillery", "anti_tank"] },
     { "id": "railway_engineering", "name": "Railway Engineering", "epoch": 1, "cost": 18, "requires": [], "unlocks": [], "effects": [{ "kind": "railCapacity", "amount": 6 }] },
     { "id": "banking", "name": "Banking", "epoch": 1, "cost": 20, "requires": [], "unlocks": [], "effects": [{ "kind": "cityIncome", "amount": 1 }] },
     { "id": "logistics", "name": "Logistics", "epoch": 1, "cost": 22, "requires": [], "unlocks": [], "effects": [{ "kind": "supplyRange", "amount": 1 }] },
-    { "id": "motorization", "name": "Motorization", "epoch": 2, "cost": 24, "requires": [], "unlocks": ["tank"] },
+    { "id": "motorization", "name": "Motorization", "epoch": 2, "cost": 24, "requires": ["engineering"], "unlocks": ["tank"] },
     { "id": "heavy_armor", "name": "Heavy Armor", "epoch": 2, "cost": 48, "requires": ["motorization"], "unlocks": ["heavy_tank"] },
     { "id": "industrialization", "name": "Industrialization", "epoch": 2, "cost": 42, "requires": ["banking"], "unlocks": [], "effects": [{ "kind": "cityProduction", "amount": 1 }] },
     { "id": "administration", "name": "Public Administration", "epoch": 2, "cost": 42, "requires": ["banking"], "unlocks": [], "effects": [{ "kind": "adminStep", "amount": 2 }] },

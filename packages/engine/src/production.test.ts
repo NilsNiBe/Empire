@@ -7,6 +7,7 @@ import { offsetToHex, type Hex } from "./hex";
 import type { MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import { unitsAt, type GameState } from "./state";
+import { canBuildUnit } from "./technology";
 import { testRules } from "./testing";
 
 const rules = testRules;
@@ -55,6 +56,16 @@ describe("city production", () => {
     });
   });
 
+  it("offers only infantry and settlers until research unlocks more", () => {
+    for (const player of ["p1", "p2"]) {
+      const buildable = rules.units.unitTypes.filter((t) => canBuildUnit(start, rules, player, t.id)).map((t) => t.id);
+      expect(buildable).toEqual(["infantry", "settlers"]);
+    }
+    expect(applyAction(start, rules, { type: "setProduction", cityId: "c1", unitTypeId: "cavalry" })).toMatchObject({
+      rejection: { reason: "tech-missing", techId: "horsemanship" },
+    });
+  });
+
   it("only lets the owner choose what a city builds", () => {
     const set = (cityId: string, unitTypeId: string | null) =>
       applyAction(start, rules, { type: "setProduction", cityId, unitTypeId });
@@ -100,7 +111,7 @@ describe("city production", () => {
   });
 
   it("loses the work in progress when the city is captured", () => {
-    let state = play(start, [{ type: "endTurn" }, { type: "setProduction", cityId: "c4", unitTypeId: "cavalry" }]).state;
+    let state = play(start, [{ type: "endTurn" }, { type: "setProduction", cityId: "c4", unitTypeId: "infantry" }]).state;
     // Blue collects production at the start of its next turn, then Red moves again.
     state = play(state, [...ROUND, { type: "endTurn" }]).state;
     expect(state.cities.c4!.progress).toBeGreaterThan(0);

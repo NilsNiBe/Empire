@@ -86,6 +86,19 @@ export function availableTechs(state: GameState, rules: GameRules, playerId: str
   );
 }
 
+/** Everything a player still has to research to know `techId`, that technology included. */
+export function missingTechs(state: GameState, rules: GameRules, playerId: string, techId: string): Technology[] {
+  const missing = new Set<Technology>();
+  const visit = (id: string) => {
+    const tech = getTechnology(rules, id);
+    if (!tech || knowsTech(state, playerId, id) || missing.has(tech)) return;
+    missing.add(tech);
+    tech.requires.forEach(visit);
+  };
+  visit(techId);
+  return [...missing];
+}
+
 export function checkSetResearch(state: GameState, rules: GameRules, techId: string | null): ResearchRejection | null {
   if (techId === null) return null;
   const tech = getTechnology(rules, techId);

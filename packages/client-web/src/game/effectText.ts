@@ -1,4 +1,4 @@
-import { getUnitType, type Effect, type GameRules, type Technology } from "@empire/engine";
+import { getUnitType, isUnitForCivilization, type Effect, type GameRules, type GameState, type Technology } from "@empire/engine";
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
@@ -18,11 +18,16 @@ export function describeEffect(effect: Effect): string {
   return EFFECT_TEXT[effect.kind]?.(effect.amount) ?? `${effect.kind} ${effect.amount}`;
 }
 
-/** What a technology gives: unlocked units and permanent effects. */
-export function describeTechnology(rules: GameRules, tech: Technology): string {
+/** What a technology gives the player to move: units their civilization can build, effects, and what it leads to. */
+export function describeTechnology(state: GameState, rules: GameRules, tech: Technology): string {
   const parts = [
-    ...tech.unlocks.map((id) => `unlocks ${getUnitType(rules.units, id).name}`),
+    ...tech.unlocks
+      .map((id) => getUnitType(rules.units, id))
+      .filter((type) => isUnitForCivilization(state, state.currentPlayerId, type.uniqueTo))
+      .map((type) => `unlocks ${type.name}`),
     ...(tech.effects ?? []).map(describeEffect),
   ];
+  const next = rules.technologies.technologies.filter((t) => t.requires.includes(tech.id)).map((t) => t.name);
+  if (next.length > 0) parts.push(`leads to ${next.join(" and ")}`);
   return parts.join(", ");
 }

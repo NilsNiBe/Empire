@@ -38,7 +38,7 @@ export function ResearchPanel({ state, rules, onSetResearch }: Props) {
             <div className="progress-fill" style={{ width: `${Math.min(100, (100 * research.progress) / current.cost)}%` }} />
           </div>
           <p className="muted">
-            {current.name}: {research.progress}/{current.cost}, {describeTechnology(rules, current)}
+            {current.name}: {research.progress}/{current.cost}, {describeTechnology(state, rules, current)}
           </p>
         </>
       ) : (
@@ -58,10 +58,10 @@ export function ResearchPanel({ state, rules, onSetResearch }: Props) {
                     onSetResearch(tech.id);
                     e.currentTarget.blur();
                   }}
-                  title={describeTechnology(rules, tech)}
+                  title={describeTechnology(state, rules, tech)}
                 >
                   <span>
-                    {tech.name} <span className="muted">· {describeTechnology(rules, tech)}</span>
+                    {tech.name} <span className="muted">· {describeTechnology(state, rules, tech)}</span>
                   </span>
                   <span className="muted">
                     {tech.cost} · {techTurns === null ? "–" : `${techTurns} ${techTurns === 1 ? "turn" : "turns"}`}

@@ -1,6 +1,6 @@
 {
   "civilizations": [
     { "id": "ardenians", "name": "Ardenians", "trait": "Industrious", "effects": [{ "kind": "cityProduction", "amount": 1 }] },
-    { "id": "valerians", "name": "Valerians", "trait": "Mercantile", "effects": [{ "kind": "cityIncome", "amount": 1 }] }
+    { "id": "valerians", "name": "Valerians", "trait": "Mercantile", "effects": [{ "kind": "cityIncome", "amount": 2 }] }
   ]
 }
