@@ -5,6 +5,7 @@ import { applyAction, type Action } from "./actions";
 import { nextAiAction } from "./ai";
 import { buyAction, chooseProduction, GOLD_RESERVE, productionAction } from "./aiProduction";
 import { ownCities } from "./aiCommon";
+import { cityProduction } from "./cities";
 import type { MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import type { GameState } from "./state";
@@ -40,7 +41,7 @@ describe("AI production", () => {
     const other = better === "infantry" ? "cavalry" : "infantry";
     const fresh = withCity(settled, city!.id, { producing: other, progress: 1 });
     expect(productionAction(fresh, rules)).toEqual({ type: "setProduction", cityId: city!.id, unitTypeId: better });
-    const halfDone = withCity(settled, city!.id, { producing: other, progress: 5 });
+    const halfDone = withCity(settled, city!.id, { producing: other, progress: cityProduction(settled, rules, city!).total + 1 });
     expect(productionAction(halfDone, rules)).toBeNull();
   });
 

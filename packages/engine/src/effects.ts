@@ -1,7 +1,8 @@
 import { civilizationOf, governmentOf, wondersOf } from "./civics";
+import { getDifficulty } from "./difficulty";
 import { partnershipCount } from "./diplomacy";
 import { activeEvents, currentSeason } from "./world";
-import type { GameRules, GameState } from "./state";
+import { isAiPlayer, type GameRules, type GameState } from "./state";
 
 /**
  * Modifiers from technologies, governments, wonders and civilizations, all as
@@ -22,7 +23,7 @@ export type EffectKind =
 
 export type Effect = { readonly kind: string; readonly amount: number };
 
-export type EffectSource = "technology" | "government" | "wonder" | "civilization" | "treaty" | "season" | "event";
+export type EffectSource = "technology" | "government" | "wonder" | "civilization" | "treaty" | "season" | "event" | "difficulty";
 
 export type EffectPart = { readonly source: EffectSource; readonly name: string; readonly amount: number };
 
@@ -41,6 +42,10 @@ export function effectParts(state: GameState, rules: GameRules, playerId: string
   const season = currentSeason(state, rules);
   holders.push({ source: "season", name: season.name, effects: season.effects });
   for (const event of activeEvents(state, rules)) holders.push({ source: "event", name: event.name, effects: event.effects });
+  if (isAiPlayer(state, playerId)) {
+    const level = getDifficulty(rules, state.difficulty);
+    if (level) holders.push({ source: "difficulty", name: `Difficulty: ${level.name}`, effects: level.aiEffects });
+  }
   for (let i = 0; i < partnershipCount(state, playerId); i++) {
     holders.push({ source: "treaty", name: "Research partnership", effects: rules.diplomacy.partnershipEffects });
   }

@@ -6,6 +6,7 @@ import type { EconomyRules } from "./economy";
 import type { HexKey } from "./hex";
 import type { RailProject } from "./infrastructure";
 import type { CivilizationRules, GovernmentRules, WonderRules } from "./civics";
+import type { DifficultyRules } from "./difficulty";
 import type { DiplomacyRules, Proposal, Relation } from "./diplomacy";
 import type { ResourceRules } from "./resources";
 import type { VictoryCondition } from "./victory";
@@ -78,6 +79,8 @@ export type GameState = {
   readonly research: Readonly<Record<string, PlayerResearch>>;
   /** Players out of the game (victory.ts); their turns are skipped. */
   readonly defeatedPlayerIds: readonly string[];
+  /** Difficulty level (difficulty.ts); concerns AI players only. */
+  readonly difficulty: string;
   /** Set once the game is decided; no further actions are accepted. */
   readonly winnerId: string | null;
   /** How the game was won (victory.ts). */
@@ -101,12 +104,13 @@ export type GameRules = {
   readonly diplomacy: DiplomacyRules;
   readonly climate: ClimateRules;
   readonly events: EventRules;
+  readonly difficulty: DifficultyRules;
 };
 
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, diplomacy: {}, proposals: [], refusals: {}, activeEvents: [], pastEventIds: [], projects: {}, nextProjectId: 1, defeatedPlayerIds: [], winnerId: null, victoryCondition: null };
+  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, diplomacy: {}, proposals: [], refusals: {}, activeEvents: [], pastEventIds: [], projects: {}, nextProjectId: 1, defeatedPlayerIds: [], difficulty: "normal", winnerId: null, victoryCondition: null };
 }
 
 /** Units on a hex in stable order (by creation). */

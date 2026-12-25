@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, it } from "vitest";
 import {
   applyAction,
+  generateScenario,
   loadScenario,
   nextAiAction,
   setController,
@@ -22,15 +23,20 @@ import { testRules as rules } from "../../packages/engine/src/testing";
  * Vitest runs in parallel; scripts/balance.mjs prints the combined table.
  */
 
-const PARTS = 10;
+const PARTS = 18;
 const MAX_TURNS = 150;
 /** Output folder, shared with scripts/balance.mjs. */
 const OUT_DIR = join(import.meta.dirname, "../../node_modules/.cache/balance");
 
 const def = (scenario: unknown, map: unknown) => ({ scenario: scenario as ScenarioDefinition, map: map as MapDefinition });
+const { players } = twinRiversScenario as unknown as ScenarioDefinition;
+const random = (width: number, height: number, seed: number) => ({ ...generateScenario({ width, height, seed }, players), seed, label: `random-${width}x${height}` });
 const GAMES = [
-  ...range(1, 20).map((seed) => ({ ...def(twinRiversScenario, twinRiversMap), seed })),
-  ...range(1, 10).map((seed) => ({ ...def(testScenario, testMap), seed })),
+  ...range(1, 40).map((seed) => ({ ...def(twinRiversScenario, twinRiversMap), seed, label: "twin-rivers" })),
+  ...range(1, 10).map((seed) => ({ ...def(testScenario, testMap), seed, label: "test-scenario" })),
+  ...range(1, 24).map((seed) => random(18, 12, seed)),
+  ...range(1, 24).map((seed) => random(22, 14, seed)),
+  ...range(1, 10).map((seed) => random(30, 18, seed)),
 ];
 
 function range(from: number, to: number): number[] {
@@ -60,7 +66,7 @@ async function playOut(game: Game) {
   }
   const cities = (p: string) => Object.values(state.cities).filter((c) => c.ownerId === p).length;
   return {
-    scenario: game.scenario.id,
+    scenario: game.label,
     seed: game.seed,
     winner: state.winnerId ?? "none",
     condition: state.victoryCondition ?? "-",

@@ -33,6 +33,11 @@ export function enemyNear(state: GameState, h: Hex, playerId: string): boolean {
   return enemyWithin(state, h, playerId, THREAT_RANGE);
 }
 
+/** Capitals, threatened cities and disloyal cities (which could secede) keep a garrison. */
+export function needsGarrison(state: GameState, rules: GameRules, city: City): boolean {
+  return city.capital || enemyNear(state, city.hex, city.ownerId) || city.loyalty < rules.stability.revoltBelowLoyalty;
+}
+
 /** Fighting value of a unit type: its better attack plus its defense. */
 export function unitStrength(type: UnitType): number {
   return Math.max(type.attack, type.rangedAttack ?? 0) + type.defense;

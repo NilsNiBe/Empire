@@ -13,6 +13,7 @@ import civilizationRules from "@empire/data/civilizations.json";
 import diplomacyRules from "@empire/data/diplomacy.json";
 import climateRules from "@empire/data/climate.json";
 import eventRules from "@empire/data/events.json";
+import difficultyRules from "@empire/data/difficulty.json";
 import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
 import terrainRules from "@empire/data/terrain.json";
@@ -35,4 +36,5 @@ export const testRules: GameRules = {
   diplomacy: diplomacyRules,
   climate: climateRules,
   events: eventRules,
+  difficulty: difficultyRules,
 };

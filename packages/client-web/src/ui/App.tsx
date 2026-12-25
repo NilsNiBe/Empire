@@ -28,7 +28,15 @@ import {
   type Hex,
 } from "@empire/engine";
 import { describeEvent, visibleEvents } from "../game/eventText";
-import { defaultDefinitions, initialState, mapDisplay, newGame, rules as baseRules, scenarioId } from "../game/content";
+import {
+  DEFAULT_GAME,
+  defaultDefinitions,
+  initialState,
+  mapDisplay,
+  newGame,
+  rules as baseRules,
+  type NewGameOptions,
+} from "../game/content";
 import { AUTOSAVE_ID, defaultSaveName, storeGame } from "../game/saves";
 import { createBrowserPlatform } from "../platform";
 import { describeRejection } from "../game/moveText";
@@ -52,6 +60,7 @@ import { HandoverScreen } from "./HandoverScreen";
 import { HelpOverlay } from "./HelpOverlay";
 import { HexDetail } from "./HexDetail";
 import { MovePanel } from "./MovePanel";
+import { NewGamePanel } from "./NewGamePanel";
 import { OrdersPanel } from "./OrdersPanel";
 import { ProjectsPanel } from "./ProjectsPanel";
 import { ResearchPanel } from "./ResearchPanel";
@@ -123,6 +132,8 @@ export function App() {
   /** Messages since the player's last turn started or order was given, shown on the map. */
   const [news, setNews] = useState<readonly string[]>([]);
   const [settings, setSettings] = useState(platform.settings.load);
+  /** Choices for the last new game, offered again for the next one. */
+  const [gameOptions, setGameOptions] = useState<NewGameOptions>(DEFAULT_GAME);
   const [tab, setTab] = useState<Tab>("selection");
   const [showHelp, setShowHelp] = useState(false);
   /** End Turn was pressed with decisions open and waits for a second press. */
@@ -151,6 +162,16 @@ export function App() {
     setEffects(null);
     setLastError(null);
   }, []);
+
+  const startGame = useCallback(
+    (options: NewGameOptions, nextMods: readonly Mod[] = mods) => {
+      const { seed: _once, ...lasting } = options;
+      setGameOptions(lasting);
+      replaceGame(newGame(options, applyMods(baseRules, nextMods).rules), nextMods);
+      setTab("selection");
+    },
+    [mods, replaceGame],
+  );
 
   const aiToMove = game.winnerId === null && isAiPlayer(game, game.currentPlayerId);
 
@@ -181,7 +202,7 @@ export function App() {
   const autosave = useCallback((next: GameState) => {
     if (isAiPlayer(next, next.currentPlayerId)) return;
     const slot = { id: AUTOSAVE_ID, name: defaultSaveName(next), autosave: true };
-    storeGame(platform.saves, next, scenarioId, slot, new Date(), mods).then(
+    storeGame(platform.saves, next, next.map.id, slot, new Date(), mods).then(
       () => setSavesVersion((v) => v + 1),
       (e: unknown) => setLastError(`Autosave failed: ${e}`),
     );
@@ -544,16 +565,16 @@ export function App() {
 
   const gameTab = (
     <>
+      <NewGamePanel state={game} rules={rules} options={gameOptions} onStart={startGame} />
       <SavePanel
         platform={platform}
         state={game}
-        scenarioId={scenarioId}
+        scenarioId={game.map.id}
         savesVersion={savesVersion}
         mods={mods}
         baseRules={baseRules}
         onLoad={replaceGame}
-        onStartWithMods={(nextMods) => replaceGame(newGame(true, applyMods(baseRules, nextMods).rules), nextMods)}
-        onNewGame={(blueIsAi) => replaceGame(newGame(blueIsAi, rules), mods)}
+        onStartWithMods={(nextMods) => startGame(gameOptions, nextMods)}
         onSetAi={(playerId, ai) => setGame((g) => setController(g, playerId, ai ? "ai" : "human"))}
       />
       <SettingsPanel settings={settings} onChange={changeSettings} onHelp={() => setShowHelp(true)} />
@@ -605,7 +626,7 @@ export function App() {
           </ul>
         )}
         {state.winnerId !== null && (
-          <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(newGame(true, rules), mods)} />
+          <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => startGame(gameOptions)} />
         )}
       </div>
       <aside className="sidebar game-sidebar">

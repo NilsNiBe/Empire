@@ -8,6 +8,7 @@ import { offsetToHex, type Hex } from "./hex";
 import type { MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import type { GameState } from "./state";
+import { getTechnology } from "./technology";
 import { testRules as rules } from "./testing";
 
 const start = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
@@ -101,9 +102,10 @@ describe("diplomacy (design doc 10.6)", () => {
 
 describe("peaceful victories (design doc 10.8)", () => {
   it("wins by science when the victory technology is researched", () => {
+    const spaceCost = getTechnology(rules, rules.diplomacy.scienceVictoryTech)!.cost;
     const close = {
       ...start,
-      research: { ...start.research, p1: { known: ["rocketry", "mass_media"], current: "space_program", progress: 89 } },
+      research: { ...start.research, p1: { known: ["rocketry", "mass_media"], current: "space_program", progress: spaceCost - 1 } },
     };
     const { state, events } = play(close, [END, END]);
     expect(events).toContainEqual({ type: "gameWon", winnerId: "p1", condition: "science" });
@@ -111,7 +113,7 @@ describe("peaceful victories (design doc 10.8)", () => {
   });
 
   it("wins by culture when the cities together reach the threshold", () => {
-    const cultured = { ...start, cities: { ...start.cities, c1: { ...start.cities.c1!, culture: 249 } } };
+    const cultured = { ...start, cities: { ...start.cities, c1: { ...start.cities.c1!, culture: rules.diplomacy.cultureVictoryPoints - 1 } } };
     const { events } = play(cultured, [END, END]);
     expect(events).toContainEqual({ type: "gameWon", winnerId: "p1", condition: "culture" });
   });

@@ -5,6 +5,7 @@ import {
   maxBy,
   militaryAt,
   minBy,
+  needsGarrison,
   ownCities,
   SETTLE_RANGE,
   strength,
@@ -61,7 +62,8 @@ function isOpenToChange(state: GameState, rules: GameRules, city: City, truth: G
   const undefended = militaryAt(state, rules, city.hex, city.ownerId).length === 0 && enemyNear(state, city.hex, city.ownerId);
   if (getWonder(rules, city.producing)) return undefended;
   if (missingResources(truth, rules, city.ownerId, city.producing).length > 0) return true;
-  return city.progress < cityProduction(state, rules, city).total;
+  // After a purchase exactly one turn of production is left over.
+  return city.progress <= cityProduction(state, rules, city).total;
 }
 
 /**
@@ -84,7 +86,7 @@ export function chooseProduction(
   );
   const military = buildable.filter((t) => t.attack > 0 && !t.canFortify);
   const fastest = minBy(military, (t) => t.productionCost)!;
-  if (militaryAt(state, rules, city.hex, me).length === 0) return fastest;
+  if (needsGarrison(state, rules, city) && militaryAt(state, rules, city.hex, me).length === 0) return fastest;
 
   const safe = !enemyNear(state, city.hex, me);
   const others = ownCities(state, me).filter((c) => c.id !== city.id);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMemorySaveStorage } from "../platform/memorySaveStorage";
-import { initialState, scenarioId } from "./content";
+import { initialState } from "./content";
 import { AUTOSAVE_ID, defaultSaveName, exportGame, importGame, restoreGame, storeGame } from "./saves";
 
 const slot = { id: AUTOSAVE_ID, name: "Autosave", autosave: true };
@@ -8,7 +8,7 @@ const slot = { id: AUTOSAVE_ID, name: "Autosave", autosave: true };
 describe("storeGame / restoreGame", () => {
   it("stores the state with list metadata and restores it unchanged", async () => {
     const storage = createMemorySaveStorage();
-    const info = await storeGame(storage, initialState, scenarioId, slot, new Date("2026-10-29T20:00:00Z"));
+    const info = await storeGame(storage, initialState, initialState.map.id, slot, new Date("2026-10-29T20:00:00Z"));
     expect(info).toEqual({ ...slot, savedAt: "2026-10-29T20:00:00.000Z", turn: 1, currentPlayerName: "Red" });
     expect(await restoreGame(storage, AUTOSAVE_ID)).toEqual({ ok: true, state: initialState, mods: [] });
   });
@@ -28,7 +28,7 @@ describe("storeGame / restoreGame", () => {
 
 describe("play by file", () => {
   it("exports a save file that imports to the same game", () => {
-    const file = exportGame(initialState, scenarioId, [], new Date("2026-10-30T10:00:00Z"));
+    const file = exportGame(initialState, initialState.map.id, [], new Date("2026-10-30T10:00:00Z"));
     expect(file.name).toBe("empire-turn-1-red.json");
     expect(importGame(file.content)).toEqual({ ok: true, state: initialState, mods: [] });
     expect(importGame("nonsense")).toMatchObject({ ok: false, message: expect.stringMatching(/damaged/) });

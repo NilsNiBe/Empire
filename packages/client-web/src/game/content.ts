@@ -1,6 +1,8 @@
 import {
+  generateScenario,
   loadScenario,
   setController,
+  setDifficulty,
   type GameRules,
   type GameState,
   type MapDefinition,
@@ -17,6 +19,7 @@ import wonderRules from "@empire/data/wonders.json";
 import civilizationRules from "@empire/data/civilizations.json";
 import diplomacyRules from "@empire/data/diplomacy.json";
 import climateRules from "@empire/data/climate.json";
+import difficultyRules from "@empire/data/difficulty.json";
 import eventRules from "@empire/data/events.json";
 import supplyRules from "@empire/data/supply.json";
 import technologyRules from "@empire/data/technologies.json";
@@ -44,6 +47,7 @@ export const rules: GameRules = {
   diplomacy: diplomacyRules,
   climate: climateRules,
   events: eventRules,
+  difficulty: difficultyRules,
 };
 
 export const terrainById: Readonly<Record<string, TerrainDisplay>> = Object.fromEntries(
@@ -60,23 +64,50 @@ export const mapDisplay = {
 
 export type MapDisplay = typeof mapDisplay;
 
-export const scenarioId = twinRiversScenario.id;
-
 /** A new random seed, so every game rolls its own combat results and historical events. */
 export function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 32);
 }
 
-/**
- * A fresh game on the balanced, point-symmetric default scenario (scripts/mirror-scenario.mjs).
- * Red is always human; Blue is the AI unless both play at one screen (hotseat).
- */
-export function newGame(blueIsAi: boolean, gameRules: GameRules = rules, seed = randomSeed()): GameState {
-  const scenario = { ...(twinRiversScenario as unknown as ScenarioDefinition), seed };
-  return setController(loadScenario(scenario, twinRiversMap as unknown as MapDefinition, gameRules), "p2", blueIsAi ? "ai" : "human");
+export type MapChoice = "twin-rivers" | "small" | "medium" | "large";
+
+/** Maps offered for a new game; those with a size are generated (engine/mapgen.ts). */
+export const MAP_CHOICES: readonly {
+  readonly id: MapChoice;
+  readonly name: string;
+  readonly size?: { readonly width: number; readonly height: number };
+}[] = [
+  { id: "twin-rivers", name: "Twin Rivers (20×10)" },
+  { id: "small", name: "Random, small (18×12)", size: { width: 18, height: 12 } },
+  { id: "medium", name: "Random, medium (22×14)", size: { width: 22, height: 14 } },
+  { id: "large", name: "Random, large (30×18)", size: { width: 30, height: 18 } },
+];
+
+export type NewGameOptions = {
+  readonly map: MapChoice;
+  /** Who plays Blue: the computer, or a second player at the same screen (hotseat). */
+  readonly opponent: "ai" | "human";
+  readonly difficulty: string;
+  /** Fixed seed for map, combat results and events; random when left out. */
+  readonly seed?: number;
+};
+
+export const DEFAULT_GAME: NewGameOptions = { map: "twin-rivers", opponent: "ai", difficulty: difficultyRules.default };
+
+/** A fresh game. Red is always human. */
+export function newGame(options: NewGameOptions = DEFAULT_GAME, gameRules: GameRules = rules): GameState {
+  const seed = options.seed ?? randomSeed();
+  const size = MAP_CHOICES.find((m) => m.id === options.map)?.size;
+  const twinRivers = {
+    map: twinRiversMap as unknown as MapDefinition,
+    scenario: { ...(twinRiversScenario as unknown as ScenarioDefinition), seed },
+  };
+  const { map, scenario } = size ? generateScenario({ ...size, seed }, twinRivers.scenario.players) : twinRivers;
+  const start = setDifficulty(loadScenario(scenario, map, gameRules), gameRules, options.difficulty);
+  return setController(start, "p2", options.opponent);
 }
 
-export const initialState = newGame(true);
+export const initialState = newGame();
 
 /** Definitions of the default scenario, the starting point of the editor. */
 export const defaultDefinitions = {

@@ -8,7 +8,7 @@ split so that each layer can be replaced independently.
 
 ```
 packages/
-  data/        JSON only: terrain, unit types, maps, golden test scenarios
+  data/        JSON only: terrain, unit types, difficulty, maps, golden test scenarios
   engine/      Pure TypeScript rules engine, no runtime dependencies
   client-web/  Browser client: React (UI panels) + PixiJS (map rendering)
 ```
@@ -43,6 +43,7 @@ Nothing ever depends on `client-web`.
   IndexedDB implementation (browser) and an in-memory one (tests, fallback); both pass
   the same contract test. A desktop/Steam build provides its own `createPlatform`
   (files, Steam Cloud, later achievements) without touching game or engine code.
+- Preferences (sound, animations, introduction) go through `platform.settings`.
 - Save games use the engine format in `engine/src/savegame.ts`: versioned JSON
   (`formatVersion`) with a migration table for state changes (v1 -> v2 added cities).
 
@@ -69,6 +70,13 @@ the same contract: the server holds the GameState and the rules, clients send Ac
 the server runs applyAction and broadcasts each player's viewForPlayer. WEGO (design doc 5.3)
 would collect the Actions of all players first and resolve them in a defined order; that needs
 rules for colliding moves and is not implemented.
+
+## Fog of war and the AI
+
+`viewForPlayer` is what a player knows. The UI, the AI and march planning use it; `applyAction`
+checks everything else against the full state. A march into hidden enemies is therefore legal and
+stops in front of them (`moveInterrupted`). Results derived from a state (supply networks, vision)
+are cached in WeakMaps keyed by the immutable state; a port may leave the caches out.
 
 ## Golden scenarios
 

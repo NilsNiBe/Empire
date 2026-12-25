@@ -9,7 +9,7 @@ import { ENGINE_VERSION } from "./version";
  * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
  * migration from the previous version to MIGRATIONS.
  */
-export const SAVE_FORMAT_VERSION = 18;
+export const SAVE_FORMAT_VERSION = 19;
 
 export type SaveGame = {
   readonly formatVersion: number;
@@ -93,6 +93,8 @@ const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Reco
   // v18 added experience points; units keep their level with no points towards the next.
   17: (raw) =>
     updateState(raw, (state) => ({ ...state, units: mapRecord(state.units, (u) => ({ xp: XP_V18[String(u.experience)] ?? 0, ...u })) })),
+  // v19 added difficulty levels.
+  18: (raw) => updateState(raw, (state) => ({ difficulty: "normal", ...state })),
 };
 
 function updateState(raw: Record<string, unknown>, update: (state: Record<string, unknown>) => Record<string, unknown>) {

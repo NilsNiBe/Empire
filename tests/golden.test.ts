@@ -9,28 +9,13 @@ import {
   setController,
   type Action,
   type GameEvent,
-  type GameRules,
   type GameState,
   type MapDefinition,
   type ScenarioDefinition,
 } from "@empire/engine";
-import combatRules from "@empire/data/combat.json";
-import cityRules from "@empire/data/cities.json";
-import economyRules from "@empire/data/economy.json";
-import stabilityRules from "@empire/data/stability.json";
-import resourceRules from "@empire/data/resources.json";
-import governmentRules from "@empire/data/governments.json";
-import wonderRules from "@empire/data/wonders.json";
-import civilizationRules from "@empire/data/civilizations.json";
-import diplomacyRules from "@empire/data/diplomacy.json";
-import climateRules from "@empire/data/climate.json";
-import eventRules from "@empire/data/events.json";
-import supplyRules from "@empire/data/supply.json";
-import technologyRules from "@empire/data/technologies.json";
-import terrainRules from "@empire/data/terrain.json";
-import unitRules from "@empire/data/units.json";
 import testMap from "@empire/data/maps/test-map.json";
 import testScenario from "@empire/data/scenarios/test-scenario.json";
+import { testRules as rules } from "../packages/engine/src/testing";
 
 /**
  * Golden scenarios (ARCHITECTURE.md, porting path 3): scenario + actions ->
@@ -44,23 +29,6 @@ import testScenario from "@empire/data/scenarios/test-scenario.json";
 const GOLDEN_DIR = join(import.meta.dirname, "../packages/data/golden");
 const UPDATE = import.meta.env.MODE === "update";
 
-const rules: GameRules = {
-  terrain: terrainRules,
-  units: unitRules,
-  combat: combatRules,
-  cities: cityRules,
-  technologies: technologyRules,
-  supply: supplyRules,
-  economy: economyRules,
-  stability: stabilityRules,
-  resources: resourceRules,
-  governments: governmentRules,
-  wonders: wonderRules,
-  civilizations: civilizationRules,
-  diplomacy: diplomacyRules,
-  climate: climateRules,
-  events: eventRules,
-};
 const SCENARIOS: Record<string, () => GameState> = {
   "test-scenario": () =>
     loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules),

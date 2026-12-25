@@ -1,0 +1,28 @@
+{
+  "default": "normal",
+  "levels": [
+    {
+      "id": "easy",
+      "name": "Easy",
+      "description": "The computer's cities produce and earn less.",
+      "aiEffects": [{ "kind": "cityProduction", "amount": -1 }, { "kind": "cityIncome", "amount": -1 }]
+    },
+    { "id": "normal", "name": "Normal", "description": "Both sides play by the same numbers.", "aiEffects": [] },
+    {
+      "id": "hard",
+      "name": "Hard",
+      "description": "The computer's cities produce and earn more.",
+      "aiEffects": [{ "kind": "cityProduction", "amount": 1 }, { "kind": "cityIncome", "amount": 1 }]
+    },
+    {
+      "id": "very_hard",
+      "name": "Very hard",
+      "description": "The computer's cities produce, earn and research a lot more.",
+      "aiEffects": [
+        { "kind": "cityProduction", "amount": 2 },
+        { "kind": "cityIncome", "amount": 2 },
+        { "kind": "cityResearch", "amount": 1 }
+      ]
+    }
+  ]
+}

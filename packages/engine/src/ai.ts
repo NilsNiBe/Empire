@@ -1,11 +1,11 @@
 import type { Action } from "./actions";
 import {
-  enemyNear,
   enemyWithin,
   isCitySite,
   maxBy,
   militaryAt,
   minBy,
+  needsGarrison,
   ownCities,
   SETTLE_RANGE,
   strength,
@@ -13,7 +13,7 @@ import {
   unitStrength,
 } from "./aiCommon";
 import { buyAction, GOLD_RESERVE, productionAction } from "./aiProduction";
-import { checkFoundCity, cityAt, suggestCityName, type City } from "./cities";
+import { checkFoundCity, cityAt, suggestCityName } from "./cities";
 import {
   autoTarget,
   checkAttack,
@@ -366,11 +366,6 @@ function siteYield(state: GameState, rules: GameRules, h: Hex): number {
     const terrainId = getTile(state.map, n)?.terrainId;
     return sum + (rules.terrain.terrains.find((t) => t.id === terrainId)?.productionYield ?? 0);
   }, 0);
-}
-
-/** Capitals, threatened cities and disloyal cities (which could secede) keep a garrison. */
-function needsGarrison(state: GameState, rules: GameRules, city: City): boolean {
-  return city.capital || enemyNear(state, city.hex, city.ownerId) || city.loyalty < rules.stability.revoltBelowLoyalty;
 }
 
 function expected(range: DamageRange): number {

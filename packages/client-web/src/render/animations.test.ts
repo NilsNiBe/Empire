@@ -1,9 +1,9 @@
 import { applyAction, offsetToHex, type GameState } from "@empire/engine";
 import { describe, expect, it } from "vitest";
-import { newGame, rules } from "../game/content";
+import { DEFAULT_GAME, newGame, rules } from "../game/content";
 import { combatEffects, ease, isWorthWatching, planSlides } from "./animations";
 
-const start = newGame(true, rules, 1);
+const start = newGame({ ...DEFAULT_GAME, seed: 1 });
 const cavalry = Object.values(start.units).find((u) => u.ownerId === "p1" && u.typeId === "cavalry")!;
 
 describe("map animations", () => {
