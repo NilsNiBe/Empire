@@ -1,5 +1,19 @@
 import type { Action } from "./actions";
-import { CITY_TERRAIN_ID, checkFoundCity, cityAt, suggestCityName, turnsToComplete, type City } from "./cities";
+import {
+  enemyNear,
+  enemyWithin,
+  isCitySite,
+  maxBy,
+  militaryAt,
+  minBy,
+  ownCities,
+  SETTLE_RANGE,
+  strength,
+  strengthNear,
+  unitStrength,
+} from "./aiCommon";
+import { buyAction, GOLD_RESERVE, productionAction } from "./aiProduction";
+import { checkFoundCity, cityAt, suggestCityName, type City } from "./cities";
 import {
   autoTarget,
   checkAttack,
@@ -14,25 +28,19 @@ import {
 } from "./combat";
 import { hexDistance, hexEquals, hexesInRange, hexKey, hexNeighbors, type Hex } from "./hex";
 import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
-import { buyCost, checkBuy, playerBudget, treasury } from "./economy";
+import { playerBudget, treasury } from "./economy";
 import { planRailProject } from "./infrastructure";
-import {
-  availableWonders,
-  checkSetGovernment,
-  getWonder,
-  governmentChangeCost,
-  governmentOf,
-  type Government,
-} from "./civics";
+import { checkSetGovernment, governmentChangeCost, governmentOf, type Government } from "./civics";
 import { atWar, checkDeclareWar, checkPropose, relation } from "./diplomacy";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
-import { missingResources } from "./resources";
 import { checkBuildDepot, supplyReport } from "./supply";
 import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
-import { availableTechs, canBuildUnit, researchOf } from "./technology";
-import { getUnitType, type Unit, type UnitType } from "./units";
+import { availableTechs, researchOf } from "./technology";
+import { getUnitType, type Unit } from "./units";
+
+export { chooseProduction } from "./aiProduction";
 
 /**
  * Simple computer opponent (design doc 13, phase 1). Pure and deterministic:
@@ -41,7 +49,7 @@ import { getUnitType, type Unit, type UnitType } from "./units";
  * reacts to combat results. Every action other than endTurn uses up movement,
  * a unit or an idle slot, so a turn always ends.
  *
- * Priorities: research, idle cities, then per unit: found cities, pioneers
+ * Priorities: diplomacy, research, production (aiProduction.ts), gold, then per unit: found cities, pioneers
  * fortify the most exposed city, attack or bombard with good odds, shell enemy
  * fortifications, take undefended cities, garrisons and artillery in firing
  * position hold, reinforce empty cities, advance on the nearest enemy city.
@@ -56,28 +64,14 @@ export function nextAiAction(state: GameState, rules: GameRules): Action {
   );
 }
 
-/** Enemy units within this distance make a city keep its garrison. */
-const THREAT_RANGE = 4;
-/** Settlers look for city sites within this distance. */
-const SETTLE_RANGE = 8;
-/** The AI stops building settlers at this many cities. */
-const MAX_CITIES = 5;
-/** Longest build time the AI accepts for a military unit. */
-const MAX_BUILD_TURNS = 5;
-
 function researchAction(state: GameState, rules: GameRules): Action | null {
   if (researchOf(state, state.currentPlayerId).current !== null) return null;
   // Prefer the technology that unlocks the strongest unit.
   const options = availableTechs(state, rules, state.currentPlayerId);
-  const strength = (techUnlocks: readonly string[]) =>
+  const unlocked = (techUnlocks: readonly string[]) =>
     Math.max(0, ...techUnlocks.map((id) => unitStrength(getUnitType(rules.units, id))));
-  const best = maxBy(options, (t) => strength(t.unlocks) * 1000 - t.cost);
+  const best = maxBy(options, (t) => unlocked(t.unlocks) * 1000 - t.cost);
   return best ? { type: "setResearch", techId: best.id } : null;
-}
-
-/** Military strength: attack + defense of every combat unit, scaled by its health. */
-function strength(state: GameState, rules: GameRules, playerId: string): number {
-  return strengthNear(state, rules, playerId, { q: 0, r: 0 }, Infinity);
 }
 
 /**
@@ -94,27 +88,17 @@ function diplomacyAction(state: GameState, rules: GameRules): Action | null {
   }
   for (const other of state.players.filter((p) => p.id !== me && !state.defeatedPlayerIds.includes(p.id))) {
     const rel = relation(state, me, other.id);
-    if (rel.status === "war" && ratio(other.id) < PEACE_OFFER_RATIO && !checkPropose(state, other.id, "peace")) {
+    if (rel.status === "war" && ratio(other.id) < PEACE_OFFER_RATIO && !checkPropose(state, rules, other.id, "peace")) {
       return { type: "proposeTreaty", toPlayerId: other.id, treaty: "peace" };
     }
     if (rel.status === "peace" && ratio(other.id) > WAR_RATIO && !checkDeclareWar(state, rules, other.id)) {
       return { type: "declareWar", onPlayerId: other.id };
     }
-    if (rel.status === "peace" && !rel.partnership && !checkPropose(state, other.id, "partnership")) {
+    if (rel.status === "peace" && !rel.partnership && !checkPropose(state, rules, other.id, "partnership")) {
       return { type: "proposeTreaty", toPlayerId: other.id, treaty: "partnership" };
     }
   }
   return null;
-}
-
-/** Military strength of a player within `distance` of `h`. */
-function strengthNear(state: GameState, rules: GameRules, playerId: string, h: Hex, distance: number): number {
-  return Object.values(state.units)
-    .filter((u) => u.ownerId === playerId && hexDistance(u.hex, h) <= distance)
-    .reduce((sum, u) => {
-      const type = getUnitType(rules.units, u.typeId);
-      return type.attack > 0 ? sum + ((type.attack + type.defense) * u.currentHp) / type.maxHp : sum;
-    }, 0);
 }
 
 /** Distance from an enemy city where the AI gathers its army before attacking. */
@@ -125,16 +109,13 @@ const ATTACK_SUPERIORITY = 1.3;
 const PEACE_ACCEPT_RATIO = 0.9;
 const PEACE_OFFER_RATIO = 0.6;
 const WAR_RATIO = 1.6;
-/** First turn in which the AI considers wonders. */
-const WONDER_FROM_TURN = 6;
-/** Gold kept back for emergencies. */
-const GOLD_RESERVE = 10;
 /** Treasury the AI wants before starting a railway project. */
 const RAIL_PROJECT_GOLD = 40;
 
 /**
- * Province seats where administration eats a city's income; buying units for
- * cities that are threatened and empty, keeping a reserve.
+ * Province seats where administration eats a city's income, a better
+ * government, defenders for threatened cities, railways, and finally buying
+ * whatever the cities are building; always keeping a reserve.
  */
 function economyAction(state: GameState, rules: GameRules): Action | null {
   const me = state.currentPlayerId;
@@ -147,16 +128,14 @@ function economyAction(state: GameState, rules: GameRules): Action | null {
   if (government && gold - governmentChangeCost(state, rules, me) >= GOLD_RESERVE) {
     return { type: "setGovernment", governmentId: government.id };
   }
-  const urgent = ownCities(state, me).find(
-    (c) =>
-      enemyNear(state, c.hex, me) &&
-      militaryAt(state, rules, c.hex, me).length === 0 &&
-      !checkBuy(state, rules, c.id) &&
-      gold - buyCost(rules, c) >= GOLD_RESERVE,
-  );
-  if (urgent) return { type: "buyUnit", cityId: urgent.id };
+  const urgent = buyAction(state, rules, true);
+  if (urgent) return urgent;
+  return railProjectAction(state, rules, gold) ?? buyAction(state, rules, false);
+}
 
-  // With gold to spare, link the capital by rail to the city closest to the enemy.
+/** With gold to spare, links the capital by rail to the city closest to the enemy. */
+function railProjectAction(state: GameState, rules: GameRules, gold: number): Action | null {
+  const me = state.currentPlayerId;
   if (gold < RAIL_PROJECT_GOLD || Object.values(state.projects).some((p) => p.ownerId === me)) return null;
   const capital = ownCities(state, me).find((c) => c.capital);
   const enemyCities = Object.values(state.cities).filter((c) => c.ownerId !== me);
@@ -184,43 +163,6 @@ function bestGovernment(state: GameState, rules: GameRules, playerId: string): G
   const options = rules.governments.governments.filter((g) => !checkSetGovernment(state, rules, g.id) || g.id === current.id);
   const best = maxBy(options, value);
   return best && best.id !== current.id && value(best) > value(current) + 2 ? best : null;
-}
-
-function productionAction(state: GameState, rules: GameRules): Action | null {
-  const me = state.currentPlayerId;
-  const idle = ownCities(state, me).find((c) => c.producing === null);
-  if (!idle) return null;
-  return { type: "setProduction", cityId: idle.id, unitTypeId: chooseProduction(state, rules, idle).id };
-}
-
-/** What the AI (and a city governor) would build in `city` now. */
-export function chooseProduction(state: GameState, rules: GameRules, city: City): { readonly id: string } {
-  const me = city.ownerId;
-  const buildable = rules.units.unitTypes.filter(
-    (t) => canBuildUnit(state, rules, me, t.id) && missingResources(state, rules, me, t.id).length === 0,
-  );
-  const military = buildable.filter((t) => t.attack > 0);
-  const settlers = buildable.find((t) => t.foundsCity);
-  const fastest = minBy(military, (t) => t.productionCost)!;
-
-  if (militaryAt(state, rules, city.hex, me).length === 0) return fastest;
-  const settling =
-    Object.values(state.units).some((u) => u.ownerId === me && getUnitType(rules.units, u.typeId).foundsCity) ||
-    ownCities(state, me).some((c) => c.producing !== null && rules.units.unitTypes.some((t) => t.id === c.producing && t.foundsCity));
-  if (settlers && !settling && ownCities(state, me).length < MAX_CITIES && !enemyNear(state, city.hex, me)) {
-    return settlers;
-  }
-  // A safe, garrisoned capital builds wonders once the game is under way.
-  if (city.capital && state.turn >= WONDER_FROM_TURN && !enemyNear(state, city.hex, me)) {
-    const wonder = minBy(availableWonders(state, rules, me), (w) => w.cost);
-    const racing = ownCities(state, me).some((c) => c.producing !== null && getWonder(rules, c.producing) !== undefined);
-    if (wonder && !racing) return wonder;
-  }
-  const affordable = military.filter((t) => {
-    const turns = turnsToComplete(state, rules, { ...city, producing: t.id, progress: 0 }) ?? Infinity;
-    return turns <= MAX_BUILD_TURNS;
-  });
-  return maxBy(affordable, (t) => unitStrength(t) * 100 - t.productionCost) ?? fastest;
 }
 
 function unitAction(state: GameState, rules: GameRules): Action | null {
@@ -412,13 +354,6 @@ function moveTowards(state: GameState, rules: GameRules, unit: Unit, goal: Hex):
   return best ? { type: "moveUnit", unitId: unit.id, to: best.hex } : null;
 }
 
-function isCitySite(state: GameState, rules: GameRules, h: Hex, playerId: string): boolean {
-  const tile = getTile(state.map, h);
-  if (!tile || tile.terrainId === CITY_TERRAIN_ID) return false;
-  if (unitsAt(state, h).some((u) => u.ownerId !== playerId)) return false;
-  return Object.values(state.cities).every((c) => hexDistance(c.hex, h) >= rules.cities.minCityDistance);
-}
-
 function siteYield(state: GameState, rules: GameRules, h: Hex): number {
   return hexNeighbors(h).reduce((sum, n) => {
     const terrainId = getTile(state.map, n)?.terrainId;
@@ -431,49 +366,10 @@ function needsGarrison(state: GameState, rules: GameRules, city: City): boolean 
   return city.capital || enemyNear(state, city.hex, city.ownerId) || city.loyalty < rules.stability.revoltBelowLoyalty;
 }
 
-function enemyNear(state: GameState, h: Hex, playerId: string): boolean {
-  return enemyWithin(state, h, playerId, THREAT_RANGE);
-}
-
-function enemyWithin(state: GameState, h: Hex, playerId: string, distance: number): boolean {
-  return Object.values(state.units).some((u) => u.ownerId !== playerId && hexDistance(u.hex, h) <= distance);
-}
-
-function ownCities(state: GameState, playerId: string): City[] {
-  return Object.values(state.cities)
-    .filter((c) => c.ownerId === playerId)
-    .sort((a, b) => a.id.localeCompare(b.id));
-}
-
-function militaryAt(state: GameState, rules: GameRules, h: Hex, playerId: string): Unit[] {
-  return unitsAt(state, h).filter((u) => u.ownerId === playerId && getUnitType(rules.units, u.typeId).attack > 0);
-}
-
-function unitStrength(type: UnitType): number {
-  return type.attack + type.defense;
-}
-
 function expected(range: DamageRange): number {
   return range.outcomes.reduce((sum, o) => sum + (o.damage * o.chancePercent) / 100, 0);
 }
 
 function unitNumber(unit: Unit): number {
   return Number(unit.id.slice(1));
-}
-
-function maxBy<T>(items: readonly T[], score: (item: T) => number): T | undefined {
-  let best: T | undefined;
-  let bestScore = -Infinity;
-  for (const item of items) {
-    const s = score(item);
-    if (s > bestScore) {
-      best = item;
-      bestScore = s;
-    }
-  }
-  return best;
-}
-
-function minBy<T>(items: readonly T[], score: (item: T) => number): T | undefined {
-  return maxBy(items, (item) => -score(item));
 }

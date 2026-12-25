@@ -52,6 +52,7 @@ import {
   checkDeclareWar,
   checkPropose,
   declareWar,
+  expireProposals,
   propose,
   type DiplomacyEvent,
   type DiplomacyRejection,
@@ -279,7 +280,7 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       return "reason" in result ? reject(result) : { ok: true, state: result.state, events: [] };
     }
     case "proposeTreaty": {
-      const rejection = checkPropose(state, action.toPlayerId, action.treaty);
+      const rejection = checkPropose(state, rules, action.toPlayerId, action.treaty);
       if (rejection) return reject(rejection);
       return { ok: true, ...propose(state, action.toPlayerId, action.treaty) };
     }
@@ -393,10 +394,8 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     units[unit.id] = { ...unit, movesLeft };
   }
 
-  // Proposals expire when their author's turn comes round again unanswered.
   const passed: GameState = {
-    ...settled,
-    proposals: settled.proposals.filter((p) => p.fromPlayerId !== next.id),
+    ...expireProposals(settled, next.id),
     units,
     currentPlayerId: next.id,
     turn: wrapped ? state.turn + 1 : state.turn,

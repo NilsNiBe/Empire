@@ -1,7 +1,7 @@
 import { atWar } from "./diplomacy";
 import { effectTotal } from "./effects";
-import { hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
-import { stepCost } from "./movement";
+import { hexKey, parseHexKey, type Hex, type HexKey } from "./hex";
+import { stepsFrom } from "./movement";
 import type { GameRules, GameState } from "./state";
 import { getUnitType, type Unit } from "./units";
 
@@ -70,12 +70,8 @@ function spread(state: GameState, rules: GameRules, playerId: string, sources: r
     const key = frontier.splice(best, 1)[0]!;
     if (done.has(key)) continue;
     done.add(key);
-    const here = parseHexKey(key);
-    for (const next of hexNeighbors(here)) {
-      const nextKey = hexKey(next);
+    for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key)) {
       if (blocked.has(nextKey)) continue;
-      const step = stepCost(state, rules, here, next);
-      if (step === null) continue;
       const total = cost.get(key)! + step;
       if (total > range) continue;
       if (total < (cost.get(nextKey) ?? Infinity)) {
@@ -87,8 +83,27 @@ function spread(state: GameState, rules: GameRules, playerId: string, sources: r
   return cost;
 }
 
-/** The player's supply network: own cities plus every depot linked to them, directly or through other depots. */
-export function supplyNetwork(state: GameState, rules: GameRules, playerId: string): Map<HexKey, number> {
+const networkCache = new WeakMap<GameState, { readonly rules: GameRules; readonly byPlayer: Map<string, ReadonlyMap<HexKey, number>> }>();
+
+/**
+ * The player's supply network: own cities plus every depot linked to them, directly or through
+ * other depots. States never change, so the result is remembered per state (many rules ask for it).
+ */
+export function supplyNetwork(state: GameState, rules: GameRules, playerId: string): ReadonlyMap<HexKey, number> {
+  let cache = networkCache.get(state);
+  if (!cache || cache.rules !== rules) {
+    cache = { rules, byPlayer: new Map() };
+    networkCache.set(state, cache);
+  }
+  let network = cache.byPlayer.get(playerId);
+  if (!network) {
+    network = computeNetwork(state, rules, playerId);
+    cache.byPlayer.set(playerId, network);
+  }
+  return network;
+}
+
+function computeNetwork(state: GameState, rules: GameRules, playerId: string): ReadonlyMap<HexKey, number> {
   const nodes: Hex[] = Object.values(state.cities)
     .filter((c) => c.ownerId === playerId)
     .map((c) => c.hex);

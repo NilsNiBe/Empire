@@ -347,7 +347,7 @@ export function App() {
         />
       )}
       {state.winnerId !== null && (
-        <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(newGame(true))} />
+        <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(newGame(true, rules), mods)} />
       )}
       <aside className="sidebar">
         <h1>Empire Reimagined</h1>

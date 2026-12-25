@@ -88,3 +88,12 @@ See design document ch. 13 (tactical depth, empire management, long-term strateg
 | 36 | Multiplayer by file | platform.exportFile (browser download; a desktop build would show a save dialog); Game panel: export the running game as a save file (with mods) and import a save file; each importer sees only their own side through the fog; ARCHITECTURE.md describes how network play and WEGO would build on the Action/applyAction contract | Done |
 
 **Phase 5 complete.** Not implemented: network play and simultaneous turns (WEGO), see ARCHITECTURE.md; sea and air units; rivers and railways in the editor.
+
+## Phase 6 – A better opponent and a more comfortable game
+
+Agreed after the first review of the complete game: the AI used only a small part of the rules, games
+ran alike, and playing took too many clicks.
+
+| # | Iteration | Acceptance | Status |
+|---|---|---|---|
+| 37 | AI production and gold | aiProduction.ts: AI cities decide again after every finished unit (as long as less than one turn of work is invested), build settlers up to a city goal that grows with the map, one pioneers unit, wonders while the army holds its own, and otherwise the best value for money against the enemy's unit classes with a bonus for variety; gold beyond a reserve finishes the cheapest builds within supply; declined or ignored treaties cannot be offered again for 6 turns (`refusals`, save format v17); new games roll a random seed; resource letters are visible on the map; supply networks and movement steps are cached per state/map (AI about 15 times faster); `npm run balance` plays 30 games in parallel with a summary | Done |

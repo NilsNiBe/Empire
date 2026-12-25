@@ -142,6 +142,8 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "This proposal is still waiting for an answer.";
     case "peace-too-recent":
       return `The peace is too recent: wait ${rejection.turnsLeft} more ${rejection.turnsLeft === 1 ? "turn" : "turns"}.`;
+    case "refused-recently":
+      return `This offer was turned down recently: wait ${rejection.turnsLeft} more ${rejection.turnsLeft === 1 ? "turn" : "turns"}.`;
     case "group-no-space":
       return `Not enough space for the group: needs ${rejection.needed}, ${rejection.free} free.`;
   }

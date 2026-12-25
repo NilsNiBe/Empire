@@ -22,6 +22,8 @@ export type Proposal = { readonly fromPlayerId: string; readonly toPlayerId: str
 
 export type DiplomacyRules = {
   readonly minPeaceTurnsBeforeWar: number;
+  /** Turns to wait before offering the same treaty again after it was declined or ignored. */
+  readonly refusalCooldownTurns: number;
   /** Effects every partner gets while a research partnership lasts. */
   readonly partnershipEffects: readonly Effect[];
   /** Culture of all own cities together that wins the game. */
@@ -33,7 +35,7 @@ export type DiplomacyRules = {
 export type DiplomacyRejection =
   | { readonly ok: false; readonly reason: "unknown-player" | "same-player" | "already-at-peace" | "already-at-war" }
   | { readonly ok: false; readonly reason: "needs-peace" | "already-partners" | "no-proposal" | "proposal-pending" }
-  | { readonly ok: false; readonly reason: "peace-too-recent"; readonly turnsLeft: number };
+  | { readonly ok: false; readonly reason: "peace-too-recent" | "refused-recently"; readonly turnsLeft: number };
 
 export type DiplomacyEvent =
   | { readonly type: "treatyProposed"; readonly fromPlayerId: string; readonly toPlayerId: string; readonly treaty: Treaty }
@@ -67,7 +69,23 @@ function checkOther(state: GameState, other: string): DiplomacyRejection | null 
   return null;
 }
 
-export function checkPropose(state: GameState, toPlayerId: string, treaty: Treaty): DiplomacyRejection | null {
+function refusalKey(p: Proposal): string {
+  return `${p.fromPlayerId}|${p.toPlayerId}|${p.treaty}`;
+}
+
+/** Remembers that proposals were turned down, so they cannot be repeated every turn. */
+function refuse(state: GameState, proposals: readonly Proposal[]): GameState {
+  return { ...state, refusals: { ...state.refusals, ...Object.fromEntries(proposals.map((p) => [refusalKey(p), state.turn])) } };
+}
+
+/** Proposals expire when their author's turn comes round again unanswered; that counts as a refusal. */
+export function expireProposals(state: GameState, authorId: string): GameState {
+  const expired = state.proposals.filter((p) => p.fromPlayerId === authorId);
+  if (expired.length === 0) return state;
+  return { ...refuse(state, expired), proposals: state.proposals.filter((p) => p.fromPlayerId !== authorId) };
+}
+
+export function checkPropose(state: GameState, rules: GameRules, toPlayerId: string, treaty: Treaty): DiplomacyRejection | null {
   const problem = checkOther(state, toPlayerId);
   if (problem) return problem;
   const current = relation(state, state.currentPlayerId, toPlayerId);
@@ -77,7 +95,10 @@ export function checkPropose(state: GameState, toPlayerId: string, treaty: Treat
   const pending = state.proposals.some(
     (p) => p.treaty === treaty && relationKey(p.fromPlayerId, p.toPlayerId) === relationKey(state.currentPlayerId, toPlayerId),
   );
-  return pending ? { ok: false, reason: "proposal-pending" } : null;
+  if (pending) return { ok: false, reason: "proposal-pending" };
+  const refused = state.refusals[refusalKey({ fromPlayerId: state.currentPlayerId, toPlayerId, treaty })];
+  const turnsLeft = refused === undefined ? 0 : refused + rules.diplomacy.refusalCooldownTurns - state.turn;
+  return turnsLeft > 0 ? { ok: false, reason: "refused-recently", turnsLeft } : null;
 }
 
 export function propose(state: GameState, toPlayerId: string, treaty: Treaty): { state: GameState; events: DiplomacyEvent[] } {
@@ -104,7 +125,8 @@ export function answer(
   const me = state.currentPlayerId;
   const proposals = state.proposals.filter((p) => !(p.fromPlayerId === fromPlayerId && p.toPlayerId === me && p.treaty === treaty));
   let next: GameState = { ...state, proposals };
-  if (accept) {
+  if (!accept) next = refuse(next, [{ fromPlayerId, toPlayerId: me, treaty }]);
+  else {
     const current = relation(state, me, fromPlayerId);
     next =
       treaty === "peace"

@@ -67,14 +67,14 @@ export function DiplomacyPanel({ state, rules, playerColors, onAction }: Props) 
             </div>
             <div className="new-game-row">
               {rel.status === "war"
-                ? button("Offer peace", { type: "proposeTreaty", toPlayerId: other.id, treaty: "peace" }, checkPropose(state, other.id, "peace"))
+                ? button("Offer peace", { type: "proposeTreaty", toPlayerId: other.id, treaty: "peace" }, checkPropose(state, rules, other.id, "peace"))
                 : button("Declare war", { type: "declareWar", onPlayerId: other.id }, checkDeclareWar(state, rules, other.id))}
               {rel.status === "peace" &&
                 !rel.partnership &&
                 button(
                   "Offer research partnership",
                   { type: "proposeTreaty", toPlayerId: other.id, treaty: "partnership" },
-                  checkPropose(state, other.id, "partnership"),
+                  checkPropose(state, rules, other.id, "partnership"),
                 )}
             </div>
           </div>

@@ -250,6 +250,8 @@ export class MapRenderer {
   private drawCities(): void {
     const g = this.cityLayer;
     g.clear();
+    // Clear all labels first: resource letters and city names share this container.
+    for (const child of this.cityLabels.removeChildren()) child.destroy();
     // Supply depots: a crate in the owner's color near the upper left edge.
     for (const [key, ownerId] of Object.entries(this.state.depots)) {
       const center = hexToPixel(parseHexKey(key));
@@ -287,7 +289,6 @@ export class MapRenderer {
           .stroke({ width: 0.8, color: 0x111111 });
       }
     }
-    for (const child of this.cityLabels.removeChildren()) child.destroy();
     const marks = new Graphics();
     this.cityLabels.addChild(marks);
 

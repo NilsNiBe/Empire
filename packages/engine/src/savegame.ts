@@ -9,7 +9,7 @@ import { ENGINE_VERSION } from "./version";
  * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
  * migration from the previous version to MIGRATIONS.
  */
-export const SAVE_FORMAT_VERSION = 16;
+export const SAVE_FORMAT_VERSION = 17;
 
 export type SaveGame = {
   readonly formatVersion: number;
@@ -85,6 +85,8 @@ const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Reco
     })),
   // v16 added historical events.
   15: (raw) => updateState(raw, (state) => ({ activeEvents: [], pastEventIds: [], ...state })),
+  // v17 added the memory of declined treaties.
+  16: (raw) => updateState(raw, (state) => ({ refusals: {}, ...state })),
 };
 
 function updateState(raw: Record<string, unknown>, update: (state: Record<string, unknown>) => Record<string, unknown>) {

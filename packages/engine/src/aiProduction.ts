@@ -1,0 +1,152 @@
+import type { Action } from "./actions";
+import {
+  enemyNear,
+  isCitySite,
+  maxBy,
+  militaryAt,
+  minBy,
+  ownCities,
+  SETTLE_RANGE,
+  strength,
+  unitStrength,
+} from "./aiCommon";
+import { cityProduction, turnsToComplete, type City } from "./cities";
+import { availableWonders, getWonder } from "./civics";
+import { atWar } from "./diplomacy";
+import { buyCost, checkBuy, treasury } from "./economy";
+import { fortificationLevel, maxFortificationLevel } from "./fortification";
+import { hexDistance } from "./hex";
+import { missingResources } from "./resources";
+import { canFit, type GameRules, type GameState } from "./state";
+import { supplyDemand, supplyPool } from "./supply";
+import { canBuildUnit } from "./technology";
+import { getUnitType, type UnitType } from "./units";
+
+/** What the computer opponent (and a city governor) builds and buys. Pure and deterministic, like ai.ts. */
+
+/** The AI aims for one city per this many map tiles and player. */
+const TILES_PER_CITY = 20;
+const MIN_CITY_GOAL = 4;
+/** Longest build time the AI accepts for a military unit. */
+const MAX_BUILD_TURNS = 5;
+/** First turn in which the AI considers wonders. */
+const WONDER_FROM_TURN = 6;
+/** Wonders wait while the army is weaker than this share of the strongest enemy. */
+const WONDER_MIN_STRENGTH_RATIO = 0.8;
+/** Gold kept back for emergencies. */
+export const GOLD_RESERVE = 10;
+/** The AI does not buy units beyond this share of its supply. */
+const SUPPLY_LIMIT = 1.2;
+/** Artillery is worth more than its numbers: most targets cannot strike back. */
+const RANGED_BONUS = 1.3;
+/** How strongly a class loses value the more of the army already belongs to it. */
+const VARIETY = 1.5;
+
+/** Every city that is idle or has just finished something gets the currently best task. */
+export function productionAction(state: GameState, rules: GameRules): Action | null {
+  for (const city of ownCities(state, state.currentPlayerId)) {
+    if (!isOpenToChange(state, rules, city)) continue;
+    const { id } = chooseProduction(state, rules, city);
+    if (id !== city.producing) return { type: "setProduction", cityId: city.id, unitTypeId: id };
+  }
+  return null;
+}
+
+/** Whether a new choice costs nothing: idle, blocked, or less than one turn of work invested in a unit. */
+function isOpenToChange(state: GameState, rules: GameRules, city: City): boolean {
+  if (city.producing === null) return true;
+  const undefended = militaryAt(state, rules, city.hex, city.ownerId).length === 0 && enemyNear(state, city.hex, city.ownerId);
+  if (getWonder(rules, city.producing)) return undefended;
+  if (missingResources(state, rules, city.ownerId, city.producing).length > 0) return true;
+  return city.progress < cityProduction(state, rules, city).total;
+}
+
+/**
+ * What the AI would build in `city` now. Never looks at what `city` itself is
+ * building, so the choice is stable when asked again in the same turn.
+ */
+export function chooseProduction(state: GameState, rules: GameRules, city: City): { readonly id: string } {
+  const me = city.ownerId;
+  const buildable = rules.units.unitTypes.filter(
+    (t) => canBuildUnit(state, rules, me, t.id) && missingResources(state, rules, me, t.id).length === 0,
+  );
+  const military = buildable.filter((t) => t.attack > 0 && !t.canFortify);
+  const fastest = minBy(military, (t) => t.productionCost)!;
+  if (militaryAt(state, rules, city.hex, me).length === 0) return fastest;
+
+  const safe = !enemyNear(state, city.hex, me);
+  const others = ownCities(state, me).filter((c) => c.id !== city.id);
+  const elsewhere = new Set(others.map((c) => c.producing));
+  const ownUnits = Object.values(state.units).filter((u) => u.ownerId === me);
+  /** Whether a unit of the type exists or is on its way in another city. */
+  const provided = (type: UnitType) => elsewhere.has(type.id) || ownUnits.some((u) => u.typeId === type.id);
+
+  const settlers = buildable.find((t) => t.foundsCity);
+  if (safe && settlers && !provided(settlers) && others.length + 1 < cityGoal(state) && hasCitySite(state, rules, city)) return settlers;
+
+  const pioneers = buildable.find((t) => t.canFortify);
+  const unfortified = [city, ...others].some((c) => fortificationLevel(state, c.hex) < maxFortificationLevel(rules));
+  if (safe && pioneers && !provided(pioneers) && unfortified) return pioneers;
+
+  // A safe capital builds wonders while the army holds its own; any safe city does when supply is used up.
+  const enemies = state.players.filter((p) => atWar(state, p.id, me) && !state.defeatedPlayerIds.includes(p.id));
+  const strongest = Math.max(0, ...enemies.map((p) => strength(state, rules, p.id)));
+  const armyHolds = strength(state, rules, me) >= strongest * WONDER_MIN_STRENGTH_RATIO;
+  const supplyUsedUp = supplyDemand(state, rules, me) >= supplyPool(state, rules, me);
+  if (safe && armyHolds && state.turn >= WONDER_FROM_TURN && (city.capital || supplyUsedUp)) {
+    const wonder = minBy(
+      availableWonders(state, rules, me).filter((w) => !elsewhere.has(w.id)),
+      (w) => w.cost,
+    );
+    if (wonder) return wonder;
+  }
+
+  const inTime = military.filter((t) => {
+    const turns = turnsToComplete(state, rules, { ...city, producing: t.id, progress: 0 }) ?? Infinity;
+    return turns <= MAX_BUILD_TURNS;
+  });
+  return maxBy(inTime, (t) => militaryValue(state, rules, me, t)) ?? fastest;
+}
+
+/** Value for money of a unit type against the enemy's army, lower the more of its class the player already has. */
+function militaryValue(state: GameState, rules: GameRules, me: string, type: UnitType): number {
+  const classOf = (typeId: string) => getUnitType(rules.units, typeId).targetClass;
+  const enemies = Object.values(state.units).filter((u) => atWar(state, u.ownerId, me));
+  const modifiers = rules.combat.classModifiersPercent[type.targetClass] ?? {};
+  const matchup =
+    enemies.length === 0 ? 1 : enemies.reduce((sum, u) => sum + (modifiers[classOf(u.typeId)] ?? 100) / 100, 0) / enemies.length;
+  const army = Object.values(state.units).filter((u) => u.ownerId === me && getUnitType(rules.units, u.typeId).attack > 0);
+  const share = army.length === 0 ? 0 : army.filter((u) => classOf(u.typeId) === type.targetClass).length / army.length;
+  const power = unitStrength(type) * (type.maxHp / 10) * matchup * (type.rangedAttack ? RANGED_BONUS : 1);
+  return power / Math.sqrt(type.productionCost) / (1 + VARIETY * share);
+}
+
+function cityGoal(state: GameState): number {
+  return Math.max(MIN_CITY_GOAL, Math.floor(state.map.tiles.length / (TILES_PER_CITY * state.players.length)));
+}
+
+function hasCitySite(state: GameState, rules: GameRules, city: City): boolean {
+  return state.map.tiles.some((t) => hexDistance(t.hex, city.hex) <= SETTLE_RANGE && isCitySite(state, rules, t.hex, city.ownerId));
+}
+
+/**
+ * Spends gold beyond the reserve: first on defenders for threatened empty
+ * cities, then on finishing whatever is cheapest to finish.
+ */
+export function buyAction(state: GameState, rules: GameRules, urgentOnly: boolean): Action | null {
+  const me = state.currentPlayerId;
+  const gold = treasury(state, me);
+  const payable = ownCities(state, me).filter((c) => !checkBuy(state, rules, c.id) && gold - buyCost(rules, c) >= GOLD_RESERVE);
+  if (urgentOnly) {
+    const urgent = payable.find((c) => enemyNear(state, c.hex, me) && militaryAt(state, rules, c.hex, me).length === 0);
+    return urgent ? { type: "buyUnit", cityId: urgent.id } : null;
+  }
+  const supplyLeft = supplyPool(state, rules, me) * SUPPLY_LIMIT - supplyDemand(state, rules, me);
+  const useful = payable.filter((c) => {
+    if ((turnsToComplete(state, rules, c) ?? Infinity) <= 1) return false;
+    if (getWonder(rules, c.producing!)) return true;
+    return getUnitType(rules.units, c.producing!).supplyCost <= supplyLeft && canFit(state, rules, c.producing!, me, c.hex).ok;
+  });
+  const best = minBy(useful, (c) => buyCost(rules, c));
+  return best ? { type: "buyUnit", cityId: best.id } : null;
+}

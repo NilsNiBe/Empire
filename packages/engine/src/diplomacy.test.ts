@@ -87,6 +87,16 @@ describe("diplomacy (design doc 10.6)", () => {
     const { state } = play(start, [{ type: "proposeTreaty", toPlayerId: "p2", treaty: "peace" }, END, END]);
     expect(state.proposals).toEqual([]);
   });
+
+  it("blocks repeating a declined or ignored offer for a while", () => {
+    const offer: Action = { type: "proposeTreaty", toPlayerId: "p2", treaty: "peace" };
+    const { state } = play(start, [offer, END, { type: "answerTreaty", fromPlayerId: "p1", treaty: "peace", accept: false }, END]);
+    const turnsLeft = rules.diplomacy.refusalCooldownTurns - 1;
+    expect(applyAction(state, rules, offer)).toMatchObject({ rejection: { reason: "refused-recently", turnsLeft } });
+    expect(applyAction(play(start, [offer, END, END]).state, rules, offer)).toMatchObject({ rejection: { reason: "refused-recently" } });
+    const later = play(state, Array.from({ length: 2 * turnsLeft }, () => END)).state;
+    expect(applyAction(later, rules, offer).ok).toBe(true);
+  });
 });
 
 describe("peaceful victories (design doc 10.8)", () => {

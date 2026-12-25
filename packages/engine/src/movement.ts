@@ -30,6 +30,32 @@ export function stepCost(state: GameState, rules: GameRules, from: Hex, to: Hex)
   return terrain.moveCost + river;
 }
 
+export type Step = { readonly key: HexKey; readonly cost: number };
+
+const stepCache = new WeakMap<GameState["map"], { readonly terrain: GameRules["terrain"]; readonly steps: Map<HexKey, readonly Step[]> }>();
+
+/**
+ * Steps out of the hex `key` with their cost, in direction order. Terrain never
+ * changes without a new map object, so the result is remembered per map.
+ */
+export function stepsFrom(state: GameState, rules: GameRules, key: HexKey): readonly Step[] {
+  let cache = stepCache.get(state.map);
+  if (!cache || cache.terrain !== rules.terrain) {
+    cache = { terrain: rules.terrain, steps: new Map() };
+    stepCache.set(state.map, cache);
+  }
+  let steps = cache.steps.get(key);
+  if (!steps) {
+    const here = parseHexKey(key);
+    steps = hexNeighbors(here).flatMap((next) => {
+      const cost = stepCost(state, rules, here, next);
+      return cost === null ? [] : [{ key: hexKey(next), cost }];
+    });
+    cache.steps.set(key, steps);
+  }
+  return steps;
+}
+
 type PathNode = { readonly cost: number; readonly prev: HexKey | null };
 
 /**
@@ -40,6 +66,7 @@ function findPaths(state: GameState, rules: GameRules, unit: Unit, budget: numbe
   const nodes = new Map<HexKey, PathNode>([[hexKey(unit.hex), { cost: 0, prev: null }]]);
   const done = new Set<HexKey>();
   const frontier: HexKey[] = [hexKey(unit.hex)];
+  const enemies = new Set(Object.values(state.units).filter((u) => u.ownerId !== unit.ownerId).map((u) => hexKey(u.hex)));
 
   while (frontier.length > 0) {
     // Small maps: a linear scan is fast enough and keeps the order deterministic.
@@ -50,16 +77,12 @@ function findPaths(state: GameState, rules: GameRules, unit: Unit, budget: numbe
     const key = frontier.splice(bestIndex, 1)[0]!;
     if (done.has(key)) continue;
     done.add(key);
-    const current = parseHexKey(key);
     const currentCost = nodes.get(key)!.cost;
 
-    for (const next of hexNeighbors(current)) {
-      const step = stepCost(state, rules, current, next);
-      if (step === null) continue;
-      if (unitsAt(state, next).some((u) => u.ownerId !== unit.ownerId)) continue;
+    for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key)) {
+      if (enemies.has(nextKey)) continue;
       const cost = currentCost + step;
       if (cost > budget) continue;
-      const nextKey = hexKey(next);
       const known = nodes.get(nextKey);
       if (!known || cost < known.cost) {
         nodes.set(nextKey, { cost, prev: key });
