@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyAction,
   applyMods,
@@ -33,11 +33,15 @@ import { AUTOSAVE_ID, defaultSaveName, storeGame } from "../game/saves";
 import { createBrowserPlatform } from "../platform";
 import { describeRejection } from "../game/moveText";
 import { attackableHexes, previewStrike, strikeAction, strikeFor } from "../game/orders";
+import { playSound, soundFor } from "../game/sounds";
+import { nextReadyUnit, openDecisions, type OpenDecision } from "../game/turnHelp";
+import { combatEffects, isWorthWatching, type MapEffects } from "../render/animations";
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
 import { AttackPanel } from "./AttackPanel";
 import { CityPanel } from "./CityPanel";
 import { EditorView } from "./EditorView";
+import { FirstSteps } from "./FirstSteps";
 import { FoundCityPanel } from "./FoundCityPanel";
 import { GameCanvas } from "./GameCanvas";
 import { DiplomacyPanel } from "./DiplomacyPanel";
@@ -45,22 +49,36 @@ import { GovernmentPanel } from "./GovernmentPanel";
 import { GroupAttackPanel } from "./GroupAttackPanel";
 import { GroupPanel } from "./GroupPanel";
 import { HandoverScreen } from "./HandoverScreen";
+import { HelpOverlay } from "./HelpOverlay";
 import { HexDetail } from "./HexDetail";
 import { MovePanel } from "./MovePanel";
 import { OrdersPanel } from "./OrdersPanel";
 import { ProjectsPanel } from "./ProjectsPanel";
 import { ResearchPanel } from "./ResearchPanel";
 import { SavePanel } from "./SavePanel";
+import { SettingsPanel } from "./SettingsPanel";
 import { TileInfo } from "./TileInfo";
 import { TurnBar } from "./TurnBar";
 import { UnitInfo } from "./UnitInfo";
 import { VictoryBanner } from "./VictoryBanner";
 
 const NO_HOVER: MapClick = { hex: null, unitId: null, shiftKey: false };
-/** Pause between AI actions so its moves can be followed on the map. */
-const AI_STEP_MS = 150;
-/** Messages kept in the event log. */
-const LOG_LENGTH = 12;
+/** Pauses between AI actions: long enough to follow fights and moves in sight, none for the rest. */
+const AI_FIGHT_MS = 450;
+const AI_MOVE_MS = 200;
+const AI_HIDDEN_MS = 10;
+/** With animations switched off. */
+const AI_FAST_MS = 60;
+/** Messages kept in the history, and shown on the map. */
+const LOG_LENGTH = 100;
+const LOG_ON_MAP = 6;
+
+const TABS = [
+  ["selection", "Selection"],
+  ["empire", "Empire"],
+  ["game", "Game"],
+] as const;
+type Tab = (typeof TABS)[number][0];
 
 /** Host platform services (save storage, later e.g. Steam features). */
 const platform = createBrowserPlatform();
@@ -102,6 +120,22 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [eventLog, setEventLog] = useState<readonly string[]>([]);
+  /** Messages since the player's last turn started or order was given, shown on the map. */
+  const [news, setNews] = useState<readonly string[]>([]);
+  const [settings, setSettings] = useState(platform.settings.load);
+  const [tab, setTab] = useState<Tab>("selection");
+  const [showHelp, setShowHelp] = useState(false);
+  /** End Turn was pressed with decisions open and waits for a second press. */
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
+  const [effects, setEffects] = useState<MapEffects | null>(null);
+  const [focus, setFocus] = useState<{ readonly hex: Hex } | null>(null);
+  /** Pause before the next AI action, set by what the last one showed. */
+  const aiPause = useRef(AI_MOVE_MS);
+
+  const changeSettings = useCallback((next: typeof settings) => {
+    setSettings(next);
+    platform.settings.save(next);
+  }, []);
   /** Bumped after autosaves so the save list refreshes. */
   const [savesVersion, setSavesVersion] = useState(0);
 
@@ -113,17 +147,35 @@ export function App() {
     setSelection(null);
     setHover(NO_HOVER);
     setEventLog([]);
+    setNews([]);
+    setEffects(null);
     setLastError(null);
   }, []);
 
   const aiToMove = game.winnerId === null && isAiPlayer(game, game.currentPlayerId);
 
-  /** Log texts for what an action did; `append` keeps earlier messages (used during AI turns). */
-  const logEvents = useCallback((events: readonly GameEvent[], before: GameState, after: GameState, append: boolean) => {
-    const texts = visibleEvents(events, before, after).map((e) => describeEvent(e, before, rules));
-    if (append) setEventLog((log) => [...log, ...texts].slice(-LOG_LENGTH));
-    else if (texts.length > 0) setEventLog(texts);
-  }, []);
+  /** Shows what an action did: log, sound, animations; `append` keeps earlier news (used during AI turns). */
+  const showEvents = useCallback(
+    (events: readonly GameEvent[], before: GameState, after: GameState, append: boolean, fallback?: "move") => {
+      const viewer = viewerOf(before);
+      const seenBefore = viewer ? viewForPlayer(before, rules, viewer) : before;
+      const seenAfter = viewer ? viewForPlayer(after, rules, viewer) : after;
+      const shown = visibleEvents(events, before, after);
+      // The budget is always visible in the turn bar.
+      const texts = shown.filter((e) => e.type !== "budget").map((e) => describeEvent(e, before, rules));
+      setEventLog((log) => [...log, ...texts].slice(-LOG_LENGTH));
+      setNews((old) => (append ? [...old, ...texts] : texts.length > 0 ? texts : old).slice(-LOG_ON_MAP));
+      if (settings.sound) {
+        const sound = soundFor(shown, viewer) ?? fallback;
+        if (sound) playSound(sound);
+      }
+      const fights = combatEffects(events, seenBefore).length > 0;
+      if (fights) setEffects((last) => ({ id: (last?.id ?? 0) + 1, events, before: seenBefore }));
+      if (!isWorthWatching(seenBefore, seenAfter, events)) aiPause.current = AI_HIDDEN_MS;
+      else aiPause.current = !settings.animations ? AI_FAST_MS : fights ? AI_FIGHT_MS : AI_MOVE_MS;
+    },
+    [rules, settings.sound, settings.animations],
+  );
 
   /** Autosave whenever a human player is about to move. */
   const autosave = useCallback((next: GameState) => {
@@ -135,17 +187,54 @@ export function App() {
     );
   }, [mods]);
 
-  const endTurn = useCallback(() => {
-    if (aiToMove || handoverTo) return;
-    const result = applyAction(game, rules, { type: "endTurn" });
-    if (!result.ok) return;
-    setGame(result.state);
-    setSelection(null);
-    setEventLog([]);
-    logEvents(result.events, game, result.state, false);
-    autosave(result.state);
-    if (!isAiPlayer(result.state, result.state.currentPlayerId)) setHandoverTo(result.state.currentPlayerId);
-  }, [game, aiToMove, handoverTo, logEvents, autosave]);
+  const decisions = useMemo(() => (aiToMove ? [] : openDecisions(state, rules)), [aiToMove, state, rules]);
+  useEffect(() => setConfirmingEnd(false), [game]);
+
+  /** Ends the turn; with decisions open, only when `force` is set (second press). */
+  const endTurn = useCallback(
+    (force: boolean) => {
+      if (aiToMove || handoverTo) return;
+      if (decisions.length > 0 && !force) {
+        setConfirmingEnd(true);
+        return;
+      }
+      const result = applyAction(game, rules, { type: "endTurn" });
+      if (!result.ok) return;
+      setGame(result.state);
+      setSelection(null);
+      setNews([]);
+      showEvents(result.events, game, result.state, false);
+      autosave(result.state);
+      if (result.state.winnerId === null && !isAiPlayer(result.state, result.state.currentPlayerId)) {
+        setHandoverTo(result.state.currentPlayerId);
+      }
+    },
+    [game, rules, aiToMove, handoverTo, decisions, showEvents, autosave],
+  );
+
+  const selectCity = useCallback(
+    (cityId: string) => {
+      const city = state.cities[cityId];
+      if (!city) return;
+      setSelection({ kind: "hex", hex: city.hex });
+      setFocus({ hex: city.hex });
+      setTab("selection");
+    },
+    [state],
+  );
+  const decide = useCallback(
+    (decision: OpenDecision) => (decision.kind === "city" ? selectCity(decision.city.id) : setTab("empire")),
+    [selectCity],
+  );
+
+  const selectNextUnit = useCallback(() => {
+    if (aiToMove) return;
+    const next = nextReadyUnit(state, selection?.kind === "units" ? selection.focusId : null);
+    if (!next) return;
+    setSelection(selectUnit(next.id));
+    setFocus({ hex: next.hex });
+    setTab("selection");
+  }, [state, selection, aiToMove]);
 
   // The AI plays one action per tick until its turn ends.
   useEffect(() => {
@@ -156,22 +245,28 @@ export function App() {
       if (!result.ok) result = applyAction(game, rules, { type: "endTurn" });
       if (!result.ok) return;
       setGame(result.state);
-      logEvents(result.events, game, result.state, true);
+      showEvents(result.events, game, result.state, true);
       if (result.state.currentPlayerId !== game.currentPlayerId) autosave(result.state);
-    }, AI_STEP_MS);
+    }, aiPause.current);
     return () => window.clearTimeout(timer);
-  }, [game, aiToMove, logEvents, autosave]);
+  }, [game, rules, aiToMove, showEvents, autosave]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelection(null);
+      if (editing || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.key === "?") setShowHelp((shown) => !shown);
+      if (showHelp) return;
+      if (e.key === "Escape") {
+        setSelection(null);
+        setConfirmingEnd(false);
+      }
+      if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey) selectNextUnit();
       // Buttons handle Enter themselves; avoid ending two turns at once.
-      const onControl = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
-      if (e.key === "Enter" && !e.repeat && !onControl) endTurn();
+      if (e.key === "Enter" && !e.repeat && !(e.target instanceof HTMLButtonElement)) endTurn(confirmingEnd);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [endTurn]);
+  }, [endTurn, confirmingEnd, selectNextUnit, showHelp, editing]);
 
   useEffect(() => setLastError(null), [selection]);
 
@@ -253,6 +348,7 @@ export function App() {
   const handleMapClick = useCallback(
     ({ hex, unitId, shiftKey }: MapClick) => {
       if (aiToMove) return;
+      if (hex) setTab("selection");
       if (unitId) pickUnit(unitId, shiftKey);
       else if (hex && !shiftKey) setSelection({ kind: "hex", hex });
       else if (!hex) setSelection(null);
@@ -275,13 +371,14 @@ export function App() {
       if (result.ok) {
         setGame(result.state);
         setLastError(null);
-        logEvents(result.events, game, result.state, false);
+        const moved = action.type === "moveUnit" || action.type === "moveGroup" || action.type === "railMove";
+        showEvents(result.events, game, result.state, false, moved ? "move" : undefined);
       } else {
         setLastError(describeRejection(result.rejection, unitName));
       }
       return result;
     },
-    [game, unitName, logEvents],
+    [game, rules, unitName, showEvents],
   );
 
   const handleSecondaryClick = useCallback(
@@ -321,24 +418,221 @@ export function App() {
     );
   }
 
+  const cityPanel = detailCity && (
+    <CityPanel
+      state={state}
+      rules={rules}
+      city={detailCity}
+      playerColors={mapDisplay.playerColors}
+      onSetProduction={(cityId, unitTypeId) => runAction({ type: "setProduction", cityId, unitTypeId })}
+      onBuy={(cityId) => runAction({ type: "buyUnit", cityId })}
+      onSetSeat={(cityId, seat) => runAction({ type: "setProvinceSeat", cityId, seat })}
+      onSetGovernor={(cityId, on) => runAction({ type: "setGovernor", cityId, on })}
+    />
+  );
+  const playing = state.winnerId === null && !aiToMove;
+  const proposals = playing ? state.proposals.filter((p) => p.toPlayerId === state.currentPlayerId).length : 0;
+
+  const selectionTab = (
+    <>
+      {!settings.introDone && playing && viewerId && (
+        <FirstSteps
+          compact={selection !== null}
+          state={state}
+          rules={rules}
+          playerId={viewerId}
+          onClose={() => changeSettings({ ...settings, introDone: true })}
+          onHelp={() => setShowHelp(true)}
+        />
+      )}
+      {selection?.kind === "hex" && cityPanel}
+      {groupAttackPlan?.ok && hoveredHex && (
+        <GroupAttackPanel state={state} rules={rules} hex={hoveredHex} strikes={groupAttackPlan.strikes} />
+      )}
+      {attackPreview && "attack" in attackPreview && <AttackPanel state={state} rules={rules} preview={attackPreview} />}
+      {commandable.length > 0 && (
+        <MovePanel
+          units={commandable}
+          plan={movePlan}
+          unitName={unitName}
+          attackProblem={
+            attackPreview && !("attack" in attackPreview)
+              ? describeRejection(attackPreview)
+              : groupAttackPlan && !groupAttackPlan.ok
+                ? describeRejection(groupAttackPlan)
+                : null
+          }
+          lastError={lastError}
+        />
+      )}
+      {commandable.length === 0 && lastError && <p className="move-blocked">Order rejected: {lastError}</p>}
+      {singleUnit && getUnitType(rules.units, singleUnit.typeId).foundsCity && (
+        <FoundCityPanel
+          state={state}
+          rules={rules}
+          unit={singleUnit}
+          onFound={(name) => {
+            if (runAction({ type: "foundCity", unitId: singleUnit.id, name }).ok) setSelection({ kind: "hex", hex: singleUnit.hex });
+          }}
+        />
+      )}
+      {singleUnit && !aiToMove && (
+        <OrdersPanel state={state} rules={rules} unit={singleUnit} hoveredHex={hoveredHex} onAction={runAction} />
+      )}
+      {singleUnit && railOptions.length > 0 && (
+        <section className="panel">
+          <h2>Rail transport</h2>
+          <p className="muted">
+            {hoverRail ? "Right-click to go by rail. " : "Violet hexes are reachable by rail. "}
+            Uses the unit's whole turn (no attack afterwards). Capacity left this turn: {railCapacityLeft(state, rules)} of{" "}
+            {railCapacity(state, rules, state.currentPlayerId)} space points.
+          </p>
+        </section>
+      )}
+      {detailHex && unitsAt(state, detailHex).length > 0 && (
+        <HexDetail
+          state={state}
+          rules={rules}
+          display={mapDisplay}
+          hex={detailHex}
+          selectedUnitIds={groupUnits.map((u) => u.id)}
+          onSelectUnit={pickUnit}
+          onSelectAll={detailOwnIds.length > 0 ? () => setSelection((current) => addUnits(current, detailOwnIds, false)) : undefined}
+        />
+      )}
+      {groupUnits.length > 1 && selection?.kind === "units" && (
+        <GroupPanel
+          rules={rules}
+          units={groupUnits}
+          focusId={selection.focusId}
+          onFocus={(focusId) => setSelection({ ...selection, focusId })}
+          onRemove={(unitId) => setSelection((current) => toggleUnit(current, unitId))}
+        />
+      )}
+      {focusUnit && (
+        <UnitInfo
+          state={state}
+          rules={rules}
+          unit={focusUnit}
+          playerColor={mapDisplay.playerColors[focusUnit.ownerId]}
+          next={focusUnit.ownerId === viewerId ? supplyReport(state, rules, focusUnit.ownerId).units[focusUnit.id] : undefined}
+        />
+      )}
+      {selection?.kind !== "hex" && cityPanel}
+      <TileInfo state={state} rules={rules} playerColors={mapDisplay.playerColors} hex={hoveredHex ?? detailHex} />
+    </>
+  );
+
+  const empireTab = (
+    <>
+      <label className="map-option">
+        <input type="checkbox" checked={showSupply} onChange={(e) => setShowSupply(e.target.checked)} />
+        Show supply network on the map
+      </label>
+      {playing ? (
+        <>
+          <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
+          <DiplomacyPanel state={state} game={game} rules={rules} playerColors={mapDisplay.playerColors} onAction={runAction} />
+          <GovernmentPanel state={state} rules={rules} onAdopt={(governmentId) => runAction({ type: "setGovernment", governmentId })} />
+          <ProjectsPanel state={state} rules={rules} onAction={runAction} />
+        </>
+      ) : (
+        <p className="muted">Available during your turn.</p>
+      )}
+    </>
+  );
+
+  const gameTab = (
+    <>
+      <SavePanel
+        platform={platform}
+        state={game}
+        scenarioId={scenarioId}
+        savesVersion={savesVersion}
+        mods={mods}
+        baseRules={baseRules}
+        onLoad={replaceGame}
+        onStartWithMods={(nextMods) => replaceGame(newGame(true, applyMods(baseRules, nextMods).rules), nextMods)}
+        onNewGame={(blueIsAi) => replaceGame(newGame(blueIsAi, rules), mods)}
+        onSetAi={(playerId, ai) => setGame((g) => setController(g, playerId, ai ? "ai" : "human"))}
+      />
+      <SettingsPanel settings={settings} onChange={changeSettings} onHelp={() => setShowHelp(true)} />
+      <details className="panel">
+        <summary>History</summary>
+        <ul className="history">
+          {eventLog.map((text, i) => (
+            <li key={i}>{text}</li>
+          ))}
+        </ul>
+        {eventLog.length === 0 && <p className="muted">Nothing has happened yet.</p>}
+      </details>
+      <p className="muted">
+        Engine v{ENGINE_VERSION} ·{" "}
+        <button type="button" className="link-button" onClick={() => setEditing(true)}>
+          Scenario editor
+        </button>
+      </p>
+    </>
+  );
+
   return (
     <div className="app">
-      <GameCanvas
-        // A different map needs a new renderer; same-map loads just update the state.
-        key={`${state.map.id}|${mods.map((m) => m.id).join(",")}`}
-        state={state}
-        rules={rules}
-        display={mapDisplay}
-        fog={visible}
-        supplyOverlay={supplyOverlay}
-        projectRoutes={projectRoutes}
-        selection={selection}
-        moveOverlay={moveOverlay}
-        onHover={setHover}
-        onClick={handleMapClick}
-        onDoubleClick={handleDoubleClick}
-        onSecondaryClick={handleSecondaryClick}
-      />
+      <div className="map-area">
+        <GameCanvas
+          // A different map needs a new renderer; same-map loads just update the state.
+          key={`${state.map.id}|${mods.map((m) => m.id).join(",")}`}
+          state={state}
+          effects={effects}
+          animate={settings.animations}
+          focus={focus}
+          rules={rules}
+          display={mapDisplay}
+          fog={visible}
+          supplyOverlay={supplyOverlay}
+          projectRoutes={projectRoutes}
+          selection={selection}
+          moveOverlay={moveOverlay}
+          onHover={setHover}
+          onClick={handleMapClick}
+          onDoubleClick={handleDoubleClick}
+          onSecondaryClick={handleSecondaryClick}
+        />
+        {news.length > 0 && (
+          <ul className="news" aria-live="polite">
+            {news.map((text, i) => (
+              <li key={i}>{text}</li>
+            ))}
+          </ul>
+        )}
+        {state.winnerId !== null && (
+          <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(newGame(true, rules), mods)} />
+        )}
+      </div>
+      <aside className="sidebar game-sidebar">
+        <TurnBar
+          state={state}
+          rules={rules}
+          playerColors={mapDisplay.playerColors}
+          decisions={decisions}
+          confirming={confirmingEnd}
+          onDecide={decide}
+          onSelectCity={selectCity}
+          onNextUnit={selectNextUnit}
+          onEndTurn={endTurn}
+        />
+        <nav className="tabs" role="tablist">
+          {TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "tab active" : "tab"} onClick={() => setTab(id)}>
+              {label}
+              {id === "empire" && proposals > 0 && <span className="badge">{proposals}</span>}
+            </button>
+          ))}
+          <button type="button" className="tab" title="Controls and rules (?)" onClick={() => setShowHelp(true)}>
+            ?
+          </button>
+        </nav>
+        <div className="sidebar-content">{tab === "selection" ? selectionTab : tab === "empire" ? empireTab : gameTab}</div>
+      </aside>
       {handoverTo && game.winnerId === null && (
         <HandoverScreen
           playerName={game.players.find((p) => p.id === handoverTo)?.name ?? handoverTo}
@@ -346,151 +640,7 @@ export function App() {
           onStart={() => setHandoverTo(null)}
         />
       )}
-      {state.winnerId !== null && (
-        <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => replaceGame(newGame(true, rules), mods)} />
-      )}
-      <aside className="sidebar">
-        <h1>Empire Reimagined</h1>
-        <p className="muted">
-          Engine v{ENGINE_VERSION} ·{" "}
-          <button type="button" className="link-button" onClick={() => setEditing(true)}>
-            Scenario editor
-          </button>
-        </p>
-        <TurnBar state={state} rules={rules} playerColors={mapDisplay.playerColors} onEndTurn={endTurn} />
-        <SavePanel
-          platform={platform}
-          state={game}
-          scenarioId={scenarioId}
-          savesVersion={savesVersion}
-          mods={mods}
-          baseRules={baseRules}
-          onLoad={replaceGame}
-          onStartWithMods={(nextMods) => replaceGame(newGame(true, applyMods(baseRules, nextMods).rules), nextMods)}
-          onNewGame={(blueIsAi) => replaceGame(newGame(blueIsAi, rules), mods)}
-          onSetAi={(playerId, ai) => setGame((g) => setController(g, playerId, ai ? "ai" : "human"))}
-        />
-        {state.winnerId === null && !aiToMove && (
-          <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
-        )}
-        {state.winnerId === null && !aiToMove && <ProjectsPanel state={state} rules={rules} onAction={runAction} />}
-        {state.winnerId === null && !aiToMove && (
-          <DiplomacyPanel state={state} game={game} rules={rules} playerColors={mapDisplay.playerColors} onAction={runAction} />
-        )}
-        {state.winnerId === null && !aiToMove && (
-          <GovernmentPanel state={state} rules={rules} onAdopt={(governmentId) => runAction({ type: "setGovernment", governmentId })} />
-        )}
-        <label className="map-option">
-          <input type="checkbox" checked={showSupply} onChange={(e) => setShowSupply(e.target.checked)} />
-          Show supply network
-        </label>
-        {eventLog.length > 0 && (
-          <ul className="combat-log">
-            {eventLog.map((text, i) => (
-              <li key={i}>{text}</li>
-            ))}
-          </ul>
-        )}
-
-        {detailCity && (
-          <CityPanel
-            state={state}
-            rules={rules}
-            city={detailCity}
-            playerColors={mapDisplay.playerColors}
-            onSetProduction={(cityId, unitTypeId) => runAction({ type: "setProduction", cityId, unitTypeId })}
-            onBuy={(cityId) => runAction({ type: "buyUnit", cityId })}
-            onSetSeat={(cityId, seat) => runAction({ type: "setProvinceSeat", cityId, seat })}
-            onSetGovernor={(cityId, on) => runAction({ type: "setGovernor", cityId, on })}
-          />
-        )}
-        {detailHex && unitsAt(state, detailHex).length > 0 && (
-          <HexDetail
-            state={state}
-            rules={rules}
-            display={mapDisplay}
-            hex={detailHex}
-            selectedUnitIds={groupUnits.map((u) => u.id)}
-            onSelectUnit={pickUnit}
-            onSelectAll={
-              detailOwnIds.length > 0 ? () => setSelection((current) => addUnits(current, detailOwnIds, false)) : undefined
-            }
-          />
-        )}
-        {groupAttackPlan?.ok && hoveredHex && (
-          <GroupAttackPanel state={state} rules={rules} hex={hoveredHex} strikes={groupAttackPlan.strikes} />
-        )}
-        {attackPreview && "attack" in attackPreview && (
-          <AttackPanel state={state} rules={rules} preview={attackPreview} />
-        )}
-        {commandable.length > 0 && (
-          <MovePanel
-            units={commandable}
-            plan={movePlan}
-            unitName={unitName}
-            attackProblem={
-              attackPreview && !("attack" in attackPreview)
-                ? describeRejection(attackPreview)
-                : groupAttackPlan && !groupAttackPlan.ok
-                  ? describeRejection(groupAttackPlan)
-                  : null
-            }
-            lastError={lastError}
-          />
-        )}
-        {singleUnit && railOptions.length > 0 && (
-          <section className="panel">
-            <h2>Rail transport</h2>
-            <p className="muted">
-              {hoverRail ? "Right-click to go by rail. " : "Violet hexes are reachable by rail. "}
-              Uses the unit's whole turn (no attack afterwards). Capacity left this turn: {railCapacityLeft(state, rules)} of{" "}
-              {railCapacity(state, rules, state.currentPlayerId)} space points.
-            </p>
-          </section>
-        )}
-        {singleUnit && !aiToMove && (
-          <OrdersPanel state={state} rules={rules} unit={singleUnit} hoveredHex={hoveredHex} onAction={runAction} />
-        )}
-        {singleUnit && getUnitType(rules.units, singleUnit.typeId).foundsCity && (
-          <FoundCityPanel
-            state={state}
-            rules={rules}
-            unit={singleUnit}
-            onFound={(name) => {
-              if (runAction({ type: "foundCity", unitId: singleUnit.id, name }).ok) setSelection({ kind: "hex", hex: singleUnit.hex });
-            }}
-          />
-        )}
-        {groupUnits.length > 1 && selection?.kind === "units" && (
-          <GroupPanel
-            rules={rules}
-            units={groupUnits}
-            focusId={selection.focusId}
-            onFocus={(focusId) => setSelection({ ...selection, focusId })}
-            onRemove={(unitId) => setSelection((current) => toggleUnit(current, unitId))}
-          />
-        )}
-        {focusUnit && (
-          <UnitInfo
-            state={state}
-            rules={rules}
-            unit={focusUnit}
-            playerColor={mapDisplay.playerColors[focusUnit.ownerId]}
-            next={focusUnit.ownerId === viewerId ? supplyReport(state, rules, focusUnit.ownerId).units[focusUnit.id] : undefined}
-          />
-        )}
-
-        <TileInfo state={state} rules={rules} playerColors={mapDisplay.playerColors} hex={hoveredHex ?? detailHex} />
-        <p className="muted hint">
-          Left-click selects, shift-click adds or removes a unit, double-click selects all your units on a hex.
-          Right-click moves the selection or attacks an enemy hex (a group attacks together). Esc clears, Enter ends the
-          turn. Scroll to zoom, drag to pan. Blue unit markers: filled dot = full movement points, ring = partly used,
-          none = no movement points left. End a move in an undefended enemy city to capture it; the star marks a
-          capital; taking the enemy capital wins the game. Click a city to choose what it builds; select settlers
-          and press B to found a city. H holds position, F lets pioneers fortify, S lets artillery shell the hovered
-          fortification, D builds a supply depot. Corner marks on units: amber = limited supply, red = none.
-        </p>
-      </aside>
+      {showHelp && <HelpOverlay rules={rules} onClose={() => setShowHelp(false)} />}
     </div>
   );
 }

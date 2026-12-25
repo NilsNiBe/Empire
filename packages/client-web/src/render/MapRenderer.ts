@@ -14,10 +14,11 @@ import {
   type Hex,
 } from "@empire/engine";
 import { selectedHex, selectedUnits, type Selection } from "../game/selection";
+import { combatEffects, ease, planSlides, type MapEffects } from "./animations";
 import { layoutHexUnits, unitAtPoint } from "./hexUnits";
 import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
-import { footprintHeight, hpBarMetrics } from "./unitLayout";
-import { hpColor, symbolStrokeWidth, unitSymbolShapes } from "./unitSymbols";
+import { footprintHeight, hpBarMetrics, type UnitBox } from "./unitLayout";
+import { experiencePips, hpColor, PIP_COLOR, symbolStrokeWidth, unitSymbolShapes } from "./unitSymbols";
 
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 3;
@@ -38,6 +39,16 @@ const NETWORK_COLOR = 0xfff3b0;
 const RAIL_COLOR = 0x2b2b2b;
 /** Violet: destinations reachable by rail (blue is marching). */
 const RAIL_TARGET_COLOR = 0xc59bff;
+
+/** A running animation; `update` gets its progress from 0 to 1. */
+type Animation = {
+  readonly start: number;
+  readonly duration: number;
+  /** Unit drawn by the animation instead of the unit layer. */
+  readonly unitId?: string;
+  readonly view: Container;
+  readonly update: (progress: number) => void;
+};
 
 export type MapClick = {
   /** Clicked hex, or null when the click was outside the map. */
@@ -96,6 +107,9 @@ export class MapRenderer {
   private readonly selectionLayer = new Graphics();
   private readonly pathLayer = new Graphics();
   private readonly hoverLayer = new Graphics();
+  private readonly animationLayer = new Container();
+  private animations: Animation[] = [];
+  private animate = true;
   /** City names and capital stars, drawn above units so they stay readable. */
   private readonly cityLabels = new Container();
   private initialized = false;
@@ -125,6 +139,7 @@ export class MapRenderer {
       this.pathLayer,
       this.hoverLayer,
       this.cityLabels,
+      this.animationLayer,
     );
   }
 
@@ -146,6 +161,24 @@ export class MapRenderer {
     this.drawUnits();
     this.fitToView();
     this.attachInput(this.app.canvas);
+    this.app.ticker.add(() => this.updateAnimations());
+  }
+
+  setAnimate(on: boolean): void {
+    this.animate = on;
+  }
+
+  /** Moves the camera so that `h` is comfortably in view; does nothing when it already is. */
+  showHex(h: Hex): void {
+    if (!this.initialized) return;
+    const scale = this.world.scale.x;
+    const p = hexToPixel(h);
+    const x = this.world.x + p.x * scale;
+    const y = this.world.y + p.y * scale;
+    const { width, height } = this.app.screen;
+    const margin = HEX_SIZE * 2 * scale;
+    if (x > margin && y > margin && x < width - margin && y < height - margin) return;
+    this.world.position.set(width / 2 - p.x * scale, height / 2 - p.y * scale);
   }
 
   destroy(): void {
@@ -158,11 +191,116 @@ export class MapRenderer {
   /** Redraws for a new state; terrain only when the map changed (founded cities). The camera is kept. */
   setState(state: GameState): void {
     const mapChanged = state.map !== this.state.map;
+    const slides = this.animate && this.initialized ? planSlides(this.state, state) : [];
     this.state = state;
+    const sliding = new Set(slides.map((s) => s.unitId));
+    this.stopAnimations((a) => a.unitId !== undefined && (sliding.has(a.unitId) || !state.units[a.unitId]));
+    for (const { unitId, from, to, duration } of slides) {
+      const unit = state.units[unitId]!;
+      const box = layoutHexUnits(state, this.rules, unit.hex).find((b) => b.id === unitId);
+      if (!box) continue;
+      const view = new Graphics();
+      this.drawUnitBox(view, box, { x: 0, y: 0 });
+      view.position.set(from.x, from.y);
+      const update = (t: number) => view.position.set(from.x + (to.x - from.x) * ease(t), from.y + (to.y - from.y) * ease(t));
+      this.startAnimation({ duration, unitId, view, update });
+    }
     if (mapChanged) this.drawMap();
     this.drawCities();
     this.drawUnits();
     this.drawSelection();
+  }
+
+  /** Shows the fights of the last action: shells in flight, hits, damage numbers and destroyed units. */
+  playEffects(effects: MapEffects): void {
+    if (!this.animate || !this.initialized) return;
+    combatEffects(effects.events, effects.before).forEach((fight, index) => {
+      // The fights of a joint attack follow one another.
+      const delay = index * 220;
+      const from = hexToPixel(fight.attackerHex);
+      const to = hexToPixel(fight.targetHex);
+      let hit = delay;
+      if (fight.ranged) {
+        const shell = new Graphics();
+        shell.circle(0, 0, 3.5).fill(0x111111).stroke({ width: 1, color: SELECTION_COLOR });
+        this.startAnimation({
+          delay,
+          duration: 240,
+          view: shell,
+          update: (t) => shell.position.set(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t - Math.sin(t * Math.PI) * 22),
+        });
+        hit += 240;
+      }
+      // Numbers of a joint attack stand side by side.
+      const shift = (p: Point): Point => ({ x: p.x + [0, 18, -18][index % 3]!, y: p.y });
+      this.showHit(shift(to), fight.damageDealt, fight.targetDestroyed, hit);
+      if (fight.damageTaken !== null) this.showHit(shift(from), fight.damageTaken, fight.attackerDestroyed, hit + 160);
+    });
+  }
+
+  private showHit(at: Point, damage: number, destroyed: boolean, delay: number): void {
+    const flash = new Graphics();
+    this.startAnimation({
+      delay,
+      duration: destroyed ? 520 : 260,
+      view: flash,
+      update: (t) => {
+        flash.clear();
+        const radius = HEX_SIZE * (destroyed ? 0.3 + 0.8 * t : 0.3 + 0.35 * t);
+        flash.circle(at.x, at.y, radius).fill({ color: ATTACK_COLOR, alpha: 0.45 * (1 - t) });
+        flash.circle(at.x, at.y, radius).stroke({ width: destroyed ? 4 : 2, color: SELECTION_COLOR, alpha: 1 - t });
+      },
+    });
+    const label = new Text({
+      text: damage === 0 ? "0" : `−${damage}`,
+      style: {
+        fontFamily: "system-ui, sans-serif",
+        fontSize: 15,
+        fontWeight: "800",
+        fill: damage === 0 ? 0xdddddd : 0xff8a80,
+        stroke: { color: 0x111111, width: 4 },
+      },
+      resolution: 4,
+    });
+    label.anchor.set(0.5, 0.5);
+    this.startAnimation({
+      delay,
+      duration: 900,
+      view: label,
+      update: (t) => {
+        label.position.set(at.x, at.y - HEX_SIZE * (0.35 + 0.6 * t));
+        label.alpha = t < 0.6 ? 1 : (1 - t) / 0.4;
+      },
+    });
+  }
+
+  private startAnimation(animation: Omit<Animation, "start"> & { readonly delay?: number }): void {
+    const { delay = 0, ...rest } = animation;
+    this.animations.push({ ...rest, start: performance.now() + delay });
+    animation.view.visible = delay === 0;
+    animation.update(0);
+    this.animationLayer.addChild(animation.view);
+  }
+
+  private stopAnimations(which: (a: Animation) => boolean): void {
+    const stopped = this.animations.filter(which);
+    if (stopped.length === 0) return;
+    this.animations = this.animations.filter((a) => !stopped.includes(a));
+    for (const a of stopped) a.view.destroy();
+  }
+
+  private updateAnimations(): void {
+    if (this.animations.length === 0) return;
+    const now = performance.now();
+    for (const a of this.animations) {
+      if (now < a.start) continue;
+      a.view.visible = true;
+      a.update(Math.min(1, (now - a.start) / a.duration));
+    }
+    const over = (a: Animation) => now >= a.start + a.duration;
+    const unitsArrived = this.animations.some((a) => over(a) && a.unitId !== undefined);
+    this.stopAnimations(over);
+    if (unitsArrived) this.drawUnits();
   }
 
   /** Shades hexes outside `visible` (fog of war); null removes the fog. */
@@ -336,45 +474,50 @@ export class MapRenderer {
     g.clear();
     const occupied = new Map<string, Hex>();
     for (const unit of Object.values(this.state.units)) occupied.set(hexKey(unit.hex), unit.hex);
-
-    const bar = hpBarMetrics();
+    const moving = new Set(this.animations.map((a) => a.unitId));
     for (const h of occupied.values()) {
       const center = hexToPixel(h);
-      for (const box of layoutHexUnits(this.state, this.rules, h)) {
-        const unit = this.state.units[box.id]!;
-        const x = center.x + box.x;
-        const y = center.y + box.y;
-        g.rect(x, y, box.width, box.height)
-          .fill(this.display.playerColors[unit.ownerId] ?? "#888888")
-          .stroke({ width: 1, color: 0x111111 });
+      for (const box of layoutHexUnits(this.state, this.rules, h)) if (!moving.has(box.id)) this.drawUnitBox(g, box, center);
+    }
+  }
 
-        const line = { width: symbolStrokeWidth(box.height), color: 0xffffff };
-        for (const s of unitSymbolShapes(unit.typeId, x, y, box.width, box.height)) {
-          if (s.kind === "line") g.poly(s.points.flatMap((p) => [p.x, p.y]), false).stroke(line);
-          else if (s.kind === "dot") g.circle(s.cx, s.cy, s.r).fill(0xffffff);
-          else g.ellipse(s.cx, s.cy, s.rx, s.ry).stroke(line);
-        }
+  private drawUnitBox(g: Graphics, box: UnitBox, center: Point): void {
+    const bar = hpBarMetrics();
+    const unit = this.state.units[box.id]!;
+    const x = center.x + box.x;
+    const y = center.y + box.y;
+    g.rect(x, y, box.width, box.height)
+      .fill(this.display.playerColors[unit.ownerId] ?? "#888888")
+      .stroke({ width: 1, color: 0x111111 });
 
-        // Supply shortage: amber (limited) or red (none) corner at the lower left.
-        if (unit.supply !== "full") {
-          g.poly([x, y + box.height, x, y + box.height - 5, x + 5, y + box.height]).fill(SUPPLY_COLORS[unit.supply]);
-        }
+    const line = { width: symbolStrokeWidth(box.height), color: 0xffffff };
+    for (const s of unitSymbolShapes(unit.typeId, x, y, box.width, box.height)) {
+      if (s.kind === "line") g.poly(s.points.flatMap((p) => [p.x, p.y]), false).stroke(line);
+      else if (s.kind === "dot") g.circle(s.cx, s.cy, s.r).fill(0xffffff);
+      else g.ellipse(s.cx, s.cy, s.rx, s.ry).stroke(line);
+    }
 
-        const hpRatio = unit.currentHp / getUnitType(this.rules.units, unit.typeId).maxHp;
-        const barY = y + box.height + bar.gap;
-        g.rect(x, barY, box.width, bar.height).fill(0x222222);
-        g.rect(x, barY, box.width * hpRatio, bar.height).fill(hpColor(hpRatio));
+    const pips = experiencePips(unit.experience, x, y, box.height);
+    for (const p of pips.centers) g.circle(p.x, p.y, pips.r).fill(PIP_COLOR).stroke({ width: 0.5, color: 0x111111 });
 
-        // Movement marker for the current player's units, encoded by shape (not color, which HP bars and
-        // selection already use): filled dot = full MP, ring = partly used, none = no MP left.
-        if (unit.ownerId === this.state.currentPlayerId && unit.movesLeft > 0) {
-          const fullMoves = unit.movesLeft >= getUnitType(this.rules.units, unit.typeId).movementPoints;
-          if (fullMoves) {
-            g.circle(x + box.width, y, 2.6).fill(MOVES_MARKER_COLOR).stroke({ width: 0.8, color: 0x111111 });
-          } else {
-            g.circle(x + box.width, y, 2.6).fill(0x111111).stroke({ width: 1.4, color: MOVES_MARKER_COLOR });
-          }
-        }
+    // Supply shortage: amber (limited) or red (none) corner at the lower left.
+    if (unit.supply !== "full") {
+      g.poly([x, y + box.height, x, y + box.height - 5, x + 5, y + box.height]).fill(SUPPLY_COLORS[unit.supply]);
+    }
+
+    const hpRatio = unit.currentHp / getUnitType(this.rules.units, unit.typeId).maxHp;
+    const barY = y + box.height + bar.gap;
+    g.rect(x, barY, box.width, bar.height).fill(0x222222);
+    g.rect(x, barY, box.width * hpRatio, bar.height).fill(hpColor(hpRatio));
+
+    // Movement marker for the current player's units, encoded by shape (not color, which HP bars and
+    // selection already use): filled dot = full MP, ring = partly used, none = no MP left.
+    if (unit.ownerId === this.state.currentPlayerId && unit.movesLeft > 0) {
+      const fullMoves = unit.movesLeft >= getUnitType(this.rules.units, unit.typeId).movementPoints;
+      if (fullMoves) {
+        g.circle(x + box.width, y, 2.6).fill(MOVES_MARKER_COLOR).stroke({ width: 0.8, color: 0x111111 });
+      } else {
+        g.circle(x + box.width, y, 2.6).fill(0x111111).stroke({ width: 1.4, color: MOVES_MARKER_COLOR });
       }
     }
   }

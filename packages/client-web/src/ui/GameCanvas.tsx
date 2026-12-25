@@ -1,10 +1,16 @@
 import { useEffect, useRef } from "react";
 import type { GameRules, GameState, Hex } from "@empire/engine";
 import type { Selection } from "../game/selection";
+import type { MapEffects } from "../render/animations";
 import { MapRenderer, type MapClick, type MapRendererDisplay, type MoveOverlay } from "../render/MapRenderer";
 
 type Props = {
   state: GameState;
+  /** Fights to show on the map (animations.ts). */
+  effects?: MapEffects | null;
+  animate?: boolean;
+  /** Hex to bring into view; a new object moves the camera again. */
+  focus?: { readonly hex: Hex } | null;
   rules: GameRules;
   display: MapRendererDisplay;
   /** Hexes the viewer sees; everything else is shaded. Null shows the whole map. */
@@ -22,7 +28,7 @@ type Props = {
 };
 
 export function GameCanvas(props: Props) {
-  const { state, rules, display, fog, supplyOverlay, projectRoutes, selection, moveOverlay } = props;
+  const { state, rules, display, fog, supplyOverlay, projectRoutes, selection, moveOverlay, effects, animate = true, focus } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<MapRenderer | null>(null);
   // Latest props for the renderer's callbacks and initial drawing, without recreating it.
@@ -36,6 +42,7 @@ export function GameCanvas(props: Props) {
       onDoubleClick: (c) => latest.current.onDoubleClick(c),
       onSecondaryClick: (c) => latest.current.onSecondaryClick(c),
     });
+    renderer.setAnimate(latest.current.animate ?? true);
     renderer.setFog(latest.current.fog);
     renderer.setSupplyOverlay(latest.current.supplyOverlay);
     renderer.setProjectRoutes(latest.current.projectRoutes);
@@ -49,7 +56,10 @@ export function GameCanvas(props: Props) {
     };
   }, [rules, display]);
 
+  useEffect(() => rendererRef.current?.setAnimate(animate), [animate]);
   useEffect(() => rendererRef.current?.setState(state), [state]);
+  useEffect(() => void (effects && rendererRef.current?.playEffects(effects)), [effects]);
+  useEffect(() => void (focus && rendererRef.current?.showHex(focus.hex)), [focus]);
   useEffect(() => rendererRef.current?.setFog(fog), [fog]);
   useEffect(() => rendererRef.current?.setSupplyOverlay(supplyOverlay), [supplyOverlay]);
   useEffect(() => rendererRef.current?.setProjectRoutes(projectRoutes), [projectRoutes]);

@@ -1,3 +1,4 @@
+import { EXPERIENCE_LEVELS, type Experience } from "@empire/engine";
 import type { Point } from "./layout";
 
 /**
@@ -19,6 +20,16 @@ export function hpColor(ratio: number): string {
 /** Stroke width for symbol lines in a box of height `h`. */
 export function symbolStrokeWidth(h: number): number {
   return Math.max(1, h * 0.12);
+}
+
+/** Color of the experience pips. */
+export const PIP_COLOR = "#ffd54a";
+
+/** Centers of the experience pips along the upper left edge: none for recruits, up to three for elite units. */
+export function experiencePips(experience: Experience, x: number, y: number, h: number): { readonly r: number; readonly centers: readonly Point[] } {
+  const r = Math.max(1.3, h * 0.09);
+  const count = EXPERIENCE_LEVELS.indexOf(experience);
+  return { r, centers: Array.from({ length: count }, (_, i) => ({ x: x + r * 1.6 + i * r * 2.6, y: y + r * 1.6 })) };
 }
 
 /** Shapes for the symbol of `typeId` inside the unit rectangle (x, y, w, h). */

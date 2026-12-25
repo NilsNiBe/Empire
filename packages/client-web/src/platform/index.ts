@@ -1,12 +1,15 @@
 import { createIndexedDbSaveStorage } from "./indexedDbSaveStorage";
 import { createMemorySaveStorage } from "./memorySaveStorage";
 import type { SaveStorage } from "./SaveStorage";
+import { createBrowserSettings, type SettingsStorage } from "./settings";
 
+export type { Settings, SettingsStorage } from "./settings";
 export type { SaveSlotInfo, SaveStorage } from "./SaveStorage";
 
 /** Services the host platform provides to the game. */
 export type Platform = {
   readonly saves: SaveStorage;
+  readonly settings: SettingsStorage;
   /** False when saves are only kept in memory (lost on reload). */
   readonly persistentSaves: boolean;
   /** Hands a text file to the player (browser: download; desktop: save dialog). */
@@ -24,8 +27,9 @@ function downloadFile(name: string, content: string): void {
 
 /** Browser platform. A desktop/Steam build would provide its own createPlatform. */
 export function createBrowserPlatform(): Platform {
+  const settings = createBrowserSettings();
   if (typeof indexedDB !== "undefined") {
-    return { saves: createIndexedDbSaveStorage(), persistentSaves: true, exportFile: downloadFile };
+    return { saves: createIndexedDbSaveStorage(), settings, persistentSaves: true, exportFile: downloadFile };
   }
-  return { saves: createMemorySaveStorage(), persistentSaves: false, exportFile: downloadFile };
+  return { saves: createMemorySaveStorage(), settings, persistentSaves: false, exportFile: downloadFile };
 }

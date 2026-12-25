@@ -3,7 +3,7 @@ import type { MapDisplay } from "../game/content";
 import { layoutHexUnits } from "../render/hexUnits";
 import { hexCorners } from "../render/layout";
 import { footprintHeight, hpBarMetrics } from "../render/unitLayout";
-import { hpColor, symbolStrokeWidth, unitSymbolShapes } from "../render/unitSymbols";
+import { experiencePips, hpColor, PIP_COLOR, symbolStrokeWidth, unitSymbolShapes } from "../render/unitSymbols";
 
 /** Hex radius in the enlarged detail view. */
 const DETAIL_SIZE = 100;
@@ -53,6 +53,7 @@ export function HexDetail({ state, rules, display, hex, selectedUnitIds, onSelec
           const hpRatio = unit.currentHp / type.maxHp;
           const selected = selectedUnitIds.includes(box.id);
           const strokeWidth = symbolStrokeWidth(box.height);
+          const pips = experiencePips(unit.experience, box.x, box.y, box.height);
           return (
             <g key={box.id} className="detail-unit" onClick={(e) => onSelectUnit(box.id, e.shiftKey)}>
               <title>
@@ -95,6 +96,9 @@ export function HexDetail({ state, rules, display, hex, selectedUnitIds, onSelec
                   <ellipse key={i} cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} fill="none" stroke="#fff" strokeWidth={strokeWidth} />
                 );
               })}
+              {pips.centers.map((p) => (
+                <circle key={p.x} cx={p.x} cy={p.y} r={pips.r} fill={PIP_COLOR} stroke="#111" />
+              ))}
               <rect x={box.x} y={box.y + box.height + bar.gap} width={box.width} height={bar.height} fill="#222" />
               <rect
                 x={box.x}

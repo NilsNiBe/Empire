@@ -1,122 +1,120 @@
 import {
   accessibleResources,
   activeEvents,
-  currentSeason,
-  availableTechs,
-  civilizationOf,
-  getResource,
   cityStability,
+  civilizationOf,
+  currentSeason,
+  getResource,
   playerBudget,
-  researchOf,
+  researchPerTurn,
   supplyDemand,
   supplyPool,
   treasury,
   type GameRules,
   type GameState,
 } from "@empire/engine";
+import { readyUnits, type OpenDecision } from "../game/turnHelp";
 
 type Props = {
   state: GameState;
   rules: GameRules;
   playerColors: Readonly<Record<string, string>>;
-  onEndTurn: () => void;
+  /** What still needs a decision this turn. */
+  decisions: readonly OpenDecision[];
+  /** The player pressed End Turn with decisions open and has to confirm. */
+  confirming: boolean;
+  onDecide: (decision: OpenDecision) => void;
+  onSelectCity: (cityId: string) => void;
+  onNextUnit: () => void;
+  onEndTurn: (force: boolean) => void;
 };
 
-export function TurnBar({ state, rules, playerColors, onEndTurn }: Props) {
-  if (state.winnerId !== null) {
-    const winner = state.players.find((p) => p.id === state.winnerId);
+/** Always visible head of the sidebar: whose turn, the budget at a glance, open decisions, next unit, end turn. */
+export function TurnBar(props: Props) {
+  const { state, rules, playerColors, decisions, confirming, onDecide, onSelectCity, onNextUnit, onEndTurn } = props;
+  const shownId = state.winnerId ?? state.currentPlayerId;
+  const player = state.players.find((p) => p.id === shownId);
+  const head = (text: string) => (
+    <div className="turn-player">
+      <span className="swatch" style={{ background: playerColors[shownId] }} />
+      {text}
+    </div>
+  );
+
+  if (state.winnerId !== null || player?.controller === "ai") {
     return (
-      <section className="turn-bar" style={{ borderColor: playerColors[state.winnerId] }}>
-        <div>
-          <div className="turn-label">Game over after turn {state.turn}</div>
-          <div className="turn-player">
-            <span className="swatch" style={{ background: playerColors[state.winnerId] }} />
-            {winner?.name ?? state.winnerId} wins
-          </div>
-        </div>
+      <section className="turn-bar" style={{ borderColor: playerColors[shownId] }}>
+        <div className="turn-label">{state.winnerId !== null ? `Game over after turn ${state.turn}` : `Turn ${state.turn}`}</div>
+        {head(state.winnerId !== null ? `${player?.name} wins` : `${player?.name} (AI) is playing…`)}
       </section>
     );
   }
 
-  const player = state.players.find((p) => p.id === state.currentPlayerId);
-  if (player?.controller === "ai") {
-    return (
-      <section className="turn-bar" style={{ borderColor: playerColors[state.currentPlayerId] }}>
-        <div>
-          <div className="turn-label">Turn {state.turn}</div>
-          <div className="turn-player">
-            <span className="swatch" style={{ background: playerColors[state.currentPlayerId] }} />
-            {player.name} (AI) is playing…
-          </div>
-        </div>
-      </section>
-    );
-  }
-  const readyUnits = Object.values(state.units).filter(
-    (u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0,
-  ).length;
-  const researchIdle =
-    researchOf(state, state.currentPlayerId).current === null && availableTechs(state, rules, state.currentPlayerId).length > 0;
-  const civilization = civilizationOf(state, rules, state.currentPlayerId);
+  const me = state.currentPlayerId;
+  const ready = readyUnits(state).length;
+  const civilization = civilizationOf(state, rules, me);
   const events = activeEvents(state, rules);
-  const gold = treasury(state, state.currentPlayerId);
-  const resources = [...accessibleResources(state, rules, state.currentPlayerId)].sort();
-  const net = playerBudget(state, rules, state.currentPlayerId).net;
-  const pool = supplyPool(state, rules, state.currentPlayerId);
-  const demand = supplyDemand(state, rules, state.currentPlayerId);
-  const troubled = Object.values(state.cities).filter(
-    (c) => c.ownerId === state.currentPlayerId && cityStability(state, rules, c).level.id !== "content",
-  ).length;
-  const idleCities = Object.values(state.cities).filter(
-    (c) => c.ownerId === state.currentPlayerId && c.producing === null,
-  ).length;
+  const gold = treasury(state, me);
+  const net = playerBudget(state, rules, me).net;
+  const pool = supplyPool(state, rules, me);
+  const demand = supplyDemand(state, rules, me);
+  const resources = [...accessibleResources(state, rules, me)].sort().map((id) => getResource(rules, id)?.name ?? id);
+  const troubled = Object.values(state.cities).filter((c) => c.ownerId === me && cityStability(state, rules, c).level.id !== "content");
 
   return (
-    <section className="turn-bar" style={{ borderColor: playerColors[state.currentPlayerId] }}>
-      <div>
-        <div className="turn-label">Turn {state.turn}</div>
-        <div className="turn-player">
-          <span className="swatch" style={{ background: playerColors[state.currentPlayerId] }} />
-          {player?.name ?? state.currentPlayerId}
-        </div>
-        <div className="muted">
-          {currentSeason(state, rules).name}
-          {events.length > 0 && ` · ${events.map((e) => e.name).join(", ")}`}
-        </div>
-        {civilization && (
-          <div className="muted">
-            {civilization.name} · {civilization.trait}
-          </div>
-        )}
-        <div className="muted">
-          {readyUnits} {readyUnits === 1 ? "unit" : "units"} can still move
-        </div>
-        <div className={gold < 0 ? "turn-warning" : "muted"}>
-          Gold {gold} ({net >= 0 ? "+" : ""}
-          {net}/turn)
-        </div>
-        <div className={demand > pool ? "turn-warning" : "muted"}>
-          Supply {demand} / {pool}
-        </div>
-        <div className="muted">
-          Resources:{" "}
-          {resources.length > 0 ? resources.map((id) => getResource(rules, id)?.name ?? id).join(", ") : "none"}
-        </div>
-        {researchIdle && <div className="turn-warning">No research chosen</div>}
-        {troubled > 0 && (
-          <div className="turn-warning">
-            {troubled} {troubled === 1 ? "city is" : "cities are"} unstable
-          </div>
-        )}
-        {idleCities > 0 && (
-          <div className="turn-warning">
-            {idleCities} {idleCities === 1 ? "city builds" : "cities build"} nothing
-          </div>
-        )}
+    <section className="turn-bar" style={{ borderColor: playerColors[me] }}>
+      <div className="turn-row">
+        {head(player?.name ?? me)}
+        <span className="turn-label" title={civilization ? `${civilization.name}, ${civilization.trait}` : undefined}>
+          Turn {state.turn} · {currentSeason(state, rules).name}
+        </span>
       </div>
-      <button type="button" className="end-turn" onClick={onEndTurn} title="End turn (Enter)">
-        End Turn
-      </button>
+      {events.length > 0 && <div className="turn-label">{events.map((e) => e.name).join(", ")}</div>}
+      <div className="turn-stats">
+        <span className={gold < 0 ? "turn-warning" : undefined} title="Treasury and income per turn">
+          Gold <strong>{gold}</strong> ({net >= 0 ? "+" : ""}
+          {net})
+        </span>
+        <span className={demand > pool ? "turn-warning" : undefined} title="Supply your units need / your cities provide">
+          Supply <strong>{demand}</strong>/{pool}
+        </span>
+        <span title="Research points per turn">
+          Research <strong>{researchPerTurn(state, rules, me)}</strong>
+        </span>
+      </div>
+      <div className="turn-label">Resources: {resources.length > 0 ? resources.join(", ") : "none"}</div>
+      {(decisions.length > 0 || troubled.length > 0) && (
+        <div className="turn-decisions">
+          {decisions.map((d) => (
+            <button key={d.kind === "city" ? d.city.id : d.kind} type="button" className="decision" onClick={() => onDecide(d)}>
+              {d.kind === "city" ? `${d.city.name} builds nothing` : "Choose research"}
+            </button>
+          ))}
+          {troubled.map((c) => (
+            <button key={`unstable-${c.id}`} type="button" className="decision" onClick={() => onSelectCity(c.id)}>
+              {c.name} is unstable
+            </button>
+          ))}
+        </div>
+      )}
+      {confirming && <p className="move-blocked">Some decisions are still open. End the turn anyway?</p>}
+      <div className="turn-actions">
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={ready === 0}
+          title="Select the next unit waiting for orders (N)"
+          onClick={(e) => {
+            onNextUnit();
+            e.currentTarget.blur();
+          }}
+        >
+          Next unit ({ready})
+        </button>
+        <button type="button" className="end-turn" onClick={() => onEndTurn(confirming)} title="End turn (Enter)">
+          {confirming ? "End anyway" : "End turn"}
+        </button>
+      </div>
     </section>
   );
 }

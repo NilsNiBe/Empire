@@ -81,11 +81,7 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
             </dd>
           </>
         )}
-        <dt>Axial (q, r)</dt>
-        <dd>
-          {hex.q}, {hex.r}
-        </dd>
-        <dt>Offset (col, row)</dt>
+        <dt>Column, row</dt>
         <dd>
           {col}, {row}
         </dd>

@@ -16,6 +16,13 @@ body {
   height: 100%;
 }
 
+.map-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .game-canvas {
   flex: 1;
   min-width: 0;
@@ -23,7 +30,8 @@ body {
 }
 
 .sidebar {
-  width: 280px;
+  box-sizing: border-box;
+  width: 340px;
   padding: 16px;
   border-left: 1px solid #2a2f36;
   background: #161a1f;
@@ -112,8 +120,8 @@ body {
 .hex-detail {
   display: block;
   width: 100%;
-  max-width: 240px;
-  margin: 16px auto 0;
+  max-width: 180px;
+  margin: 12px auto 0;
 }
 
 .detail-unit {
@@ -146,12 +154,236 @@ body {
   color: #ff8a80;
 }
 
-.turn-bar {
+.game-sidebar {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px 0;
+  overflow: hidden;
+}
+
+.sidebar-content {
+  flex: 1;
+  min-height: 0;
+  padding: 0 4px 16px 0;
+  overflow-y: auto;
+}
+
+.sidebar-content > .panel {
+  margin-top: 12px;
+}
+
+.tabs {
+  display: flex;
+  margin-top: 10px;
+  border-bottom: 1px solid #2a2f36;
+}
+
+.tab {
+  padding: 7px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: #a6aeb8;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tab:last-child {
+  margin-left: auto;
+}
+
+.tab:hover {
+  color: #e6e6e6;
+}
+
+.tab.active {
+  border-color: #ffd54a;
+  color: #e6e6e6;
+  font-weight: 600;
+}
+
+.badge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #ffd54a;
+  color: #111418;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid #9be7ff;
+  outline-offset: 1px;
+}
+
+.turn-row,
+.turn-actions,
+.turn-stats {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 8px;
+}
+
+.turn-stats {
+  margin: 6px 0 2px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.turn-actions {
+  margin-top: 8px;
+}
+
+.turn-actions .secondary-button {
+  margin-top: 0;
+  padding: 8px 10px;
+}
+
+.turn-actions .end-turn {
+  flex: 1;
+}
+
+.turn-bar p {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.turn-decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.decision {
+  padding: 3px 8px;
+  border: 1px solid #ffb74d;
+  border-radius: 4px;
+  background: none;
+  color: #ffb74d;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.decision:hover {
+  background: #3a2f1f;
+}
+
+.secondary-button:disabled {
+  color: #6b727b;
+  cursor: default;
+}
+
+.news {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  max-width: 420px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(17, 20, 24, 0.82);
+  font-size: 13px;
+  list-style: none;
+  /* The map below stays clickable. */
+  pointer-events: none;
+}
+
+.news li + li {
+  margin-top: 3px;
+}
+
+.history {
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  font-size: 13px;
+  list-style: none;
+}
+
+.history li {
+  padding: 3px 0;
+}
+
+.first-steps {
+  border-color: #ffd54a;
+}
+
+.first-steps ol {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+}
+
+.first-steps li + li {
+  margin-top: 4px;
+}
+
+.step-done {
+  color: #7f8892;
+  text-decoration: line-through;
+}
+
+.city-panel summary {
+  margin-top: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 15, 0.7);
+  z-index: 20;
+}
+
+.overlay-box {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 20px 24px;
+  border: 1px solid #3a4048;
+  border-radius: 8px;
+  background: #1b2026;
+  overflow-y: auto;
+  font-size: 14px;
+}
+
+.overlay-box h2 {
+  margin: 0 0 8px;
+}
+
+.overlay-box h3 {
+  margin: 16px 0 6px;
+  font-size: 14px;
+}
+
+.overlay-box ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.help-row {
+  display: contents;
+}
+
+.turn-bar {
   padding: 10px 12px;
   border: 1px solid;
   border-left-width: 4px;
@@ -208,14 +440,6 @@ body {
 
 .strong {
   font-weight: 700;
-}
-
-.combat-log {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border-left: 3px solid #ff5a4f;
-  background: #1b2026;
-  font-size: 13px;
 }
 
 .hex-detail-wrap {
@@ -347,6 +571,15 @@ body {
   cursor: pointer;
 }
 
+.build-option > span:first-child {
+  text-align: left;
+}
+
+.build-option > span + span {
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
 .build-option:hover {
   background: #2c323a;
 }
@@ -361,9 +594,8 @@ body {
 }
 
 .victory-overlay {
-  position: fixed;
-  /* Sidebar: 280px content + 2 × 16px padding + 1px border. */
-  inset: 0 313px 0 0;
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -407,16 +639,6 @@ body {
   font-size: 14px;
 }
 
-ul.combat-log {
-  max-height: 180px;
-  overflow-y: auto;
-  list-style: none;
-}
-
-ul.combat-log li + li {
-  margin-top: 4px;
-}
-
 .ai-toggles {
   margin-top: 10px;
   font-size: 13px;
@@ -434,7 +656,9 @@ ul.combat-log li + li {
   gap: 6px;
 }
 
+/* Covers the sidebar as well: it already shows the next player's side. */
 .handover-overlay {
+  position: fixed;
   background: #111418;
 }
 

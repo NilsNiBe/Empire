@@ -14,6 +14,7 @@ import {
   playerBudget,
   cityProduction,
   getUnitType,
+  isUnitForCivilization,
   requiredTech,
   turnsToComplete,
   type City,
@@ -47,6 +48,12 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
   const current = city.producing
     ? { name: getWonder(rules, city.producing)?.name ?? getUnitType(rules.units, city.producing).name, cost: productionCost(rules, city.producing) }
     : null;
+  // Units of other civilizations can never be built here; what can be built now comes first.
+  const buildable = (id: string) =>
+    canBuildUnit(state, rules, city.ownerId, id) && missingResources(state, rules, city.ownerId, id).length === 0;
+  const unitTypes = rules.units.unitTypes
+    .filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo))
+    .sort((a, b) => Number(buildable(b.id)) - Number(buildable(a.id)));
   const wondersHere = Object.entries(state.wonders)
     .filter(([, w]) => w.cityId === city.id)
     .map(([id]) => getWonder(rules, id)?.name ?? id);
@@ -62,61 +69,17 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
         {city.name}
         {city.capital && <span className="capital-star"> ★</span>}
       </h2>
-      <dl className="stats">
-        <dt>Owner</dt>
-        <dd>
-          <span className="swatch" style={{ background: playerColors[city.ownerId] }} />
-          {owner?.name ?? city.ownerId}
-          {city.capital && " (capital)"}
-        </dd>
-        {own && (
-          <>
-            <dt>Stability</dt>
-        <dd>
-          <span style={{ color: LEVEL_COLORS[stability.level.id] }}>
-            {stability.value} {stability.level.id}
-          </span>{" "}
-          <span className="muted">
-            ({stability.parts.map((p) => `${p.amount >= 0 ? "+" : ""}${p.amount} ${STABILITY_SOURCE_LABELS[p.source]}`).join(", ")})
-          </span>
-        </dd>
-        <dt>Loyalty</dt>
-        <dd>
-          {city.loyalty}
-          {city.originalOwnerId !== city.ownerId && (
-            <span className="muted"> (founded by {state.players.find((p) => p.id === city.originalOwnerId)?.name})</span>
-          )}
-        </dd>
-        <dt>Culture</dt>
-        <dd>{city.culture}</dd>
-        {wondersHere.length > 0 && (
-          <>
-            <dt>Wonders</dt>
-            <dd>{wondersHere.join(", ")}</dd>
-          </>
-        )}
-        {budget && (
-              <>
-                <dt>Gold</dt>
-                <dd>
-                  {budget.net >= 0 ? "+" : ""}
-                  {budget.net}/turn{" "}
-                  <span className="muted">
-                    ({budget.income} income − {budget.admin} administration
-                    {budget.centerDistance > 0 && `, ${budget.centerDistance} hexes from a center`}
-                    {budget.seatUpkeep > 0 && ` − ${budget.seatUpkeep} seat upkeep`})
-                  </span>
-                </dd>
-              </>
-            )}
-            <dt>Production</dt>
-            <dd>
-              {production.total}/turn{" "}
-              <span className="muted">({production.parts.map((p) => `${p.amount} ${SOURCE_LABELS[p.source]}`).join(" + ")})</span>
-            </dd>
-          </>
-        )}
-      </dl>
+      {own ? (
+        <p className="muted">
+          <span style={{ color: LEVEL_COLORS[stability.level.id] }}>{stability.level.id}</span> · {production.total} production
+          {budget && ` · ${budget.net >= 0 ? "+" : ""}${budget.net} gold`} · culture {city.culture}
+        </p>
+      ) : (
+        <p className="muted">
+          <span className="swatch" style={{ background: playerColors[city.ownerId] }} /> Held by {owner?.name ?? city.ownerId}
+          {city.capital && " (capital: taking it wins the war)"}
+        </p>
+      )}
 
       {own && city.crisisTurns > 0 && city.loyalty < rules.stability.revoltBelowLoyalty && (
         <p className="move-blocked">
@@ -126,10 +89,6 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
       )}
       {own && (
         <>
-          <label className="map-option">
-            <input type="checkbox" checked={city.governor} onChange={(e) => onSetGovernor(city.id, e.target.checked)} />
-            Governor chooses production (you can still override)
-          </label>
           <h3>Building</h3>
           {current ? (
             <>
@@ -148,7 +107,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
             <p className="move-blocked">Idle. Choose a unit to build.</p>
           )}
           <ul className="build-list">
-            {rules.units.unitTypes.map((type) => {
+            {unitTypes.map((type) => {
               const needed = Math.max(0, type.productionCost - city.progress);
               const buildTurns = Math.max(1, Math.ceil(needed / production.total));
               const missing = missingResources(state, rules, city.ownerId, type.id);
@@ -228,6 +187,58 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
               </button>
             )}
           </div>
+          <label className="map-option">
+            <input type="checkbox" checked={city.governor} onChange={(e) => onSetGovernor(city.id, e.target.checked)} />
+            Governor chooses production (you can still override)
+          </label>
+          <details>
+            <summary>City details</summary>
+            <dl className="stats">
+              <dt>Stability</dt>
+              <dd>
+                <span style={{ color: LEVEL_COLORS[stability.level.id] }}>
+                  {stability.value} {stability.level.id}
+                </span>{" "}
+                <span className="muted">
+                  ({stability.parts.map((p) => `${p.amount >= 0 ? "+" : ""}${p.amount} ${STABILITY_SOURCE_LABELS[p.source]}`).join(", ")})
+                </span>
+              </dd>
+              <dt>Loyalty</dt>
+              <dd>
+                {city.loyalty}
+                {city.originalOwnerId !== city.ownerId && (
+                  <span className="muted"> (founded by {state.players.find((p) => p.id === city.originalOwnerId)?.name})</span>
+                )}
+              </dd>
+              <dt>Culture</dt>
+              <dd>{city.culture}</dd>
+              {wondersHere.length > 0 && (
+                <>
+                  <dt>Wonders</dt>
+                  <dd>{wondersHere.join(", ")}</dd>
+                </>
+              )}
+              {budget && (
+                <>
+                  <dt>Gold</dt>
+                  <dd>
+                    {budget.net >= 0 ? "+" : ""}
+                    {budget.net}/turn{" "}
+                    <span className="muted">
+                      ({budget.income} income − {budget.admin} administration
+                      {budget.centerDistance > 0 && `, ${budget.centerDistance} hexes from a center`}
+                      {budget.seatUpkeep > 0 && ` − ${budget.seatUpkeep} seat upkeep`})
+                    </span>
+                  </dd>
+                </>
+              )}
+              <dt>Production</dt>
+              <dd>
+                {production.total}/turn{" "}
+                <span className="muted">({production.parts.map((p) => `${p.amount} ${SOURCE_LABELS[p.source]}`).join(" + ")})</span>
+              </dd>
+            </dl>
+          </details>
           <p className="muted">Progress is kept when you switch units and lost when the city is captured.</p>
         </>
       )}

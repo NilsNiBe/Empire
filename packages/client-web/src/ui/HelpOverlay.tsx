@@ -1,0 +1,64 @@
+import { useEffect } from "react";
+import type { GameRules } from "@empire/engine";
+
+const CONTROLS: readonly (readonly [string, string])[] = [
+  ["Left click", "Select a unit, city or hex"],
+  ["Shift + click", "Add a unit to the group or remove it"],
+  ["Double click", "Select all your units on a hex"],
+  ["Right click", "Move the selection there, or attack"],
+  ["Wheel / drag", "Zoom and pan the map"],
+  ["N", "Next unit waiting for orders"],
+  ["Enter", "End the turn"],
+  ["Esc", "Clear the selection"],
+  ["H", "Hold position (defense bonus)"],
+  ["B", "Settlers: found a city"],
+  ["F / D", "Pioneers: fortify / build a supply depot"],
+  ["S", "Artillery: shell the fortification under the pointer"],
+  ["?", "Show or hide this help"],
+];
+
+type Props = { rules: GameRules; onClose: () => void };
+
+/** Controls, map symbols and the ways to win. */
+export function HelpOverlay({ rules, onClose }: Props) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="overlay-box help-box" role="dialog" aria-label="Help" onClick={(e) => e.stopPropagation()}>
+        <h2>How to play</h2>
+        <h3>Win the game</h3>
+        <p>
+          Take the enemy capital (★), be the first to research the Space Program, or collect{" "}
+          {rules.diplomacy.cultureVictoryPoints} culture. A city is captured when a unit ends its move in it.
+        </p>
+        <h3>Controls</h3>
+        <dl className="stats">
+          {CONTROLS.map(([key, text]) => (
+            <div key={key} className="help-row">
+              <dt>{key}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3>On the map</h3>
+        <ul>
+          <li>Blue dot on a unit: full movement. Ring: partly used. None: done for this turn.</li>
+          <li>Gold pips: experience, up to three for elite units.</li>
+          <li>Corner mark: supply is limited (amber) or cut off (red); the unit fights worse and does not heal.</li>
+          <li>Diamonds: resources, with their first letter. Next to a city or inside your supply network they are yours.</li>
+          <li>Dark hexes are out of sight. Units that march into hidden enemies stop and lose their movement.</li>
+        </ul>
+        <div className="victory-actions">
+          <button type="button" className="end-turn" onClick={onClose} autoFocus>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

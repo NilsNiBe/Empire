@@ -27,7 +27,7 @@ export function ResearchPanel({ state, rules, onSetResearch }: Props) {
   const options = availableTechs(state, rules, playerId);
 
   return (
-    <details className="panel research-panel">
+    <details className="panel research-panel" open={!current}>
       <summary>
         Research: {current ? `${current.name} (${turns} ${turns === 1 ? "turn" : "turns"})` : "nothing"} · {perTurn}/turn ·{" "}
         {epoch}
