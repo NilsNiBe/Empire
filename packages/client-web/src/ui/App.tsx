@@ -43,7 +43,7 @@ import { createBrowserPlatform } from "../platform";
 import { describeRejection } from "../game/moveText";
 import { attackableHexes, previewStrike, strikeAction, strikeFor } from "../game/orders";
 import { playSound, soundFor } from "../game/sounds";
-import { nextReadyUnit, openDecisions, type OpenDecision } from "../game/turnHelp";
+import { NONE_SKIPPED, nextReadyUnit, openDecisions, skipUnits, untouchedUnits, type OpenDecision } from "../game/turnHelp";
 import { combatEffects, isWorthWatching, type MapEffects } from "../render/animations";
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
@@ -71,6 +71,7 @@ import { ProjectsPanel } from "./ProjectsPanel";
 import { ResearchPanel } from "./ResearchPanel";
 import { SavePanel } from "./SavePanel";
 import { SettingsPanel } from "./SettingsPanel";
+import { StayPanel } from "./StayPanel";
 import { TechTreeOverlay } from "./TechTreeOverlay";
 import { TileInfo } from "./TileInfo";
 import { TurnBar } from "./TurnBar";
@@ -150,7 +151,9 @@ export function App() {
   const [showTree, setShowTree] = useState(false);
   const [cityMenu, setCityMenu] = useState<{ readonly cityId: string; readonly at: { readonly x: number; readonly y: number } } | null>(null);
   const closeCityMenu = useCallback(() => setCityMenu(null), []);
-  /** End Turn was pressed with decisions open and waits for a second press. */
+  /** Units told to do nothing this turn. */
+  const [skipped, setSkipped] = useState(NONE_SKIPPED);
+  /** End Turn was pressed with something left to do and waits for a second press. */
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const [effects, setEffects] = useState<MapEffects | null>(null);
   const [focus, setFocus] = useState<{ readonly hex: Hex } | null>(null);
@@ -233,13 +236,18 @@ export function App() {
   }, [mods]);
 
   const decisions = useMemo(() => (aiToMove ? [] : openDecisions(state, rules)), [aiToMove, state, rules]);
-  useEffect(() => setConfirmingEnd(false), [game]);
+  const untouched = useMemo(
+    () => (aiToMove || !settings.warnUnits ? [] : untouchedUnits(state, rules, skipped)),
+    [aiToMove, settings.warnUnits, state, rules, skipped],
+  );
+  const attention = useMemo(() => (confirmingEnd ? uniqueHexes(untouched.map((u) => u.hex)) : []), [confirmingEnd, untouched]);
+  useEffect(() => setConfirmingEnd(false), [game, skipped]);
 
-  /** Ends the turn; with decisions open, only when `force` is set (second press). */
+  /** Ends the turn; with decisions open or units forgotten, only when `force` is set (second press). */
   const endTurn = useCallback(
     (force: boolean) => {
       if (aiToMove || handoverTo) return;
-      if (decisions.length > 0 && !force) {
+      if ((decisions.length > 0 || untouched.length > 0) && !force) {
         setConfirmingEnd(true);
         return;
       }
@@ -255,7 +263,7 @@ export function App() {
         setHandoverTo(result.state.currentPlayerId);
       }
     },
-    [game, rules, aiToMove, handoverTo, decisions, showEvents, autosave],
+    [game, rules, aiToMove, handoverTo, decisions, untouched, showEvents, autosave],
   );
 
   const selectCity = useCallback(
@@ -275,12 +283,14 @@ export function App() {
 
   const selectNextUnit = useCallback(() => {
     if (aiToMove) return;
-    const next = nextReadyUnit(state, selection?.kind === "units" ? selection.focusId : null);
+    const next = nextReadyUnit(state, rules, selection?.kind === "units" ? selection.focusId : null, skipped);
     if (!next) return;
+    // Looking after the units answers the question; the next press asks again if some are left.
+    setConfirmingEnd(false);
     setSelection(selectUnit(next.id));
     setFocus({ hex: next.hex });
     setTab("selection");
-  }, [state, selection, aiToMove]);
+  }, [state, rules, selection, skipped, aiToMove]);
 
   // The AI plays one action per tick until its turn ends.
   useEffect(() => {
@@ -436,6 +446,42 @@ export function App() {
     [game, rules, unitName, showEvents],
   );
 
+  /** Every selected unit that can holds its position. */
+  const holdAll = useCallback(() => {
+    let next = game;
+    for (const id of commandableIds) {
+      const result = applyAction(next, rules, { type: "holdPosition", unitId: id });
+      if (result.ok) next = result.state;
+    }
+    if (next !== game) setGame(next);
+  }, [game, rules, commandableIds]);
+
+  /** The selected units do nothing this turn; on to the next one. */
+  const skipSelected = useCallback(() => {
+    if (commandableIds.length === 0 || aiToMove) return;
+    const now = skipUnits(state, skipped, commandableIds);
+    setSkipped(now);
+    const next = nextReadyUnit(state, rules, commandableIds.at(-1)!, now);
+    setSelection(next ? selectUnit(next.id) : null);
+    if (next) setFocus({ hex: next.hex });
+  }, [state, rules, skipped, commandableIds, aiToMove]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+      if (editing || showHelp || showTree || openReport || commandableIds.length === 0 || typing) return;
+      // Space on a focused button presses that button.
+      if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        skipSelected();
+      }
+      // Single units have H among their special orders.
+      if (e.key.toLowerCase() === "h" && commandableIds.length > 1) holdAll();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editing, showHelp, showTree, openReport, commandableIds, skipSelected, holdAll]);
+
   const handleSecondaryClick = useCallback(
     ({ hex, unitId, shiftKey, pointer }: MapClick) => {
       if (!hex || aiToMove || state.winnerId !== null) return;
@@ -578,6 +624,9 @@ export function App() {
       {singleUnit && !aiToMove && (
         <OrdersPanel state={state} rules={rules} unit={singleUnit} hoveredHex={hoveredHex} onAction={runAction} />
       )}
+      {commandable.some((u) => u.movesLeft > 0) && playing && (
+        <StayPanel state={state} rules={rules} units={commandable} onHold={holdAll} onSkip={skipSelected} />
+      )}
       {singleUnit && railOptions.length > 0 && (
         <section className="panel">
           <h2>Rail transport</h2>
@@ -679,6 +728,7 @@ export function App() {
           key={`${state.map.id}|${mods.map((m) => m.id).join(",")}`}
           state={state}
           viewerId={viewerId}
+          attention={attention}
           effects={effects}
           animate={settings.animations}
           focus={focus}
@@ -708,6 +758,8 @@ export function App() {
           rules={rules}
           playerColors={mapDisplay.playerColors}
           decisions={decisions}
+          skipped={skipped}
+          untouched={untouched.length}
           confirming={confirmingEnd}
           onDecide={decide}
           onSelectCity={selectCity}

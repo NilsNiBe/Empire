@@ -25,16 +25,36 @@ export function openDecisions(state: GameState, rules: GameRules): OpenDecision[
   return decisions;
 }
 
-/** Units that wait for orders: movement left and not told to hold their position. */
-export function readyUnits(state: GameState): Unit[] {
+/** Units the player told to do nothing, valid for a single turn. */
+export type SkippedUnits = { readonly turn: string; readonly ids: ReadonlySet<string> };
+
+export const NONE_SKIPPED: SkippedUnits = { turn: "", ids: new Set() };
+
+const turnKey = (state: GameState) => `${state.turn}|${state.currentPlayerId}`;
+
+/** Adds units to the ones skipped this turn; those of earlier turns are forgotten. */
+export function skipUnits(state: GameState, skipped: SkippedUnits, unitIds: readonly string[]): SkippedUnits {
+  const turn = turnKey(state);
+  return { turn, ids: new Set([...(skipped.turn === turn ? skipped.ids : []), ...unitIds]) };
+}
+
+/** Units that wait for orders: movement left, not told to hold their position and not skipped this turn. */
+export function readyUnits(state: GameState, skipped: SkippedUnits = NONE_SKIPPED): Unit[] {
+  const ignored = skipped.turn === turnKey(state) ? skipped.ids : NONE_SKIPPED.ids;
   return Object.values(state.units)
-    .filter((u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0 && !u.holding)
+    .filter((u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0 && !u.holding && !ignored.has(u.id))
     .sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
 }
 
-/** The next unit waiting for orders after `currentId`, going round; null when there is none. */
-export function nextReadyUnit(state: GameState, currentId: string | null): Unit | null {
-  const ready = readyUnits(state);
+/** Units that have done nothing at all this turn, so they may have been forgotten. */
+export function untouchedUnits(state: GameState, rules: GameRules, skipped: SkippedUnits = NONE_SKIPPED): Unit[] {
+  return readyUnits(state, skipped).filter((u) => u.movesLeft >= getUnitType(rules.units, u.typeId).movementPoints);
+}
+
+/** The next unit waiting for orders after `currentId`, going round; untouched units come before partly moved ones. */
+export function nextReadyUnit(state: GameState, rules: GameRules, currentId: string | null, skipped: SkippedUnits = NONE_SKIPPED): Unit | null {
+  const untouched = untouchedUnits(state, rules, skipped).filter((u) => u.id !== currentId);
+  const ready = untouched.length > 0 ? untouched : readyUnits(state, skipped);
   const current = currentId === null ? -Infinity : Number(currentId.slice(1));
   return ready.find((u) => Number(u.id.slice(1)) > current) ?? ready[0] ?? null;
 }

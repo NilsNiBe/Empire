@@ -15,7 +15,7 @@ import {
   type GameRules,
   type GameState,
 } from "@empire/engine";
-import { readyUnits, type OpenDecision } from "../game/turnHelp";
+import { readyUnits, type OpenDecision, type SkippedUnits } from "../game/turnHelp";
 
 type Props = {
   state: GameState;
@@ -23,7 +23,10 @@ type Props = {
   playerColors: Readonly<Record<string, string>>;
   /** What still needs a decision this turn. */
   decisions: readonly OpenDecision[];
-  /** The player pressed End Turn with decisions open and has to confirm. */
+  skipped: SkippedUnits;
+  /** Units that did nothing this turn; reported when the player ends it. */
+  untouched: number;
+  /** The player pressed End Turn with something left to do and has to confirm. */
   confirming: boolean;
   onDecide: (decision: OpenDecision) => void;
   onSelectCity: (cityId: string) => void;
@@ -34,7 +37,7 @@ type Props = {
 
 /** Always visible head of the sidebar: whose turn, the budget at a glance, open decisions, next unit, end turn. */
 export function TurnBar(props: Props) {
-  const { state, rules, playerColors, decisions, confirming, onDecide, onSelectCity, onOpenTree, onNextUnit, onEndTurn } = props;
+  const { state, rules, playerColors, decisions, skipped, untouched, confirming, onDecide, onSelectCity, onOpenTree, onNextUnit, onEndTurn } = props;
   const shownId = state.winnerId ?? state.currentPlayerId;
   const player = state.players.find((p) => p.id === shownId);
   const head = (text: string) => (
@@ -54,7 +57,7 @@ export function TurnBar(props: Props) {
   }
 
   const me = state.currentPlayerId;
-  const ready = readyUnits(state).length;
+  const ready = readyUnits(state, skipped).length;
   const civilization = civilizationOf(state, rules, me);
   const events = activeEvents(state, rules);
   const gold = treasury(state, me);
@@ -113,11 +116,17 @@ export function TurnBar(props: Props) {
           ))}
         </div>
       )}
-      {confirming && <p className="move-blocked">Some decisions are still open. End the turn anyway?</p>}
+      {confirming && (
+        <p className="move-blocked" role="alert">
+          {untouched > 0 && `${untouched} ${untouched === 1 ? "unit has" : "units have"} not moved yet (marked on the map). `}
+          {decisions.length > 0 && "Some decisions are still open. "}
+          End the turn anyway?
+        </p>
+      )}
       <div className="turn-actions">
         <button
           type="button"
-          className="secondary-button"
+          className={confirming && untouched > 0 ? "secondary-button suggested" : "secondary-button"}
           disabled={ready === 0}
           title="Select the next unit waiting for orders (N)"
           onClick={(e) => {
@@ -125,7 +134,7 @@ export function TurnBar(props: Props) {
             e.currentTarget.blur();
           }}
         >
-          Next unit ({ready})
+          {confirming && untouched > 0 ? "Show unit" : `Next unit (${ready})`}
         </button>
         <button type="button" className="end-turn" onClick={() => onEndTurn(confirming)} title="End turn (Enter)">
           {confirming ? "End anyway" : "End turn"}

@@ -8,6 +8,8 @@ type Props = {
   state: GameState;
   /** Player whose city production is shown; none in the editor. */
   viewerId?: string | null;
+  /** Hexes to point out, e.g. with units that have not moved. */
+  attention?: readonly Hex[];
   /** Fights to show on the map (animations.ts). */
   effects?: MapEffects | null;
   animate?: boolean;
@@ -29,8 +31,10 @@ type Props = {
   onSecondaryClick: (click: MapClick) => void;
 };
 
+const NO_HEXES: readonly Hex[] = [];
+
 export function GameCanvas(props: Props) {
-  const { state, rules, display, fog, supplyOverlay, projectRoutes, selection, moveOverlay, effects, animate = true, focus, viewerId = null } = props;
+  const { state, rules, display, fog, supplyOverlay, projectRoutes, selection, moveOverlay, effects, animate = true, focus, viewerId = null, attention = NO_HEXES } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<MapRenderer | null>(null);
   // Latest props for the renderer's callbacks and initial drawing, without recreating it.
@@ -61,6 +65,7 @@ export function GameCanvas(props: Props) {
 
   useEffect(() => rendererRef.current?.setAnimate(animate), [animate]);
   useEffect(() => rendererRef.current?.setViewer(viewerId), [viewerId]);
+  useEffect(() => rendererRef.current?.setAttention(attention), [attention]);
   useEffect(() => rendererRef.current?.setState(state), [state]);
   useEffect(() => void (effects && rendererRef.current?.playEffects(effects)), [effects]);
   useEffect(() => void (focus && rendererRef.current?.showHex(focus.hex)), [focus]);

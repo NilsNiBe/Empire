@@ -38,6 +38,7 @@ const CAPITAL_STAR_COLOR = 0xffd54a;
 const CITY_BAR_WIDTH = 22;
 const IDLE_COLOR = 0xe67e22;
 const BADGE_COLOR = 0x222831;
+const ATTENTION_COLOR = 0xff9800;
 const FOG_COLOR = 0x0b0e12;
 const STABILITY_LABEL_COLORS: Readonly<Record<string, number>> = { unrest: 0xffd54a, protest: 0xffb74d, crisis: 0xff6b5f };
 const FORT_COLOR = 0x6b5434;
@@ -119,6 +120,7 @@ export class MapRenderer {
   private readonly spaceLabels = new Container<Text>();
   private readonly unitLayer = new Graphics();
   private readonly selectionLayer = new Graphics();
+  private readonly attentionLayer = new Graphics();
   private readonly pathLayer = new Graphics();
   private readonly hoverLayer = new Graphics();
   private readonly animationLayer = new Container();
@@ -152,6 +154,7 @@ export class MapRenderer {
       this.spaceLayer,
       this.unitLayer,
       this.spaceLabels,
+      this.attentionLayer,
       this.selectionLayer,
       this.pathLayer,
       this.hoverLayer,
@@ -179,7 +182,10 @@ export class MapRenderer {
     this.drawUnits();
     this.fitToView();
     this.attachInput(this.app.canvas);
-    this.app.ticker.add(() => this.updateAnimations());
+    this.app.ticker.add(() => {
+      this.updateAnimations();
+      this.attentionLayer.alpha = this.animate ? 0.8 + 0.2 * Math.sin(performance.now() / 200) : 1;
+    });
   }
 
   /** Player whose city production is shown; null shows none (editor). */
@@ -187,6 +193,17 @@ export class MapRenderer {
     if (this.viewerId === playerId) return;
     this.viewerId = playerId;
     if (this.initialized) this.drawCities();
+  }
+
+  /** Points out hexes with a pulsing orange ring. */
+  setAttention(hexes: readonly Hex[]): void {
+    const g = this.attentionLayer;
+    g.clear();
+    for (const h of hexes) {
+      const center = hexToPixel(h);
+      g.poly(hexCorners(center, HEX_SIZE + 9)).stroke({ width: 3, color: 0x111111, alpha: 0.6 });
+      g.poly(hexCorners(center, HEX_SIZE + 5)).stroke({ width: 6, color: ATTENTION_COLOR });
+    }
   }
 
   setAnimate(on: boolean): void {

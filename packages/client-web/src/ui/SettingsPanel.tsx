@@ -18,6 +18,10 @@ export function SettingsPanel({ settings, onChange, onHelp }: Props) {
         />
         Animations
       </label>
+      <label className="map-option">
+        <input type="checkbox" checked={settings.warnUnits} onChange={(e) => onChange({ ...settings, warnUnits: e.target.checked })} />
+        Ask before ending the turn while units have not moved
+      </label>
       <div className="new-game-row">
         <button type="button" className="secondary-button" onClick={onHelp}>
           Controls and rules

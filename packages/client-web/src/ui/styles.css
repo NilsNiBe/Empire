@@ -286,6 +286,11 @@ summary:focus-visible {
   background: #3a2f1f;
 }
 
+.secondary-button.suggested {
+  border-color: #ffb74d;
+  color: #ffb74d;
+}
+
 .secondary-button:disabled {
   color: #6b727b;
   cursor: default;

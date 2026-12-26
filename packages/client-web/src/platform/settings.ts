@@ -2,6 +2,8 @@
 export type Settings = {
   readonly sound: boolean;
   readonly animations: boolean;
+  /** Ask before ending the turn while units have not moved. */
+  readonly warnUnits: boolean;
   /** The first-steps panel was finished or closed. */
   readonly introDone: boolean;
 };
@@ -16,7 +18,7 @@ const KEY = "empire-settings";
 /** Browser: localStorage; when it is blocked, settings last until the page is closed. */
 export function createBrowserSettings(): SettingsStorage {
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const defaults: Settings = { sound: true, animations: !calm, introDone: false };
+  const defaults: Settings = { sound: true, animations: !calm, warnUnits: true, introDone: false };
   return {
     load: () => {
       try {
