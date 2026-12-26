@@ -27,6 +27,7 @@ import {
   type GameState,
   type Hex,
 } from "@empire/engine";
+import { battleReports, forecast, type BattleReport } from "../game/battleReport";
 import { describeEvent, visibleEvents } from "../game/eventText";
 import {
   DEFAULT_GAME,
@@ -46,7 +47,8 @@ import { nextReadyUnit, openDecisions, type OpenDecision } from "../game/turnHel
 import { combatEffects, isWorthWatching, type MapEffects } from "../render/animations";
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
-import { AttackPanel } from "./AttackPanel";
+import { BattleOverlay } from "./BattleOverlay";
+import { BattleHint, BattleReports, BattleView } from "./BattleView";
 import { CityMenu } from "./CityMenu";
 import { CityOverview, productionName } from "./CityOverview";
 import { CityPanel } from "./CityPanel";
@@ -61,6 +63,7 @@ import { GroupPanel } from "./GroupPanel";
 import { HandoverScreen } from "./HandoverScreen";
 import { HelpOverlay } from "./HelpOverlay";
 import { HexDetail } from "./HexDetail";
+import { LogList, type LogEntry } from "./LogList";
 import { MovePanel } from "./MovePanel";
 import { NewGamePanel } from "./NewGamePanel";
 import { OrdersPanel } from "./OrdersPanel";
@@ -131,9 +134,14 @@ export function App() {
   const [hover, setHover] = useState<MapClick>(NO_HOVER);
   const [selection, setSelection] = useState<Selection>(null);
   const [lastError, setLastError] = useState<string | null>(null);
-  const [eventLog, setEventLog] = useState<readonly string[]>([]);
+  const [eventLog, setEventLog] = useState<readonly LogEntry[]>([]);
   /** Messages since the player's last turn started or order was given, shown on the map. */
-  const [news, setNews] = useState<readonly string[]>([]);
+  const [news, setNews] = useState<readonly LogEntry[]>([]);
+  /** Fights of the player's last attack, explained in the sidebar. */
+  const [lastFights, setLastFights] = useState<readonly BattleReport[]>([]);
+  /** Past fight opened from a message. */
+  const [openReport, setOpenReport] = useState<BattleReport | null>(null);
+  const closeReport = useCallback(() => setOpenReport(null), []);
   const [settings, setSettings] = useState(platform.settings.load);
   /** Choices for the last new game, offered again for the next one. */
   const [gameOptions, setGameOptions] = useState<NewGameOptions>(DEFAULT_GAME);
@@ -165,6 +173,8 @@ export function App() {
     setHover(NO_HOVER);
     setEventLog([]);
     setNews([]);
+    setLastFights([]);
+    setOpenReport(null);
     setEffects(null);
     setLastError(null);
   }, []);
@@ -189,7 +199,15 @@ export function App() {
       const seenAfter = viewer ? viewForPlayer(after, rules, viewer) : after;
       const shown = visibleEvents(events, before, after);
       // The budget is always visible in the turn bar.
-      const texts = shown.filter((e) => e.type !== "budget").map((e) => describeEvent(e, before, rules));
+      const reports = battleReports(before, rules, events);
+      let fight = 0;
+      const texts = shown
+        .filter((e) => e.type !== "budget")
+        .map((e): LogEntry => {
+          const report = e.type === "combat" ? reports[fight++] : undefined;
+          return { text: describeEvent(e, before, rules), ...(report ? { report } : {}) };
+        });
+      if (!append && reports.length > 0) setLastFights(reports);
       setEventLog((log) => [...log, ...texts].slice(-LOG_LENGTH));
       setNews((old) => (append ? [...old, ...texts] : texts.length > 0 ? texts : old).slice(-LOG_ON_MAP));
       if (settings.sound) {
@@ -230,6 +248,7 @@ export function App() {
       setGame(result.state);
       setSelection(null);
       setNews([]);
+      setLastFights([]);
       showEvents(result.events, game, result.state, false);
       autosave(result.state);
       if (result.state.winnerId === null && !isAiPlayer(result.state, result.state.currentPlayerId)) {
@@ -328,6 +347,13 @@ export function App() {
   const attackPreview = useMemo(
     () => (singleUnit && strike ? previewStrike(state, rules, singleUnit, strike) : null),
     [state, singleUnit, strike],
+  );
+  const attackForecast = useMemo(
+    () =>
+      attackPreview && "attack" in attackPreview
+        ? forecast(state, rules, attackPreview.attackerId, attackPreview.targetId, attackPreview.kind)
+        : null,
+    [state, rules, attackPreview],
   );
   const movePlan = useMemo(
     () => (commandable.length > 0 && hoveredHex && !hoverHasEnemy ? planGroupMove(state, rules, commandableIds, hoveredHex) : null),
@@ -500,9 +526,28 @@ export function App() {
         </button>
       )}
       {groupAttackPlan?.ok && hoveredHex && (
-        <GroupAttackPanel state={state} rules={rules} hex={hoveredHex} strikes={groupAttackPlan.strikes} />
+        <GroupAttackPanel state={state} rules={rules} hex={hoveredHex} strikes={groupAttackPlan.strikes} colors={mapDisplay.playerColors} />
       )}
-      {attackPreview && "attack" in attackPreview && <AttackPanel state={state} rules={rules} preview={attackPreview} />}
+      {attackForecast ? (
+        <section className="panel attack-panel">
+          <h2>Attack forecast</h2>
+          <BattleView report={attackForecast} rules={rules} colors={mapDisplay.playerColors} />
+        </section>
+      ) : (
+        lastFights.length > 0 &&
+        !groupAttackPlan?.ok && (
+          <section className="panel attack-panel">
+            <BattleReports
+              key={lastFights[0]!.strike.striker.id + state.rngState}
+              reports={lastFights}
+              rules={rules}
+              colors={mapDisplay.playerColors}
+              title="What happened"
+              onClose={() => setLastFights([])}
+            />
+          </section>
+        )
+      )}
       {commandable.length > 0 && (
         <MovePanel
           rules={rules}
@@ -614,11 +659,7 @@ export function App() {
       <SettingsPanel settings={settings} onChange={changeSettings} onHelp={() => setShowHelp(true)} />
       <details className="panel">
         <summary>History</summary>
-        <ul className="history">
-          {eventLog.map((text, i) => (
-            <li key={i}>{text}</li>
-          ))}
-        </ul>
+        <LogList entries={eventLog} className="history" onOpen={setOpenReport} />
         {eventLog.length === 0 && <p className="muted">Nothing has happened yet.</p>}
       </details>
       <p className="muted">
@@ -653,12 +694,9 @@ export function App() {
           onDoubleClick={handleDoubleClick}
           onSecondaryClick={handleSecondaryClick}
         />
-        {news.length > 0 && (
-          <ul className="news" aria-live="polite">
-            {news.map((text, i) => (
-              <li key={i}>{text}</li>
-            ))}
-          </ul>
+        {news.length > 0 && <LogList entries={news} className="news" onOpen={setOpenReport} />}
+        {attackForecast && hover.pointer && !cityMenu && (
+          <BattleHint report={attackForecast} rules={rules} colors={mapDisplay.playerColors} at={hover.pointer} />
         )}
         {state.winnerId !== null && (
           <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => startGame(gameOptions)} />
@@ -720,6 +758,7 @@ export function App() {
           onClose={() => setShowTree(false)}
         />
       )}
+      {openReport && <BattleOverlay report={openReport} rules={rules} colors={mapDisplay.playerColors} onClose={closeReport} />}
       {showHelp && <HelpOverlay rules={rules} onClose={() => setShowHelp(false)} />}
     </div>
   );

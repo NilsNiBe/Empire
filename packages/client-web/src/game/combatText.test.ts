@@ -18,7 +18,7 @@ describe("describeCombat", () => {
       newGame({ ...DEFAULT_GAME, map: "small", seed: 1 }),
       rules,
     );
-    expect(text).toBe("Infantry attacked Tank for 4 damage, target destroyed, no counterattack.");
+    expect(text).toBe("Red Infantry attacked Red Tank for 4 damage, target destroyed, no counterattack.");
   });
 });
 

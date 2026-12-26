@@ -1,14 +1,19 @@
 import type { GameRules, UnitType } from "@empire/engine";
 import { resourceName } from "./moveText";
 
-const CLASS_NAMES: Readonly<Record<string, string>> = { antitank: "anti-tank guns", mounted: "mounted units" };
+const CLASS_NAMES: Readonly<Record<string, string>> = { antitank: "anti-tank guns", mounted: "mounted units", civilian: "civilians" };
+
+/** Target class in words. */
+export function className(id: string): string {
+  return CLASS_NAMES[id] ?? id;
+}
 
 /** Attack bonuses and penalties of a unit type by enemy class, in words. */
 export function unitMatchups(rules: GameRules, type: UnitType): { readonly strong: string[]; readonly weak: string[] } {
   const strong: string[] = [];
   const weak: string[] = [];
   for (const [target, percent] of Object.entries(rules.combat.classModifiersPercent[type.targetClass] ?? {})) {
-    const name = CLASS_NAMES[target] ?? target;
+    const name = className(target);
     if (percent > 100) strong.push(`${name} +${percent - 100}%`);
     if (percent < 100) weak.push(`${name} −${100 - percent}%`);
   }

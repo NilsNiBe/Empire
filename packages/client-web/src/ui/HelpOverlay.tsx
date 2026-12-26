@@ -47,6 +47,13 @@ export function HelpOverlay({ rules, onClose }: Props) {
             </div>
           ))}
         </dl>
+        <h3>Fights</h3>
+        <p>
+          Attack and defense start from the unit's values; wounds, terrain, fortifications, supply, experience and the kind of enemy
+          add or take away percentages. The larger the attacker's share of both together, the more damage: at most{" "}
+          {rules.combat.damageScale}, plus or minus 1 by the dice. A surviving target strikes back the same way. Point at an enemy with
+          a unit selected to see the calculation, or click "How?" beside a message afterwards.
+        </p>
         <h3>On the map</h3>
         <ul>
           <li>Blue dot on a unit: full movement. Ring: partly used. None: done for this turn.</li>

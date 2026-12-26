@@ -66,7 +66,7 @@ export type MapClick = {
   readonly unitId: string | null;
   /** Shift held: extend the selection instead of replacing it. */
   readonly shiftKey: boolean;
-  /** Position in the window, for menus; clicks only. */
+  /** Position in the window, for menus and hints; when hovering, where the hex or unit was entered. */
   readonly pointer?: { readonly x: number; readonly y: number };
 };
 
@@ -721,7 +721,7 @@ export class MapRenderer {
           canvas.style.cursor = "grabbing";
         }
       }
-      this.setHovered(this.hexAt(e.offsetX, e.offsetY), this.unitAt(e.offsetX, e.offsetY), e.shiftKey);
+      this.setHovered(this.hexAt(e.offsetX, e.offsetY), this.unitAt(e.offsetX, e.offsetY), e.shiftKey, { x: e.clientX, y: e.clientY });
     });
 
     canvas.addEventListener("pointerup", (e) => {
@@ -758,13 +758,13 @@ export class MapRenderer {
     return unitAtPoint(this.state, this.rules, this.screenToWorld(x, y));
   }
 
-  private setHovered(h: Hex | null, unitId: string | null, shiftKey: boolean): void {
+  private setHovered(h: Hex | null, unitId: string | null, shiftKey: boolean, pointer?: { x: number; y: number }): void {
     const sameHex = h === null || this.hovered === null ? h === this.hovered : hexEquals(h, this.hovered);
     if (sameHex && unitId === this.hoveredUnitId) return;
     this.hovered = h;
     this.hoveredUnitId = unitId;
     if (!sameHex) this.drawHover();
-    this.options.onHover?.({ hex: h, unitId, shiftKey });
+    this.options.onHover?.({ hex: h, unitId, shiftKey, ...(pointer ? { pointer } : {}) });
   }
 }
 
