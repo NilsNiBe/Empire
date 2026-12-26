@@ -38,6 +38,8 @@ export type PlayerResearch = {
   readonly current: string | null;
   /** Collected research points; kept when switching and also collected while idle. */
   readonly progress: number;
+  /** Technology to work towards; its missing prerequisites are researched one after the other. */
+  readonly goal?: string;
 };
 
 export type TechResearchedEvent = { readonly type: "techResearched"; readonly playerId: string; readonly techId: string };
@@ -110,9 +112,41 @@ export function checkSetResearch(state: GameState, rules: GameRules, techId: str
   return null;
 }
 
+/** Researches exactly this technology next; a goal set before is given up. */
 export function setResearch(state: GameState, techId: string | null): GameState {
   const playerId = state.currentPlayerId;
-  return { ...state, research: { ...state.research, [playerId]: { ...researchOf(state, playerId), current: techId } } };
+  const { goal: _dropped, ...research } = researchOf(state, playerId);
+  return { ...state, research: { ...state.research, [playerId]: { ...research, current: techId } } };
+}
+
+/** Technologies still needed for `techId`, in the order a goal researches them: always the cheapest possible step. */
+export function researchPath(state: GameState, rules: GameRules, playerId: string, techId: string): Technology[] {
+  const open = missingTechs(state, rules, playerId, techId);
+  const known = new Set(researchOf(state, playerId).known);
+  const path: Technology[] = [];
+  while (open.length > 0) {
+    const ready = open.filter((t) => t.requires.every((r) => known.has(r)));
+    const next = ready.sort((a, b) => a.cost - b.cost)[0];
+    if (!next) break;
+    path.push(next);
+    known.add(next.id);
+    open.splice(open.indexOf(next), 1);
+  }
+  return path;
+}
+
+export function checkSetResearchGoal(state: GameState, rules: GameRules, techId: string): ResearchRejection | null {
+  if (!getTechnology(rules, techId)) return { ok: false, reason: "unknown-tech", techId };
+  return knowsTech(state, state.currentPlayerId, techId) ? { ok: false, reason: "already-known", techId } : null;
+}
+
+/** Works towards `techId`; what is being researched now goes on if it lies on the way. */
+export function setResearchGoal(state: GameState, rules: GameRules, techId: string): GameState {
+  const playerId = state.currentPlayerId;
+  const research = researchOf(state, playerId);
+  const path = researchPath(state, rules, playerId, techId);
+  const current = path.some((t) => t.id === research.current) ? research.current : (path[0]?.id ?? null);
+  return { ...state, research: { ...state.research, [playerId]: { ...research, current, goal: techId } } };
 }
 
 /** Turns until the current technology is known, counting this turn's research; null when idle or without research. */
@@ -135,7 +169,13 @@ export function runResearch(
   const events: TechResearchedEvent[] = [];
   const tech = next.current ? getTechnology(rules, next.current) : undefined;
   if (tech && next.progress >= tech.cost) {
-    next = { known: [...next.known, tech.id], current: null, progress: next.progress - tech.cost };
+    const { goal, ...done } = { ...next, known: [...next.known, tech.id], current: null, progress: next.progress - tech.cost };
+    next = done;
+    if (goal !== undefined && goal !== tech.id) {
+      const after = { ...state, research: { ...state.research, [playerId]: done } };
+      const step = researchPath(after, rules, playerId, goal)[0];
+      if (step) next = { ...done, current: step.id, goal };
+    }
     events.push({ type: "techResearched", playerId, techId: tech.id });
   }
   return { state: { ...state, research: { ...state.research, [playerId]: next } }, events };

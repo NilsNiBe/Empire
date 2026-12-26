@@ -20,7 +20,10 @@ import {
   type City,
   type GameRules,
   type GameState,
+  type UnitType,
+  type Wonder,
 } from "@empire/engine";
+import { ProductionIcon } from "./UnitIcon";
 
 type Props = {
   state: GameState;
@@ -31,6 +34,8 @@ type Props = {
   onBuy: (cityId: string) => void;
   onSetSeat: (cityId: string, seat: boolean) => void;
   onSetGovernor: (cityId: string, on: boolean) => void;
+  /** Starts working towards a technology, for units that are not available yet. */
+  onResearch: (techId: string) => void;
 };
 
 const SOURCE_LABELS = {
@@ -41,7 +46,7 @@ const SOURCE_LABELS = {
   stability: "stability",
 } as const;
 
-export function CityPanel({ state, rules, city, playerColors, onSetProduction, onBuy, onSetSeat, onSetGovernor }: Props) {
+export function CityPanel({ state, rules, city, playerColors, onSetProduction, onBuy, onSetSeat, onSetGovernor, onResearch }: Props) {
   const owner = state.players.find((p) => p.id === city.ownerId);
   const own = city.ownerId === state.currentPlayerId;
   const production = cityProduction(state, rules, city);
@@ -51,9 +56,58 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
   // Units of other civilizations can never be built here; what can be built now comes first.
   const buildable = (id: string) =>
     canBuildUnit(state, rules, city.ownerId, id) && missingResources(state, rules, city.ownerId, id).length === 0;
-  const unitTypes = rules.units.unitTypes
-    .filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo))
-    .sort((a, b) => Number(buildable(b.id)) - Number(buildable(a.id)));
+  const unitTypes = rules.units.unitTypes.filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo));
+  const open = unitTypes.filter((t) => buildable(t.id));
+  const locked = unitTypes.filter((t) => !buildable(t.id));
+  const wonders = rules.wonders.wonders.filter((w) => !state.wonders[w.id]);
+  const openWonders = wonders.filter((w) => availableWonders(state, rules, city.ownerId).some((a) => a.id === w.id));
+  const lockedWonders = wonders.filter((w) => !openWonders.includes(w));
+  const turnsFor = (price: number) =>
+    production.total > 0 ? Math.max(1, Math.ceil(Math.max(0, price - city.progress) / production.total)) : null;
+
+  /** One choice: an available one is built, a locked one leads to its technology. */
+  const choice = (id: string, name: string, price: number, detail: string, isWonder: boolean, techId: string | undefined, lack: string | null) => {
+    const turnsNeeded = turnsFor(price);
+    const available = lack === null;
+    return (
+      <li key={id}>
+        <button
+          type="button"
+          className={`build-row${id === city.producing ? " active" : ""}${available ? "" : " locked"}`}
+          disabled={!available && !techId}
+          aria-pressed={id === city.producing}
+          onClick={(e) => {
+            if (available) onSetProduction(city.id, id);
+            else if (techId) onResearch(techId);
+            // Keep Enter free for ending the turn.
+            e.currentTarget.blur();
+          }}
+        >
+          <ProductionIcon producing={id} isWonder={isWonder} color={available ? playerColors[city.ownerId] : "#59606a"} width={33} />
+          <span className="build-text">
+            <span>{name}</span>
+            <span className="muted">{available ? detail : lack}</span>
+          </span>
+          <span className="build-turns">
+            {available ? (turnsNeeded === null ? "–" : `${turnsNeeded} ${turnsNeeded === 1 ? "turn" : "turns"}`) : techId ? "Research" : ""}
+          </span>
+        </button>
+      </li>
+    );
+  };
+  const row = (type: UnitType) => {
+    const tech = canBuildUnit(state, rules, city.ownerId, type.id) ? null : requiredTech(rules, type.id);
+    const missing = missingResources(state, rules, city.ownerId, type.id).map(resourceName);
+    const lack = tech ? `needs ${tech.name}` : missing.length > 0 ? `needs ${missing.join(", ")}` : null;
+    const attack = type.rangedAttack ? `${type.rangedAttack} at range ${type.range}` : `${type.attack}`;
+    const detail = type.foundsCity ? "founds a city" : `Attack ${attack} · Defense ${type.defense} · Moves ${type.movementPoints}`;
+    return choice(type.id, type.name, type.productionCost, detail, false, tech?.id, lack);
+  };
+  const wonderRow = (wonder: Wonder) => {
+    const isOpen = openWonders.includes(wonder);
+    const lack = isOpen ? null : `needs ${getTechnology(rules, wonder.requires ?? "")?.name ?? "a technology"}`;
+    return choice(wonder.id, wonder.name, wonder.cost, wonder.effects.map(describeEffect).join(", "), true, isOpen ? undefined : wonder.requires, lack);
+  };
   const wondersHere = Object.entries(state.wonders)
     .filter(([, w]) => w.cityId === city.id)
     .map(([id]) => getWonder(rules, id)?.name ?? id);
@@ -89,87 +143,32 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
       )}
       {own && (
         <>
-          <h3>Building</h3>
-          {current ? (
-            <>
-              <div className="progress">
-                <div
-                  className="progress-fill"
-                  style={{ width: `${Math.min(100, (100 * city.progress) / current.cost)}%` }}
-                />
-              </div>
-              <p className="muted">
-                {current.name}: {city.progress}/{current.cost}
-                {turns === null ? ", no production" : `, ready in ${turns} ${turns === 1 ? "turn" : "turns"}`}
-              </p>
-            </>
-          ) : (
-            <p className="move-blocked">Idle. Choose a unit to build.</p>
-          )}
-          <ul className="build-list">
-            {unitTypes.map((type) => {
-              const needed = Math.max(0, type.productionCost - city.progress);
-              const buildTurns = Math.max(1, Math.ceil(needed / production.total));
-              const missing = missingResources(state, rules, city.ownerId, type.id);
-              const lockReason = !canBuildUnit(state, rules, city.ownerId, type.id)
-                ? requiredTech(rules, type.id)?.name
-                : missing.length > 0
-                  ? missing.map(resourceName).join(", ")
-                  : null;
-              const locked = lockReason !== null;
-              return (
-                <li key={type.id}>
-                  <button
-                    type="button"
-                    className={type.id === city.producing ? "build-option active" : "build-option"}
-                    disabled={locked}
-                    onClick={(e) => {
-                      onSetProduction(city.id, type.id);
-                      // Keep Enter free for ending the turn.
-                      e.currentTarget.blur();
-                    }}
-                  >
-                    <span>{type.name}</span>
-                    <span className="muted">
-                      {locked
-                        ? `needs ${lockReason}`
-                        : `${type.productionCost} · ${buildTurns} ${buildTurns === 1 ? "turn" : "turns"}`}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <h3>Wonders</h3>
-          <ul className="build-list">
-            {rules.wonders.wonders
-              .filter((w) => !state.wonders[w.id])
-              .map((w) => {
-                const available = availableWonders(state, rules, city.ownerId).some((a) => a.id === w.id);
-                const wonderTurns = Math.max(1, Math.ceil(Math.max(0, w.cost - city.progress) / Math.max(1, production.total)));
-                return (
-                  <li key={w.id}>
-                    <button
-                      type="button"
-                      className={w.id === city.producing ? "build-option active" : "build-option"}
-                      disabled={!available}
-                      title={w.effects.map(describeEffect).join(", ")}
-                      onClick={(e) => {
-                        onSetProduction(city.id, w.id);
-                        e.currentTarget.blur();
-                      }}
-                    >
-                      <span>
-                        {w.name} <span className="muted">· {w.effects.map(describeEffect).join(", ")}</span>
-                      </span>
-                      <span className="muted">
-                        {available ? `${w.cost} · ${wonderTurns} turns` : `needs ${getTechnology(rules, w.requires ?? "")?.name}`}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-          </ul>
+          <div className={current ? "building" : "building attention"}>
+            <ProductionIcon
+              producing={city.producing}
+              isWonder={city.producing !== null && getWonder(rules, city.producing) !== undefined}
+              color={playerColors[city.ownerId]}
+              width={48}
+            />
+            <div className="build-text">
+              <strong>{current ? current.name : "Nothing in production"}</strong>
+              {current ? (
+                <>
+                  <div className="progress">
+                    <div className="progress-fill" style={{ width: `${Math.min(100, (100 * city.progress) / current.cost)}%` }} />
+                  </div>
+                  <span className="muted">
+                    {city.progress}/{current.cost} ·{" "}
+                    {turns === null ? "no production" : `ready in ${turns} ${turns === 1 ? "turn" : "turns"}`}
+                  </span>
+                </>
+              ) : (
+                <span className="muted">
+                  Choose below.{city.progress > 0 && ` ${city.progress} points are already collected.`}
+                </span>
+              )}
+            </div>
+          </div>
           <div className="new-game-row">
             {current && cost > 0 && (
               <button type="button" className="secondary-button" disabled={buyProblem !== null} onClick={() => onBuy(city.id)}>
@@ -187,6 +186,25 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
               </button>
             )}
           </div>
+          <h3>{current ? "Switch to" : "Build"}</h3>
+          {current && city.progress > 0 && <p className="muted">The {city.progress} points collected so far carry over.</p>}
+          <ul className="build-list">{open.map((type) => row(type))}</ul>
+          {openWonders.length > 0 && (
+            <>
+              <h3>Wonders</h3>
+              <ul className="build-list">{openWonders.map(wonderRow)}</ul>
+            </>
+          )}
+          {locked.length + lockedWonders.length > 0 && (
+            <details>
+              <summary>Not available yet ({locked.length + lockedWonders.length})</summary>
+              <p className="muted">Click to research what is missing.</p>
+              <ul className="build-list">
+                {locked.map((type) => row(type))}
+                {lockedWonders.map(wonderRow)}
+              </ul>
+            </details>
+          )}
           <label className="map-option">
             <input type="checkbox" checked={city.governor} onChange={(e) => onSetGovernor(city.id, e.target.checked)} />
             Governor chooses production (you can still override)

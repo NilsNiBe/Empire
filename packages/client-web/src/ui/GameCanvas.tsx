@@ -6,6 +6,8 @@ import { MapRenderer, type MapClick, type MapRendererDisplay, type MoveOverlay }
 
 type Props = {
   state: GameState;
+  /** Player whose city production is shown; none in the editor. */
+  viewerId?: string | null;
   /** Fights to show on the map (animations.ts). */
   effects?: MapEffects | null;
   animate?: boolean;
@@ -28,7 +30,7 @@ type Props = {
 };
 
 export function GameCanvas(props: Props) {
-  const { state, rules, display, fog, supplyOverlay, projectRoutes, selection, moveOverlay, effects, animate = true, focus } = props;
+  const { state, rules, display, fog, supplyOverlay, projectRoutes, selection, moveOverlay, effects, animate = true, focus, viewerId = null } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<MapRenderer | null>(null);
   // Latest props for the renderer's callbacks and initial drawing, without recreating it.
@@ -43,6 +45,7 @@ export function GameCanvas(props: Props) {
       onSecondaryClick: (c) => latest.current.onSecondaryClick(c),
     });
     renderer.setAnimate(latest.current.animate ?? true);
+    renderer.setViewer(latest.current.viewerId ?? null);
     renderer.setFog(latest.current.fog);
     renderer.setSupplyOverlay(latest.current.supplyOverlay);
     renderer.setProjectRoutes(latest.current.projectRoutes);
@@ -57,6 +60,7 @@ export function GameCanvas(props: Props) {
   }, [rules, display]);
 
   useEffect(() => rendererRef.current?.setAnimate(animate), [animate]);
+  useEffect(() => rendererRef.current?.setViewer(viewerId), [viewerId]);
   useEffect(() => rendererRef.current?.setState(state), [state]);
   useEffect(() => void (effects && rendererRef.current?.playEffects(effects)), [effects]);
   useEffect(() => void (focus && rendererRef.current?.showHex(focus.hex)), [focus]);

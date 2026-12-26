@@ -47,6 +47,7 @@ import { combatEffects, isWorthWatching, type MapEffects } from "../render/anima
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
 import { AttackPanel } from "./AttackPanel";
+import { CityOverview, productionName } from "./CityOverview";
 import { CityPanel } from "./CityPanel";
 import { EditorView } from "./EditorView";
 import { FirstSteps } from "./FirstSteps";
@@ -66,6 +67,7 @@ import { ProjectsPanel } from "./ProjectsPanel";
 import { ResearchPanel } from "./ResearchPanel";
 import { SavePanel } from "./SavePanel";
 import { SettingsPanel } from "./SettingsPanel";
+import { TechTreeOverlay } from "./TechTreeOverlay";
 import { TileInfo } from "./TileInfo";
 import { TurnBar } from "./TurnBar";
 import { UnitInfo } from "./UnitInfo";
@@ -136,6 +138,7 @@ export function App() {
   const [gameOptions, setGameOptions] = useState<NewGameOptions>(DEFAULT_GAME);
   const [tab, setTab] = useState<Tab>("selection");
   const [showHelp, setShowHelp] = useState(false);
+  const [showTree, setShowTree] = useState(false);
   /** End Turn was pressed with decisions open and waits for a second press. */
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const [effects, setEffects] = useState<MapEffects | null>(null);
@@ -244,7 +247,7 @@ export function App() {
     [state],
   );
   const decide = useCallback(
-    (decision: OpenDecision) => (decision.kind === "city" ? selectCity(decision.city.id) : setTab("empire")),
+    (decision: OpenDecision) => (decision.kind === "city" ? selectCity(decision.city.id) : setShowTree(true)),
     [selectCity],
   );
 
@@ -277,6 +280,8 @@ export function App() {
       if (editing || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === "?") setShowHelp((shown) => !shown);
       if (showHelp) return;
+      if (e.key.toLowerCase() === "t" && !e.ctrlKey && !e.metaKey && !aiToMove && state.winnerId === null) setShowTree((shown) => !shown);
+      if (showTree) return;
       if (e.key === "Escape") {
         setSelection(null);
         setConfirmingEnd(false);
@@ -287,7 +292,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [endTurn, confirmingEnd, selectNextUnit, showHelp, editing]);
+  }, [endTurn, confirmingEnd, selectNextUnit, showHelp, showTree, editing, aiToMove, state.winnerId]);
 
   useEffect(() => setLastError(null), [selection]);
 
@@ -449,6 +454,10 @@ export function App() {
       onBuy={(cityId) => runAction({ type: "buyUnit", cityId })}
       onSetSeat={(cityId, seat) => runAction({ type: "setProvinceSeat", cityId, seat })}
       onSetGovernor={(cityId, on) => runAction({ type: "setGovernor", cityId, on })}
+      onResearch={(techId) => {
+        runAction({ type: "setResearchGoal", techId });
+        setShowTree(true);
+      }}
     />
   );
   const playing = state.winnerId === null && !aiToMove;
@@ -467,6 +476,15 @@ export function App() {
         />
       )}
       {selection?.kind === "hex" && cityPanel}
+      {selection?.kind === "units" && detailCity && detailCity.ownerId === state.currentPlayerId && playing && (
+        <button type="button" className={detailCity.producing ? "build-row city-line" : "build-row city-line attention"} onClick={() => selectCity(detailCity.id)}>
+          <span className="build-text">
+            <span>{detailCity.name}</span>
+            <span className="muted">builds: {productionName(rules, detailCity)}</span>
+          </span>
+          <span className="build-turns">Change</span>
+        </button>
+      )}
       {groupAttackPlan?.ok && hoveredHex && (
         <GroupAttackPanel state={state} rules={rules} hex={hoveredHex} strikes={groupAttackPlan.strikes} />
       )}
@@ -540,7 +558,7 @@ export function App() {
           next={focusUnit.ownerId === viewerId ? supplyReport(state, rules, focusUnit.ownerId).units[focusUnit.id] : undefined}
         />
       )}
-      {selection?.kind !== "hex" && cityPanel}
+      {selection?.kind !== "hex" && detailCity?.ownerId !== state.currentPlayerId && cityPanel}
       <TileInfo state={state} rules={rules} playerColors={mapDisplay.playerColors} hex={hoveredHex ?? detailHex} />
     </>
   );
@@ -553,7 +571,8 @@ export function App() {
       </label>
       {playing ? (
         <>
-          <ResearchPanel state={state} rules={rules} onSetResearch={(techId) => runAction({ type: "setResearch", techId })} />
+          <CityOverview state={state} rules={rules} playerColors={mapDisplay.playerColors} onSelectCity={selectCity} />
+          <ResearchPanel state={state} rules={rules} onOpenTree={() => setShowTree(true)} />
           <DiplomacyPanel state={state} game={game} rules={rules} playerColors={mapDisplay.playerColors} onAction={runAction} />
           <GovernmentPanel state={state} rules={rules} onAdopt={(governmentId) => runAction({ type: "setGovernment", governmentId })} />
           <ProjectsPanel state={state} rules={rules} onAction={runAction} />
@@ -604,6 +623,7 @@ export function App() {
           // A different map needs a new renderer; same-map loads just update the state.
           key={`${state.map.id}|${mods.map((m) => m.id).join(",")}`}
           state={state}
+          viewerId={viewerId}
           effects={effects}
           animate={settings.animations}
           focus={focus}
@@ -639,6 +659,7 @@ export function App() {
           confirming={confirmingEnd}
           onDecide={decide}
           onSelectCity={selectCity}
+          onOpenTree={() => setShowTree(true)}
           onNextUnit={selectNextUnit}
           onEndTurn={endTurn}
         />
@@ -660,6 +681,15 @@ export function App() {
           playerName={game.players.find((p) => p.id === handoverTo)?.name ?? handoverTo}
           color={mapDisplay.playerColors[handoverTo]}
           onStart={() => setHandoverTo(null)}
+        />
+      )}
+      {showTree && playing && (
+        <TechTreeOverlay
+          state={state}
+          rules={rules}
+          playerColors={mapDisplay.playerColors}
+          onAction={runAction}
+          onClose={() => setShowTree(false)}
         />
       )}
       {showHelp && <HelpOverlay rules={rules} onClose={() => setShowHelp(false)} />}

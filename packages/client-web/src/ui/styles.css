@@ -562,6 +562,287 @@ summary:focus-visible {
   list-style: none;
 }
 
+.build-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border: 1px solid #2a2f36;
+  border-radius: 4px;
+  background: #22272e;
+  color: #e6e6e6;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.build-row:hover {
+  background: #2c323a;
+}
+
+.build-row.active {
+  border-color: #9be7ff;
+  background: #223038;
+}
+
+.build-row.locked {
+  color: #9aa2ac;
+}
+
+.build-row:disabled {
+  cursor: default;
+}
+
+.build-row.attention,
+.building.attention {
+  border-color: #ffb74d;
+}
+
+.city-line {
+  margin-top: 12px;
+}
+
+.build-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.build-turns {
+  flex-shrink: 0;
+  color: #c9ced5;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: #9be7ff;
+}
+
+.building {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #9be7ff;
+  border-radius: 6px;
+  background: #223038;
+  font-size: 14px;
+}
+
+.building .progress {
+  margin: 5px 0 3px;
+}
+
+.unit-icon {
+  flex-shrink: 0;
+}
+
+.production-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #111418;
+  background: #2f3640;
+  color: #ffd54a;
+  font-weight: 700;
+}
+
+.production-icon.idle {
+  background: #e67e22;
+  color: #ffffff;
+}
+
+.turn-research {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border: 1px solid #2a2f36;
+  border-radius: 4px;
+  background: #22272e;
+  color: #e6e6e6;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.turn-research:hover {
+  background: #2c323a;
+}
+
+.turn-research .progress {
+  margin-top: 4px;
+}
+
+span.progress,
+span.progress-fill {
+  display: block;
+}
+
+.tech-box {
+  width: min(1100px, calc(100vw - 32px));
+}
+
+.tech-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.tech-head h2 {
+  margin: 0;
+}
+
+.tech-head .muted {
+  flex: 1;
+}
+
+.tech-legend {
+  display: flex;
+  gap: 16px;
+  margin: 10px 0 12px;
+}
+
+.tech-key {
+  padding-left: 8px;
+  border-left: 4px solid #3a4048;
+}
+
+.tech-key.known {
+  border-color: #6fbf73;
+}
+
+.tech-key.current {
+  border-color: #ffd54a;
+}
+
+.tech-key.available {
+  border-color: #9be7ff;
+}
+
+.tech-scroll {
+  overflow: auto;
+}
+
+.tech-canvas {
+  position: relative;
+}
+
+.tech-link {
+  fill: none;
+  stroke: #3f4650;
+  stroke-width: 2;
+}
+
+.tech-link.on-path {
+  stroke: #ffd54a;
+}
+
+.tech-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid #3a4048;
+  border-left: 4px solid #3a4048;
+  border-radius: 5px;
+  background: #1f242b;
+  color: #a6aeb8;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tech-card:hover:not(:disabled) {
+  background: #2c323a;
+}
+
+.tech-card.available {
+  border-left-color: #9be7ff;
+  color: #e6e6e6;
+}
+
+.tech-card.known {
+  border-left-color: #6fbf73;
+  background: #1d2a21;
+  color: #c4d6c6;
+  cursor: default;
+}
+
+.tech-card.current {
+  border-color: #ffd54a;
+  background: #2b2a20;
+  color: #e6e6e6;
+}
+
+.tech-card.on-path {
+  border-top-color: #ffd54a;
+  border-right-color: #ffd54a;
+  border-bottom-color: #ffd54a;
+}
+
+.tech-card.goal {
+  box-shadow: 0 0 0 2px #ffd54a;
+}
+
+.tech-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tech-cost {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.tech-step {
+  width: 17px;
+  border-radius: 9px;
+  background: #ffd54a;
+  color: #111418;
+  font-size: 11px;
+  line-height: 17px;
+  text-align: center;
+}
+
+.tech-gives {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.tech-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tech-card .progress {
+  margin-top: auto;
+}
+
 .build-option {
   display: flex;
   justify-content: space-between;

@@ -8,6 +8,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ["Right click", "Move the selection there, or attack"],
   ["Wheel / drag", "Zoom and pan the map"],
   ["N", "Next unit waiting for orders"],
+  ["T", "Technology tree"],
   ["Enter", "End the turn"],
   ["Esc", "Clear the selection"],
   ["H", "Hold position (defense bonus)"],
@@ -51,6 +52,7 @@ export function HelpOverlay({ rules, onClose }: Props) {
           <li>
             Ring and number on an occupied hex: space used, and points still free. Orange means no unit fits any more.
           </li>
+          <li>Below your cities: what they build and the turns left. An orange ! means the city builds nothing.</li>
           <li>Gold pips: experience, up to three for elite units.</li>
           <li>Corner mark: supply is limited (amber) or cut off (red); the unit fights worse and does not heal.</li>
           <li>Diamonds: resources, with their first letter. Next to a city or inside your supply network they are yours.</li>

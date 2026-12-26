@@ -6,7 +6,9 @@ import {
   currentSeason,
   getResource,
   playerBudget,
-  researchPerTurn,
+  getTechnology,
+  researchOf,
+  turnsToResearch,
   supplyDemand,
   supplyPool,
   treasury,
@@ -25,13 +27,14 @@ type Props = {
   confirming: boolean;
   onDecide: (decision: OpenDecision) => void;
   onSelectCity: (cityId: string) => void;
+  onOpenTree: () => void;
   onNextUnit: () => void;
   onEndTurn: (force: boolean) => void;
 };
 
 /** Always visible head of the sidebar: whose turn, the budget at a glance, open decisions, next unit, end turn. */
 export function TurnBar(props: Props) {
-  const { state, rules, playerColors, decisions, confirming, onDecide, onSelectCity, onNextUnit, onEndTurn } = props;
+  const { state, rules, playerColors, decisions, confirming, onDecide, onSelectCity, onOpenTree, onNextUnit, onEndTurn } = props;
   const shownId = state.winnerId ?? state.currentPlayerId;
   const player = state.players.find((p) => p.id === shownId);
   const head = (text: string) => (
@@ -59,6 +62,9 @@ export function TurnBar(props: Props) {
   const pool = supplyPool(state, rules, me);
   const demand = supplyDemand(state, rules, me);
   const resources = [...accessibleResources(state, rules, me)].sort().map((id) => getResource(rules, id)?.name ?? id);
+  const research = researchOf(state, me);
+  const tech = research.current ? getTechnology(rules, research.current) : undefined;
+  const techTurns = turnsToResearch(state, rules, me);
   const troubled = Object.values(state.cities).filter((c) => c.ownerId === me && cityStability(state, rules, c).level.id !== "content");
 
   return (
@@ -78,10 +84,20 @@ export function TurnBar(props: Props) {
         <span className={demand > pool ? "turn-warning" : undefined} title="Supply your units need / your cities provide">
           Supply <strong>{demand}</strong>/{pool}
         </span>
-        <span title="Research points per turn">
-          Research <strong>{researchPerTurn(state, rules, me)}</strong>
-        </span>
       </div>
+      {tech && (
+        <button type="button" className="turn-research" onClick={onOpenTree} title="Change the research (T)">
+          <span className="build-text">
+            <span>
+              Research: <strong>{tech.name}</strong>
+            </span>
+            <span className="progress">
+              <span className="progress-fill" style={{ width: `${Math.min(100, (100 * research.progress) / tech.cost)}%` }} />
+            </span>
+          </span>
+          <span className="build-turns">{techTurns === null ? "–" : `${techTurns} ${techTurns === 1 ? "turn" : "turns"}`}</span>
+        </button>
+      )}
       <div className="turn-label">Resources: {resources.length > 0 ? resources.join(", ") : "none"}</div>
       {(decisions.length > 0 || troubled.length > 0) && (
         <div className="turn-decisions">

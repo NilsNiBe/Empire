@@ -64,7 +64,15 @@ import { cancelProject, runProjects, startRailProject, type ProjectEvent, type P
 import { nextRandom } from "./rng";
 import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
 import { canFit, unitsAt, type GameRules, type GameState } from "./state";
-import { checkSetResearch, runResearch, setResearch, type ResearchRejection, type TechResearchedEvent } from "./technology";
+import {
+  checkSetResearch,
+  checkSetResearchGoal,
+  runResearch,
+  setResearch,
+  setResearchGoal,
+  type ResearchRejection,
+  type TechResearchedEvent,
+} from "./technology";
 import { getUnitType, type Unit } from "./units";
 import { applyVictoryRules, isDefeated, type GameWonEvent, type PlayerDefeatedEvent } from "./victory";
 import { viewForPlayer } from "./vision";
@@ -93,6 +101,7 @@ export type Action =
   | { readonly type: "startRailProject"; readonly fromCityId: string; readonly toCityId: string }
   | { readonly type: "cancelProject"; readonly projectId: string }
   | { readonly type: "setResearch"; readonly techId: string | null }
+  | { readonly type: "setResearchGoal"; readonly techId: string }
   | { readonly type: "setGovernment"; readonly governmentId: string }
   | { readonly type: "proposeTreaty"; readonly toPlayerId: string; readonly treaty: Treaty }
   | { readonly type: "answerTreaty"; readonly fromPlayerId: string; readonly treaty: Treaty; readonly accept: boolean }
@@ -310,6 +319,11 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const rejection = checkSetResearch(state, rules, action.techId);
       if (rejection) return reject(rejection);
       return { ok: true, state: setResearch(state, action.techId), events: [] };
+    }
+    case "setResearchGoal": {
+      const rejection = checkSetResearchGoal(state, rules, action.techId);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: setResearchGoal(state, rules, action.techId), events: [] };
     }
     case "endTurn":
       return { ok: true, ...endTurn(state, rules) };

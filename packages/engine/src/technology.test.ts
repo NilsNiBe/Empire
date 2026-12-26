@@ -100,6 +100,27 @@ describe("research", () => {
     expect(ids(["engineering", "motorization", "heavy_armor"])).toEqual([]);
   });
 
+  it("works towards a goal step by step and stops there", () => {
+    let { state } = play(start, [{ type: "setResearchGoal", techId: "heavy_armor" }]);
+    expect(researchOf(state, "p1")).toMatchObject({ current: "engineering", goal: "heavy_armor" });
+    const learned: string[] = [];
+    while (researchOf(state, "p1").goal) {
+      const round = play(state, ROUND);
+      learned.push(...round.events.flatMap((e) => (e.type === "techResearched" && e.playerId === "p1" ? [e.techId] : [])));
+      state = round.state;
+    }
+    expect(learned).toEqual(["engineering", "motorization", "heavy_armor"]);
+    expect(researchOf(state, "p1").current).toBeNull();
+  });
+
+  it("keeps the current research if it lies on the way, and drops the goal for a direct choice", () => {
+    const logistics = play(start, [{ type: "setResearch", techId: "logistics" }, { type: "setResearchGoal", techId: "combined_arms" }]).state;
+    expect(researchOf(logistics, "p1")).toMatchObject({ current: "logistics", goal: "combined_arms" });
+    const direct = play(logistics, [{ type: "setResearch", techId: "banking" }]).state;
+    expect(researchOf(direct, "p1")).toEqual({ known: [], current: "banking", progress: 0 });
+    expect(applyAction(start, rules, { type: "setResearchGoal", techId: "magic" })).toMatchObject({ rejection: { reason: "unknown-tech" } });
+  });
+
   it("keeps collecting while idle and lets scenarios grant technologies", () => {
     const { state } = play(start, ROUND);
     expect(researchOf(state, "p1").progress).toBe(6);

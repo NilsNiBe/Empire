@@ -3,7 +3,7 @@ import type { GameRules, GameState } from "@empire/engine";
 import { firstStepsDone, type FirstStep } from "../game/turnHelp";
 
 const STEPS: readonly { readonly id: FirstStep; readonly title: string; readonly text: string }[] = [
-  { id: "research", title: "Choose research", text: "Open the Empire tab and pick a technology. Most units have to be researched: Horsemanship unlocks cavalry, Engineering leads to artillery and tanks." },
+  { id: "research", title: "Choose research", text: "Press T for the technology tree and pick one. Most units have to be researched: Horsemanship unlocks cavalry, Engineering leads to artillery and tanks." },
   { id: "production", title: "Give every city something to build", text: "Click a city, then a unit in its list. At first only infantry and settlers are available; research unlocks the rest." },
   { id: "found", title: "Found a city", text: "Select the settlers (house symbol), move them 3 or more hexes away from other cities, and press B." },
   { id: "move", title: "Move your units", text: "Press N for the next unit, then right-click a blue hex. A red hex is an enemy you can attack." },

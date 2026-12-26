@@ -2,7 +2,10 @@ import { Application, Container, Graphics, Text } from "pixi.js";
 import {
   cityStability,
   getTile,
+  getWonder,
   productionCost,
+  turnsToComplete,
+  type City,
   getUnitType,
   hexEquals,
   hexKey,
@@ -32,7 +35,8 @@ const ATTACK_COLOR = 0xff5a4f;
 const MOVES_MARKER_COLOR = 0x9be7ff;
 const CITY_FRAME_WIDTH = 3;
 const CAPITAL_STAR_COLOR = 0xffd54a;
-const CITY_BAR_WIDTH = 26;
+const CITY_BAR_WIDTH = 22;
+const IDLE_COLOR = 0xe67e22;
 const FOG_COLOR = 0x0b0e12;
 const STABILITY_LABEL_COLORS: Readonly<Record<string, number>> = { unrest: 0xffd54a, protest: 0xffb74d, crisis: 0xff6b5f };
 const FORT_COLOR = 0x6b5434;
@@ -117,6 +121,7 @@ export class MapRenderer {
   private readonly animationLayer = new Container();
   private animations: Animation[] = [];
   private animate = true;
+  private viewerId: string | null = null;
   /** City names and capital stars, drawn above units so they stay readable. */
   private readonly cityLabels = new Container();
   private initialized = false;
@@ -172,6 +177,13 @@ export class MapRenderer {
     this.fitToView();
     this.attachInput(this.app.canvas);
     this.app.ticker.add(() => this.updateAnimations());
+  }
+
+  /** Player whose city production is shown; null shows none (editor). */
+  setViewer(playerId: string | null): void {
+    if (this.viewerId === playerId) return;
+    this.viewerId = playerId;
+    if (this.initialized) this.drawCities();
   }
 
   setAnimate(on: boolean): void {
@@ -468,15 +480,39 @@ export class MapRenderer {
       label.position.set(center.x, center.y + HEX_SIZE - 9);
       this.cityLabels.addChild(label);
 
-      // Production progress, only for the player to move (hotseat: the other side's plans stay hidden).
-      if (city.ownerId === this.state.currentPlayerId && city.producing) {
-        const ratio = Math.min(1, city.progress / productionCost(this.rules, city.producing));
-        const barX = center.x - CITY_BAR_WIDTH / 2;
-        const barY = center.y + HEX_SIZE - 3;
-        marks.rect(barX, barY, CITY_BAR_WIDTH, 3).fill(0x111111);
-        marks.rect(barX, barY, CITY_BAR_WIDTH * ratio, 3).fill(MOVES_MARKER_COLOR);
-      }
+      // Production, only for the viewer: the other side's plans stay hidden, also while the AI plays.
+      if (city.ownerId === this.viewerId) this.drawProduction(marks, city, center);
     }
+  }
+
+  /** Below the city name: symbol of what is being built, progress and turns left; an orange ! when idle. */
+  private drawProduction(g: Graphics, city: City, center: Point): void {
+    const y = center.y + HEX_SIZE - 2;
+    const note = (text: string, x: number, color: number) => {
+      const label = new Text({
+        text,
+        style: { fontFamily: "system-ui, sans-serif", fontSize: 10, fontWeight: "800", fill: color, stroke: { color: 0x111111, width: 3 } },
+        resolution: 4,
+      });
+      label.anchor.set(0.5, 0.5);
+      label.position.set(x, y + 4.5);
+      this.cityLabels.addChild(label);
+    };
+    if (!city.producing) {
+      g.circle(center.x, y + 5, 6).fill(IDLE_COLOR).stroke({ width: 1, color: 0x111111 });
+      note("!", center.x, 0xffffff);
+      return;
+    }
+    const iconX = center.x - 24;
+    g.rect(iconX, y, 13.5, 9).fill(0x222831).stroke({ width: 1, color: MOVES_MARKER_COLOR });
+    if (getWonder(this.rules, city.producing)) g.star(iconX + 6.75, y + 4.5, 5, 3.6, 1.6).fill(CAPITAL_STAR_COLOR);
+    else drawSymbol(g, city.producing, iconX, y, 13.5, 9);
+    const ratio = Math.min(1, city.progress / productionCost(this.rules, city.producing));
+    const barX = iconX + 15.5;
+    g.rect(barX, y + 2.5, CITY_BAR_WIDTH, 4).fill(0x111111);
+    g.rect(barX, y + 2.5, CITY_BAR_WIDTH * ratio, 4).fill(MOVES_MARKER_COLOR);
+    const turns = turnsToComplete(this.state, this.rules, city);
+    note(turns === null ? "–" : `${turns}`, barX + CITY_BAR_WIDTH + 6, 0xffffff);
   }
 
   private drawUnits(): void {
@@ -526,12 +562,7 @@ export class MapRenderer {
       .fill(this.display.playerColors[unit.ownerId] ?? "#888888")
       .stroke({ width: 1, color: 0x111111 });
 
-    const line = { width: symbolStrokeWidth(box.height), color: 0xffffff };
-    for (const s of unitSymbolShapes(unit.typeId, x, y, box.width, box.height)) {
-      if (s.kind === "line") g.poly(s.points.flatMap((p) => [p.x, p.y]), false).stroke(line);
-      else if (s.kind === "dot") g.circle(s.cx, s.cy, s.r).fill(0xffffff);
-      else g.ellipse(s.cx, s.cy, s.rx, s.ry).stroke(line);
-    }
+    drawSymbol(g, unit.typeId, x, y, box.width, box.height);
 
     const pips = experiencePips(unit.experience, x, y, box.height);
     for (const p of pips.centers) g.circle(p.x, p.y, pips.r).fill(PIP_COLOR).stroke({ width: 0.5, color: 0x111111 });
@@ -730,6 +761,16 @@ export class MapRenderer {
     this.hoveredUnitId = unitId;
     if (!sameHex) this.drawHover();
     this.options.onHover?.({ hex: h, unitId, shiftKey });
+  }
+}
+
+/** White symbol of a unit type inside the rectangle (x, y, width, height). */
+function drawSymbol(g: Graphics, typeId: string, x: number, y: number, width: number, height: number): void {
+  const line = { width: symbolStrokeWidth(height), color: 0xffffff };
+  for (const s of unitSymbolShapes(typeId, x, y, width, height)) {
+    if (s.kind === "line") g.poly(s.points.flatMap((p) => [p.x, p.y]), false).stroke(line);
+    else if (s.kind === "dot") g.circle(s.cx, s.cy, s.r).fill(0xffffff);
+    else g.ellipse(s.cx, s.cy, s.rx, s.ry).stroke(line);
   }
 }
 
