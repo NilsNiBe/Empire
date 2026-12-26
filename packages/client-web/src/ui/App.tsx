@@ -47,6 +47,7 @@ import { combatEffects, isWorthWatching, type MapEffects } from "../render/anima
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
 import { AttackPanel } from "./AttackPanel";
+import { CityMenu } from "./CityMenu";
 import { CityOverview, productionName } from "./CityOverview";
 import { CityPanel } from "./CityPanel";
 import { EditorView } from "./EditorView";
@@ -139,6 +140,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>("selection");
   const [showHelp, setShowHelp] = useState(false);
   const [showTree, setShowTree] = useState(false);
+  const [cityMenu, setCityMenu] = useState<{ readonly cityId: string; readonly at: { readonly x: number; readonly y: number } } | null>(null);
+  const closeCityMenu = useCallback(() => setCityMenu(null), []);
   /** End Turn was pressed with decisions open and waits for a second press. */
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const [effects, setEffects] = useState<MapEffects | null>(null);
@@ -408,8 +411,19 @@ export function App() {
   );
 
   const handleSecondaryClick = useCallback(
-    ({ hex, unitId }: MapClick) => {
-      if (commandable.length === 0 || !hex || aiToMove) return;
+    ({ hex, unitId, shiftKey, pointer }: MapClick) => {
+      if (!hex || aiToMove || state.winnerId !== null) return;
+      // Own city: production menu, unless the selected units can move in (Shift always opens the menu).
+      const city = cityAt(state, hex);
+      if (city?.ownerId === state.currentPlayerId && pointer) {
+        const byRail = singleUnit !== undefined && railOptions.some((h) => hexKey(h) === hexKey(hex));
+        const canEnter = commandable.length > 0 && (byRail || planGroupMove(state, rules, commandableIds, hex).ok);
+        if (shiftKey || !canEnter) {
+          setCityMenu({ cityId: city.id, at: pointer });
+          return;
+        }
+      }
+      if (commandable.length === 0) return;
       const hasEnemy = unitsAt(state, hex).some((u) => u.ownerId !== state.currentPlayerId);
       if (!hasEnemy) {
         const byRail = singleUnit !== undefined && railOptions.some((h) => hexKey(h) === hexKey(hex));
@@ -571,7 +585,7 @@ export function App() {
       </label>
       {playing ? (
         <>
-          <CityOverview state={state} rules={rules} playerColors={mapDisplay.playerColors} onSelectCity={selectCity} />
+          <CityOverview state={state} rules={rules} playerColors={mapDisplay.playerColors} onSelectCity={selectCity} onOpenMenu={(cityId, at) => setCityMenu({ cityId, at })} />
           <ResearchPanel state={state} rules={rules} onOpenTree={() => setShowTree(true)} />
           <DiplomacyPanel state={state} game={game} rules={rules} playerColors={mapDisplay.playerColors} onAction={runAction} />
           <GovernmentPanel state={state} rules={rules} onAdopt={(governmentId) => runAction({ type: "setGovernment", governmentId })} />
@@ -681,6 +695,20 @@ export function App() {
           playerName={game.players.find((p) => p.id === handoverTo)?.name ?? handoverTo}
           color={mapDisplay.playerColors[handoverTo]}
           onStart={() => setHandoverTo(null)}
+        />
+      )}
+      {cityMenu && playing && state.cities[cityMenu.cityId] && (
+        <CityMenu
+          key={cityMenu.cityId}
+          state={state}
+          rules={rules}
+          city={state.cities[cityMenu.cityId]!}
+          at={cityMenu.at}
+          color={mapDisplay.playerColors[state.currentPlayerId]}
+          onAction={runAction}
+          onOpenCity={selectCity}
+          onOpenTree={() => setShowTree(true)}
+          onClose={closeCityMenu}
         />
       )}
       {showTree && playing && (

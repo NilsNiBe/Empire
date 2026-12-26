@@ -1,27 +1,18 @@
-import { resourceName } from "../game/moveText";
 import { LEVEL_COLORS, STABILITY_SOURCE_LABELS } from "../game/stabilityText";
-import { describeEffect } from "../game/effectText";
+import { cityChoices, turnsText, type CityChoice } from "../game/cityChoices";
 import {
-  availableWonders,
-  getTechnology,
   getWonder,
   productionCost,
   buyCost,
-  canBuildUnit,
   checkBuy,
   cityStability,
-  missingResources,
   playerBudget,
   cityProduction,
   getUnitType,
-  isUnitForCivilization,
-  requiredTech,
   turnsToComplete,
   type City,
   type GameRules,
   type GameState,
-  type UnitType,
-  type Wonder,
 } from "@empire/engine";
 import { ProductionIcon } from "./UnitIcon";
 
@@ -53,60 +44,36 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
   const current = city.producing
     ? { name: getWonder(rules, city.producing)?.name ?? getUnitType(rules.units, city.producing).name, cost: productionCost(rules, city.producing) }
     : null;
-  // Units of other civilizations can never be built here; what can be built now comes first.
-  const buildable = (id: string) =>
-    canBuildUnit(state, rules, city.ownerId, id) && missingResources(state, rules, city.ownerId, id).length === 0;
-  const unitTypes = rules.units.unitTypes.filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo));
-  const open = unitTypes.filter((t) => buildable(t.id));
-  const locked = unitTypes.filter((t) => !buildable(t.id));
-  const wonders = rules.wonders.wonders.filter((w) => !state.wonders[w.id]);
-  const openWonders = wonders.filter((w) => availableWonders(state, rules, city.ownerId).some((a) => a.id === w.id));
-  const lockedWonders = wonders.filter((w) => !openWonders.includes(w));
-  const turnsFor = (price: number) =>
-    production.total > 0 ? Math.max(1, Math.ceil(Math.max(0, price - city.progress) / production.total)) : null;
+  const choices = cityChoices(state, rules, city);
+  const open = choices.filter((c) => c.lack === null);
+  const locked = choices.filter((c) => c.lack !== null);
 
   /** One choice: an available one is built, a locked one leads to its technology. */
-  const choice = (id: string, name: string, price: number, detail: string, isWonder: boolean, techId: string | undefined, lack: string | null) => {
-    const turnsNeeded = turnsFor(price);
-    const available = lack === null;
+  const row = (choice: CityChoice) => {
+    const { id, lack, techId } = choice;
     return (
       <li key={id}>
         <button
           type="button"
-          className={`build-row${id === city.producing ? " active" : ""}${available ? "" : " locked"}`}
-          disabled={!available && !techId}
+          className={`build-row${id === city.producing ? " active" : ""}${lack === null ? "" : " locked"}`}
+          disabled={lack !== null && !techId}
           aria-pressed={id === city.producing}
           onClick={(e) => {
-            if (available) onSetProduction(city.id, id);
+            if (lack === null) onSetProduction(city.id, id);
             else if (techId) onResearch(techId);
             // Keep Enter free for ending the turn.
             e.currentTarget.blur();
           }}
         >
-          <ProductionIcon producing={id} isWonder={isWonder} color={available ? playerColors[city.ownerId] : "#59606a"} width={33} />
+          <ProductionIcon producing={id} isWonder={choice.isWonder} color={lack === null ? playerColors[city.ownerId] : "#59606a"} width={33} />
           <span className="build-text">
-            <span>{name}</span>
-            <span className="muted">{available ? detail : lack}</span>
+            <span>{choice.name}</span>
+            <span className="muted">{lack ?? choice.detail}</span>
           </span>
-          <span className="build-turns">
-            {available ? (turnsNeeded === null ? "–" : `${turnsNeeded} ${turnsNeeded === 1 ? "turn" : "turns"}`) : techId ? "Research" : ""}
-          </span>
+          <span className="build-turns">{lack === null ? turnsText(choice.turns) : techId ? "Research" : ""}</span>
         </button>
       </li>
     );
-  };
-  const row = (type: UnitType) => {
-    const tech = canBuildUnit(state, rules, city.ownerId, type.id) ? null : requiredTech(rules, type.id);
-    const missing = missingResources(state, rules, city.ownerId, type.id).map(resourceName);
-    const lack = tech ? `needs ${tech.name}` : missing.length > 0 ? `needs ${missing.join(", ")}` : null;
-    const attack = type.rangedAttack ? `${type.rangedAttack} at range ${type.range}` : `${type.attack}`;
-    const detail = type.foundsCity ? "founds a city" : `Attack ${attack} · Defense ${type.defense} · Moves ${type.movementPoints}`;
-    return choice(type.id, type.name, type.productionCost, detail, false, tech?.id, lack);
-  };
-  const wonderRow = (wonder: Wonder) => {
-    const isOpen = openWonders.includes(wonder);
-    const lack = isOpen ? null : `needs ${getTechnology(rules, wonder.requires ?? "")?.name ?? "a technology"}`;
-    return choice(wonder.id, wonder.name, wonder.cost, wonder.effects.map(describeEffect).join(", "), true, isOpen ? undefined : wonder.requires, lack);
   };
   const wondersHere = Object.entries(state.wonders)
     .filter(([, w]) => w.cityId === city.id)
@@ -188,21 +155,18 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
           </div>
           <h3>{current ? "Switch to" : "Build"}</h3>
           {current && city.progress > 0 && <p className="muted">The {city.progress} points collected so far carry over.</p>}
-          <ul className="build-list">{open.map((type) => row(type))}</ul>
-          {openWonders.length > 0 && (
+          <ul className="build-list">{open.filter((c) => !c.isWonder).map(row)}</ul>
+          {open.some((c) => c.isWonder) && (
             <>
               <h3>Wonders</h3>
-              <ul className="build-list">{openWonders.map(wonderRow)}</ul>
+              <ul className="build-list">{open.filter((c) => c.isWonder).map(row)}</ul>
             </>
           )}
-          {locked.length + lockedWonders.length > 0 && (
+          {locked.length > 0 && (
             <details>
-              <summary>Not available yet ({locked.length + lockedWonders.length})</summary>
+              <summary>Not available yet ({locked.length})</summary>
               <p className="muted">Click to research what is missing.</p>
-              <ul className="build-list">
-                {locked.map((type) => row(type))}
-                {lockedWonders.map(wonderRow)}
-              </ul>
+              <ul className="build-list">{locked.map(row)}</ul>
             </details>
           )}
           <label className="map-option">

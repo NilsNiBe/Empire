@@ -3,6 +3,7 @@ import {
   availableTechs,
   getUnitType,
   isUnitForCivilization,
+  requiredTech,
   researchOf,
   researchPath,
   researchPerTurn,
@@ -11,12 +12,13 @@ import {
   type GameState,
   type Technology,
 } from "@empire/engine";
-import { describeEffect } from "../game/effectText";
+import { describeEffect, describeTechnology } from "../game/effectText";
 import { layoutTechTree } from "../game/techTree";
 import { UnitIcon } from "./UnitIcon";
+import { UnitTable } from "./UnitTable";
 
-const CARD = { width: 214, height: 82 };
-const GAP = { x: 52, y: 12 };
+const CARD = { width: 214, height: 70 };
+const GAP = { x: 52, y: 10 };
 
 type Props = {
   state: GameState;
@@ -36,6 +38,12 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
   const perTurn = researchPerTurn(state, rules, me);
   const tree = useMemo(() => layoutTechTree(rules.technologies.technologies), [rules]);
   const [hovered, setHovered] = useState<string | null>(null);
+  /** Technology whose units are described below the tree; stays when the pointer moves on. */
+  const [described, setDescribed] = useState<string | null>(research.goal ?? research.current);
+  const point = (techId: string) => {
+    setHovered(techId);
+    setDescribed(techId);
+  };
   const available = new Set(availableTechs(state, rules, me).map((t) => t.id));
   /** Steps shown with numbers: to the technology under the pointer, otherwise to the goal. */
   const shownTarget = hovered && !research.known.includes(hovered) ? hovered : (research.goal ?? research.current);
@@ -55,6 +63,13 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
   };
   const choose = (tech: Technology) =>
     onAction(available.has(tech.id) ? { type: "setResearch", techId: tech.id } : { type: "setResearchGoal", techId: tech.id });
+
+  const unitsOf = (tech: Technology) =>
+    tech.unlocks.map((id) => getUnitType(rules.units, id)).filter((t) => isUnitForCivilization(state, me, t.uniqueTo));
+  const shown = rules.technologies.technologies.find((t) => t.id === described);
+  const shownUnits = shown ? unitsOf(shown) : [];
+  /** The first unit everyone can build, as a yardstick. */
+  const basic = rules.units.unitTypes.find((t) => t.attack > 0 && !requiredTech(rules, t.id) && !t.uniqueTo);
 
   const place = new Map(tree.nodes.map((n) => [n.tech.id, { x: n.column * (CARD.width + GAP.x), y: n.row * (CARD.height + GAP.y) }]));
   const width = tree.columns * (CARD.width + GAP.x) - GAP.x;
@@ -108,7 +123,7 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
               const known = research.known.includes(tech.id);
               const current = tech.id === research.current;
               const status = known ? "known" : current ? "current" : available.has(tech.id) ? "available" : "locked";
-              const units = tech.unlocks.map((id) => getUnitType(rules.units, id)).filter((t) => isUnitForCivilization(state, me, t.uniqueTo));
+              const units = unitsOf(tech);
               const turns = turnsFor(tech);
               const at = place.get(tech.id)!;
               const step = order.get(tech.id);
@@ -118,12 +133,12 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
                   type="button"
                   className={`tech-card ${status}${step ? " on-path" : ""}${research.goal === tech.id ? " goal" : ""}`}
                   style={{ left: at.x, top: at.y, width: CARD.width, height: CARD.height }}
-                  disabled={known}
-                  onMouseEnter={() => setHovered(tech.id)}
+                  aria-disabled={known}
+                  onMouseEnter={() => point(tech.id)}
                   onMouseLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(tech.id)}
+                  onFocus={() => point(tech.id)}
                   onBlur={() => setHovered(null)}
-                  onClick={() => choose(tech)}
+                  onClick={() => !known && choose(tech)}
                 >
                   <span className="tech-name">
                     {step !== undefined && path.length > 1 && <span className="tech-step">{step}</span>}
@@ -148,6 +163,17 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
               );
             })}
           </div>
+        </div>
+        <div className="tech-details" aria-live="polite">
+          {!shown ? (
+            <p className="muted">Point at a technology to see the properties of its units.</p>
+          ) : shownUnits.length === 0 ? (
+            <p>
+              <strong>{shown.name}</strong> <span className="muted">unlocks no units: {describeTechnology(state, rules, shown)}.</span>
+            </p>
+          ) : (
+            <UnitTable rules={rules} units={shownUnits} compareWith={basic} color={playerColors[me]} />
+          )}
         </div>
       </div>
     </div>

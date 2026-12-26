@@ -6,6 +6,8 @@ type Props = {
   rules: GameRules;
   playerColors: Readonly<Record<string, string>>;
   onSelectCity: (cityId: string) => void;
+  /** Right click: production menu at the pointer. */
+  onOpenMenu: (cityId: string, at: { readonly x: number; readonly y: number }) => void;
 };
 
 /** Name of what a city builds. */
@@ -15,7 +17,7 @@ export function productionName(rules: GameRules, city: City): string {
 }
 
 /** Every own city with its production; a click opens the city to change it. */
-export function CityOverview({ state, rules, playerColors, onSelectCity }: Props) {
+export function CityOverview({ state, rules, playerColors, onSelectCity, onOpenMenu }: Props) {
   const cities = Object.values(state.cities)
     .filter((c) => c.ownerId === state.currentPlayerId)
     // Cities that wait for a decision first, then the capital.
@@ -29,7 +31,7 @@ export function CityOverview({ state, rules, playerColors, onSelectCity }: Props
           const share = city.producing ? Math.min(100, (100 * city.progress) / productionCost(rules, city.producing)) : 0;
           return (
             <li key={city.id}>
-              <button type="button" className={city.producing ? "build-row" : "build-row attention"} onClick={() => onSelectCity(city.id)} title="Open the city to change its production">
+              <button type="button" className={city.producing ? "build-row" : "build-row attention"} onClick={() => onSelectCity(city.id)} onContextMenu={(e) => { e.preventDefault(); onOpenMenu(city.id, { x: e.clientX, y: e.clientY }); }} title="Click: open the city. Right click: choose its production">
                 <ProductionIcon
                   producing={city.producing}
                   isWonder={city.producing !== null && getWonder(rules, city.producing) !== undefined}

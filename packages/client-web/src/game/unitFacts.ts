@@ -1,0 +1,27 @@
+import type { GameRules, UnitType } from "@empire/engine";
+import { resourceName } from "./moveText";
+
+const CLASS_NAMES: Readonly<Record<string, string>> = { antitank: "anti-tank guns", mounted: "mounted units" };
+
+/** Attack bonuses and penalties of a unit type by enemy class, in words. */
+export function unitMatchups(rules: GameRules, type: UnitType): { readonly strong: string[]; readonly weak: string[] } {
+  const strong: string[] = [];
+  const weak: string[] = [];
+  for (const [target, percent] of Object.entries(rules.combat.classModifiersPercent[type.targetClass] ?? {})) {
+    const name = CLASS_NAMES[target] ?? target;
+    if (percent > 100) strong.push(`${name} +${percent - 100}%`);
+    if (percent < 100) weak.push(`${name} −${100 - percent}%`);
+  }
+  return { strong, weak };
+}
+
+/** What a unit type can do beyond fighting, and what it needs. */
+export function unitAbilities(type: UnitType): string[] {
+  const abilities: string[] = [];
+  if (type.rangedAttack) abilities.push(`fires over ${type.range} hexes`);
+  if (type.foundsCity) abilities.push("founds a city");
+  if (type.canFortify) abilities.push("builds fortifications");
+  if (type.canBuildDepot) abilities.push("builds supply depots");
+  if (type.requiresResources?.length) abilities.push(`needs ${type.requiresResources.map(resourceName).join(" and ")}`);
+  return abilities;
+}

@@ -23,7 +23,7 @@ import { layoutHexUnits, unitAtPoint } from "./hexUnits";
 import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
 import { gaugeSegments, spaceUse } from "./spaceGauge";
 import { footprintHeight, hpBarMetrics, type UnitBox } from "./unitLayout";
-import { experiencePips, hpColor, PIP_COLOR, symbolStrokeWidth, unitSymbolShapes } from "./unitSymbols";
+import { experiencePips, hpColor, PIP_COLOR, unitSymbolShapes } from "./unitSymbols";
 
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 3;
@@ -37,6 +37,7 @@ const CITY_FRAME_WIDTH = 3;
 const CAPITAL_STAR_COLOR = 0xffd54a;
 const CITY_BAR_WIDTH = 22;
 const IDLE_COLOR = 0xe67e22;
+const BADGE_COLOR = 0x222831;
 const FOG_COLOR = 0x0b0e12;
 const STABILITY_LABEL_COLORS: Readonly<Record<string, number>> = { unrest: 0xffd54a, protest: 0xffb74d, crisis: 0xff6b5f };
 const FORT_COLOR = 0x6b5434;
@@ -65,6 +66,8 @@ export type MapClick = {
   readonly unitId: string | null;
   /** Shift held: extend the selection instead of replacing it. */
   readonly shiftKey: boolean;
+  /** Position in the window, for menus; clicks only. */
+  readonly pointer?: { readonly x: number; readonly y: number };
 };
 
 export type MapRendererOptions = {
@@ -504,9 +507,9 @@ export class MapRenderer {
       return;
     }
     const iconX = center.x - 24;
-    g.rect(iconX, y, 13.5, 9).fill(0x222831).stroke({ width: 1, color: MOVES_MARKER_COLOR });
+    g.rect(iconX, y, 13.5, 9).fill(BADGE_COLOR).stroke({ width: 1, color: MOVES_MARKER_COLOR });
     if (getWonder(this.rules, city.producing)) g.star(iconX + 6.75, y + 4.5, 5, 3.6, 1.6).fill(CAPITAL_STAR_COLOR);
-    else drawSymbol(g, city.producing, iconX, y, 13.5, 9);
+    else drawSymbol(g, city.producing, iconX, y, 13.5, 9, BADGE_COLOR);
     const ratio = Math.min(1, city.progress / productionCost(this.rules, city.producing));
     const barX = iconX + 15.5;
     g.rect(barX, y + 2.5, CITY_BAR_WIDTH, 4).fill(0x111111);
@@ -558,11 +561,12 @@ export class MapRenderer {
     const unit = this.state.units[box.id]!;
     const x = center.x + box.x;
     const y = center.y + box.y;
+    const color = this.display.playerColors[unit.ownerId] ?? "#888888";
     g.rect(x, y, box.width, box.height)
-      .fill(this.display.playerColors[unit.ownerId] ?? "#888888")
+      .fill(color)
       .stroke({ width: 1, color: 0x111111 });
 
-    drawSymbol(g, unit.typeId, x, y, box.width, box.height);
+    drawSymbol(g, unit.typeId, x, y, box.width, box.height, color);
 
     const pips = experiencePips(unit.experience, x, y, box.height);
     for (const p of pips.centers) g.circle(p.x, p.y, pips.r).fill(PIP_COLOR).stroke({ width: 0.5, color: 0x111111 });
@@ -742,7 +746,7 @@ export class MapRenderer {
   }
 
   private clickAt(e: MouseEvent): MapClick {
-    return { hex: this.hexAt(e.offsetX, e.offsetY), unitId: this.unitAt(e.offsetX, e.offsetY), shiftKey: e.shiftKey };
+    return { hex: this.hexAt(e.offsetX, e.offsetY), unitId: this.unitAt(e.offsetX, e.offsetY), shiftKey: e.shiftKey, pointer: { x: e.clientX, y: e.clientY } };
   }
 
   private hexAt(x: number, y: number): Hex | null {
@@ -764,13 +768,17 @@ export class MapRenderer {
   }
 }
 
-/** White symbol of a unit type inside the rectangle (x, y, width, height). */
-function drawSymbol(g: Graphics, typeId: string, x: number, y: number, width: number, height: number): void {
-  const line = { width: symbolStrokeWidth(height), color: 0xffffff };
+/** White symbol of a unit type inside the rectangle (x, y, width, height) that was filled with `background`. */
+function drawSymbol(g: Graphics, typeId: string, x: number, y: number, width: number, height: number, background: string | number): void {
   for (const s of unitSymbolShapes(typeId, x, y, width, height)) {
-    if (s.kind === "line") g.poly(s.points.flatMap((p) => [p.x, p.y]), false).stroke(line);
-    else if (s.kind === "dot") g.circle(s.cx, s.cy, s.r).fill(0xffffff);
-    else g.ellipse(s.cx, s.cy, s.rx, s.ry).stroke(line);
+    const color = s.cut ? background : 0xffffff;
+    if (s.kind === "dot") {
+      g.circle(s.cx, s.cy, s.r).fill(color);
+      continue;
+    }
+    const points = s.points.flatMap((p) => [p.x, p.y]);
+    if (s.kind === "line") g.poly(points, false).stroke({ width: s.width, color });
+    else g.poly(points).fill(color);
   }
 }
 

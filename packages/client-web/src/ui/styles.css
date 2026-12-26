@@ -734,8 +734,140 @@ span.progress-fill {
   border-color: #9be7ff;
 }
 
+.tech-box {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .tech-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  /* Room for the frame around the goal. */
+  padding: 2px;
   overflow: auto;
+}
+
+.tech-details {
+  flex-shrink: 0;
+  /* Two units and the comparison, so the window keeps its size while the pointer moves. */
+  min-height: 140px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #3a4048;
+}
+
+.tech-details p {
+  margin: 0;
+}
+
+.unit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit-table th,
+.unit-table td {
+  padding: 4px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.unit-table thead th {
+  color: #a6aeb8;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.unit-table th:first-child {
+  text-align: left;
+}
+
+.unit-table th .unit-icon {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.unit-table .particulars,
+.unit-table thead th:last-child {
+  width: 45%;
+  padding-left: 20px;
+  text-align: left;
+  white-space: normal;
+}
+
+.unit-table .comparison,
+.unit-table .comparison th {
+  color: #8a929c;
+  font-weight: 400;
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+}
+
+.city-menu {
+  position: absolute;
+  box-sizing: border-box;
+  width: 250px;
+  max-height: calc(100vh - 16px);
+  padding: 4px;
+  border: 1px solid #3a4048;
+  border-radius: 6px;
+  background: #1b2026;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  overflow-y: auto;
+}
+
+.menu-head {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.city-menu hr {
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid #2a2f36;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #e6e6e6;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: #2c323a;
+}
+
+.menu-item.active {
+  background: #223038;
+  box-shadow: inset 0 0 0 1px #9be7ff;
+}
+
+.menu-item:disabled {
+  color: #6b727b;
+  cursor: default;
+}
+
+.menu-name {
+  flex: 1;
 }
 
 .tech-canvas {
@@ -769,7 +901,7 @@ span.progress-fill {
   cursor: pointer;
 }
 
-.tech-card:hover:not(:disabled) {
+.tech-card:hover:not(.known) {
   background: #2c323a;
 }
 

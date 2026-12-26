@@ -4,7 +4,8 @@ import { layoutHexUnits } from "../render/hexUnits";
 import { hexCorners } from "../render/layout";
 import { spaceUse } from "../render/spaceGauge";
 import { footprintHeight, hpBarMetrics } from "../render/unitLayout";
-import { experiencePips, hpColor, PIP_COLOR, symbolStrokeWidth, unitSymbolShapes } from "../render/unitSymbols";
+import { experiencePips, hpColor, PIP_COLOR } from "../render/unitSymbols";
+import { UnitSymbol } from "./UnitSymbol";
 
 /** Hex radius in the enlarged detail view. */
 const DETAIL_SIZE = 100;
@@ -54,7 +55,6 @@ export function HexDetail({ state, rules, display, hex, selectedUnitIds, onSelec
           const type = getUnitType(rules.units, unit.typeId);
           const hpRatio = unit.currentHp / type.maxHp;
           const selected = selectedUnitIds.includes(box.id);
-          const strokeWidth = symbolStrokeWidth(box.height);
           const pips = experiencePips(unit.experience, box.x, box.y, box.height);
           return (
             <g key={box.id} className="detail-unit" onClick={(e) => onSelectUnit(box.id, e.shiftKey)}>
@@ -81,23 +81,14 @@ export function HexDetail({ state, rules, display, hex, selectedUnitIds, onSelec
                 stroke="#111"
                 strokeWidth={2}
               />
-              {unitSymbolShapes(unit.typeId, box.x, box.y, box.width, box.height).map((s, i) => {
-                if (s.kind === "line") {
-                  return (
-                    <polyline
-                      key={i}
-                      points={s.points.map((p) => `${p.x},${p.y}`).join(" ")}
-                      fill="none"
-                      stroke="#fff"
-                      strokeWidth={strokeWidth}
-                    />
-                  );
-                }
-                if (s.kind === "dot") return <circle key={i} cx={s.cx} cy={s.cy} r={s.r} fill="#fff" />;
-                return (
-                  <ellipse key={i} cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} fill="none" stroke="#fff" strokeWidth={strokeWidth} />
-                );
-              })}
+              <UnitSymbol
+                typeId={unit.typeId}
+                x={box.x}
+                y={box.y}
+                width={box.width}
+                height={box.height}
+                background={display.playerColors[unit.ownerId] ?? "#888"}
+              />
               {pips.centers.map((p) => (
                 <circle key={p.x} cx={p.x} cy={p.y} r={pips.r} fill={PIP_COLOR} stroke="#111" />
               ))}

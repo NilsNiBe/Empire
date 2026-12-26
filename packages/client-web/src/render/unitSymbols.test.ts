@@ -4,6 +4,7 @@ import { unitSymbolShapes, type SymbolShape } from "./unitSymbols";
 
 function bounds(shape: SymbolShape): { minX: number; maxX: number; minY: number; maxY: number } {
   switch (shape.kind) {
+    case "area":
     case "line": {
       const xs = shape.points.map((p) => p.x);
       const ys = shape.points.map((p) => p.y);
@@ -11,8 +12,6 @@ function bounds(shape: SymbolShape): { minX: number; maxX: number; minY: number;
     }
     case "dot":
       return { minX: shape.cx - shape.r, maxX: shape.cx + shape.r, minY: shape.cy - shape.r, maxY: shape.cy + shape.r };
-    case "ring":
-      return { minX: shape.cx - shape.rx, maxX: shape.cx + shape.rx, minY: shape.cy - shape.ry, maxY: shape.cy + shape.ry };
   }
 }
 
@@ -32,7 +31,14 @@ describe("unitSymbolShapes", () => {
     }
   });
 
-  it("returns no shapes for unknown types", () => {
-    expect(unitSymbolShapes("zeppelin", 0, 0, 10, 10)).toEqual([]);
+  it("gives every unit type its own picture", () => {
+    const pictures = unitRules.unitTypes.map((t) => JSON.stringify(unitSymbolShapes(t.id, 0, 0, 30, 20)));
+    expect(new Set(pictures).size).toBe(pictures.length);
+  });
+
+  it("falls back to a neutral mark for unknown types, e.g. from mods", () => {
+    const zeppelin = unitSymbolShapes("zeppelin", 0, 0, 30, 20);
+    expect(zeppelin.length).toBeGreaterThan(0);
+    expect(zeppelin).toEqual(unitSymbolShapes("submarine", 0, 0, 30, 20));
   });
 });

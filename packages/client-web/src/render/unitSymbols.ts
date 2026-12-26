@@ -2,24 +2,24 @@ import { EXPERIENCE_LEVELS, type Experience } from "@empire/engine";
 import type { Point } from "./layout";
 
 /**
- * NATO-like unit type symbols as renderer-neutral geometry, so the Pixi map,
- * the SVG detail view (and any future renderer) draw identical symbols.
+ * Unit type symbols as renderer-neutral geometry, so the Pixi map and the SVG
+ * views (and any future renderer) draw identical pictures. Every symbol is a
+ * bold silhouette: on the map it is often only about ten pixels high.
  */
-export type SymbolShape =
-  | { readonly kind: "line"; readonly points: readonly Point[] }
+export type SymbolShape = (
+  | { readonly kind: "area"; readonly points: readonly Point[] }
+  | { readonly kind: "line"; readonly points: readonly Point[]; readonly width: number }
   | { readonly kind: "dot"; readonly cx: number; readonly cy: number; readonly r: number }
-  | { readonly kind: "ring"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number };
+) & {
+  /** Drawn in the unit's background color instead of white, to cut details out of the silhouette. */
+  readonly cut?: true;
+};
 
 /** HP bar fill color: green, yellow, red. */
 export function hpColor(ratio: number): string {
   if (ratio > 0.66) return "#4caf50";
   if (ratio > 0.33) return "#f1c40f";
   return "#e74c3c";
-}
-
-/** Stroke width for symbol lines in a box of height `h`. */
-export function symbolStrokeWidth(h: number): number {
-  return Math.max(1, h * 0.12);
 }
 
 /** Color of the experience pips. */
@@ -32,95 +32,135 @@ export function experiencePips(experience: Experience, x: number, y: number, h: 
   return { r, centers: Array.from({ length: count }, (_, i) => ({ x: x + r * 1.6 + i * r * 2.6, y: y + r * 1.6 })) };
 }
 
-/** Shapes for the symbol of `typeId` inside the unit rectangle (x, y, w, h). */
-export function unitSymbolShapes(typeId: string, x: number, y: number, w: number, h: number): SymbolShape[] {
-  const cx = x + w / 2;
-  const cy = y + h / 2;
-  // Inner frame keeps symbols off the border.
-  const ix = x + w * 0.15;
-  const iy = y + h * 0.2;
-  const iw = w * 0.7;
-  const ih = h * 0.6;
+/** Symbols are designed on this grid and scaled to the unit's box, which has the same proportions. */
+const GRID = { width: 30, height: 20 };
 
-  switch (typeId) {
-    case "infantry":
-      return [
-        { kind: "line", points: [{ x: ix, y: iy }, { x: ix + iw, y: iy + ih }] },
-        { kind: "line", points: [{ x: ix + iw, y: iy }, { x: ix, y: iy + ih }] },
-      ];
-    case "cavalry":
-      return [{ kind: "line", points: [{ x: ix, y: iy + ih }, { x: ix + iw, y: iy }] }];
-    case "hussars":
-      // Cavalry with a second stroke: elite light horse.
-      return [
-        { kind: "line", points: [{ x: ix, y: iy + ih }, { x: ix + iw, y: iy }] },
-        { kind: "line", points: [{ x: ix, y: iy + ih * 0.5 }, { x: ix + iw * 0.5, y: iy }] },
-      ];
-    case "grenadiers":
-      // Infantry cross with a grenade dot.
-      return [
-        { kind: "line", points: [{ x: ix, y: iy }, { x: ix + iw, y: iy + ih }] },
-        { kind: "line", points: [{ x: ix + iw, y: iy }, { x: ix, y: iy + ih }] },
-        { kind: "dot", cx, cy, r: Math.min(w, h) * 0.12 },
-      ];
-    case "artillery":
-      return [{ kind: "dot", cx, cy, r: Math.min(w, h) * 0.18 }];
-    case "tank":
-      return [{ kind: "ring", cx, cy, rx: iw / 2, ry: ih / 2 }];
-    case "heavy_tank":
-      return [
-        { kind: "ring", cx, cy, rx: iw / 2, ry: ih / 2 },
-        { kind: "ring", cx, cy, rx: iw * 0.3, ry: ih * 0.25 },
-      ];
-    case "pioneers": {
-      const top = cy - ih * 0.2;
-      const bottom = cy + ih * 0.3;
-      const left = ix + iw * 0.1;
-      const right = ix + iw * 0.9;
-      return [
-        {
-          kind: "line",
-          points: [
-            { x: left, y: bottom },
-            { x: left, y: top },
-            { x: right, y: top },
-            { x: right, y: bottom },
-          ],
-        },
-        { kind: "line", points: [{ x: cx, y: top }, { x: cx, y: bottom }] },
-      ];
-    }
-    case "settlers": {
-      // House outline: a city to be.
-      const left = ix + iw * 0.2;
-      const right = ix + iw * 0.8;
-      const bottom = iy + ih;
-      const eaves = iy + ih * 0.45;
-      return [
-        {
-          kind: "line",
-          points: [
-            { x: left, y: bottom },
-            { x: left, y: eaves },
-            { x: cx, y: iy },
-            { x: right, y: eaves },
-            { x: right, y: bottom },
-            { x: left, y: bottom },
-          ],
-        },
-      ];
-    }
-    case "anti_tank":
-      // Inverted V: the NATO anti-tank sign.
-      return [{ kind: "line", points: [{ x: ix, y: iy + ih }, { x: cx, y: iy }, { x: ix + iw, y: iy + ih }] }];
-    case "mechanized_infantry":
-      // Infantry cross inside the armor ring.
-      return [
-        { kind: "ring", cx, cy, rx: iw / 2, ry: ih / 2 },
-        { kind: "line", points: [{ x: cx - iw * 0.3, y: cy - ih * 0.3 }, { x: cx + iw * 0.3, y: cy + ih * 0.3 }] },
-        { kind: "line", points: [{ x: cx + iw * 0.3, y: cy - ih * 0.3 }, { x: cx - iw * 0.3, y: cy + ih * 0.3 }] },
-      ];
-    default:
-      return [];
-  }
+type Pair = readonly [number, number];
+const area = (...points: Pair[]): SymbolShape => ({ kind: "area", points: points.map(([x, y]) => ({ x, y })) });
+const line = (width: number, ...points: Pair[]): SymbolShape => ({ kind: "line", width, points: points.map(([x, y]) => ({ x, y })) });
+const dot = (cx: number, cy: number, r: number): SymbolShape => ({ kind: "dot", cx, cy, r });
+const cut = (shape: SymbolShape): SymbolShape => ({ ...shape, cut: true });
+
+/** Standing soldier without headgear and weapon, centered on `x`. */
+const soldier = (x: number): SymbolShape[] => [
+  dot(x, 5, 2.4),
+  area([x - 3.8, 7.8], [x + 3.8, 7.8], [x + 3, 13.2], [x - 3, 13.2]),
+  area([x - 3, 13], [x - 0.3, 13], [x - 0.9, 19], [x - 3.9, 19]),
+  area([x + 0.3, 13], [x + 3, 13], [x + 3.9, 19], [x + 0.9, 19]),
+];
+
+/** Horse's head looking right, like the knight of a chess set; `x` is its left edge. */
+const horseHead = (x: number): SymbolShape[] => [
+  area(
+    [x + 2, 19], [x + 1.6, 12.5], [x + 3.2, 7], [x + 6.2, 3.6], [x + 6.4, 0.8], [x + 8.8, 2.8],
+    [x + 11.6, 4.4], [x + 15.6, 9], [x + 15.2, 11.4], [x + 12.8, 12], [x + 9.4, 10.2], [x + 9.6, 13], [x + 12.4, 19],
+  ),
+  cut(dot(x + 9.3, 5.9, 0.9)),
+];
+
+const SYMBOLS: Readonly<Record<string, readonly SymbolShape[]>> = {
+  infantry: [
+    ...soldier(13),
+    // Steel helmet, arm and rifle.
+    area([9.6, 5], [10.2, 2.6], [13, 1.2], [15.8, 2.6], [16.4, 5]),
+    line(1.8, [16, 9], [19.4, 11.4]),
+    area([19.4, 1.6], [20.6, 1.6], [21, 9.6], [22, 17], [18.6, 17], [19, 9.6]),
+  ],
+  grenadiers: [
+    ...soldier(16),
+    // Tall fur cap, and an arm throwing a grenade.
+    area([13.2, 4.8], [13, 0.6], [19, 0.6], [18.8, 4.8]),
+    line(2, [13, 9], [8.6, 5.6]),
+    dot(7, 4, 2.3),
+    line(1.7, [22.4, 5], [22.4, 17]),
+  ],
+  pioneers: [
+    // Shovel and pickaxe, crossed.
+    line(2, [9.4, 3], [18.8, 14]),
+    area([17, 14.4], [20.2, 11.6], [24, 15], [24, 19], [20.4, 18.6]),
+    line(2, [20.4, 3.6], [9, 18]),
+    line(2.6, [14.6, 2.2], [20.4, 3], [24, 9]),
+  ],
+  settlers: [
+    // Covered wagon.
+    area([4, 11], [5, 5], [8, 2.4], [15, 1.6], [22, 2.4], [25, 5], [26, 11]),
+    cut(line(0.9, [11, 2.4], [10.4, 10.4])),
+    cut(line(0.9, [19, 2.4], [19.6, 10.4])),
+    area([3.4, 12], [26.6, 12], [25, 15], [5, 15]),
+    dot(9, 15.6, 3.6),
+    dot(21, 15.6, 3.6),
+    cut(dot(9, 15.6, 1.5)),
+    cut(dot(21, 15.6, 1.5)),
+  ],
+  cavalry: horseHead(6.4),
+  hussars: [
+    ...horseHead(2),
+    // Raised saber.
+    line(1.7, [21.4, 17.4], [25, 11.6], [26.2, 6.4], [25.6, 1.8]),
+    line(1.7, [19.8, 13], [25.4, 16.2]),
+  ],
+  artillery: [
+    // Field gun with raised barrel.
+    line(3.4, [11, 11.4], [26.6, 2.8]),
+    line(2.2, [12, 13], [2, 18.4]),
+    dot(13, 13.4, 5.4),
+    cut(dot(13, 13.4, 3.5)),
+    line(1.1, [13, 8.6], [13, 18.2]),
+    line(1.1, [8.2, 13.4], [17.8, 13.4]),
+  ],
+  anti_tank: [
+    // Low gun with shield, long level barrel and muzzle brake.
+    line(2, [12, 9], [27.4, 9]),
+    area([25.6, 7], [28.8, 7], [28.8, 11], [25.6, 11]),
+    area([9.4, 3.4], [13, 2.4], [14.4, 15], [10.2, 15]),
+    line(2, [10.4, 13], [1.6, 18]),
+    dot(12, 15.4, 3.6),
+    cut(dot(12, 15.4, 1.4)),
+  ],
+  tank: [
+    // Turret with gun, hull, tracks with road wheels.
+    line(1.9, [16, 6.2], [28.6, 5.2]),
+    area([8, 9], [9.4, 4], [17, 3.6], [19.4, 9]),
+    area([3, 9], [23.4, 9], [26.4, 12], [2, 12]),
+    area([1.6, 14.4], [3.4, 12.2], [25.6, 12.2], [27.8, 14.4], [24.8, 18.6], [5, 18.6]),
+    ...[6.6, 12.2, 17.6, 23].map((x) => cut(dot(x, 15.4, 1.75))),
+  ],
+  heavy_tank: [
+    // Thick gun with muzzle brake, massive two-tier turret, deep side skirt.
+    line(2.8, [16, 5.6], [28, 5]),
+    area([25.4, 2.6], [29, 2.4], [29, 7.6], [25.4, 7.6]),
+    area([10, 3], [10.4, 0.8], [15, 0.8], [15.4, 3]),
+    area([5, 8.8], [6.4, 2.8], [18, 2.6], [20.6, 8.8]),
+    area([1.6, 8.6], [25, 8.6], [28.4, 12.4], [0.8, 12.4]),
+    area([0.8, 12.2], [28.4, 12.2], [28.8, 14.6], [25.6, 19], [4, 19], [0.8, 14.6]),
+    cut(line(0.9, [1.6, 12.6], [27.8, 12.6])),
+    ...[5.4, 10.2, 15, 19.8, 24.4].map((x) => cut(dot(x, 16, 1.5))),
+  ],
+  mechanized_infantry: [
+    // Half-track: two soldiers in the open back, driver's cab, front wheel and rear track.
+    dot(6.6, 4, 2.1),
+    dot(12, 4, 2.1),
+    area([1.8, 6.4], [16, 6.4], [17, 3.4], [20.4, 3.4], [22, 8], [28.4, 9.2], [28.4, 14], [1.8, 14]),
+    cut(area([18, 5], [19.6, 5], [20.6, 7.8], [17.6, 7.8])),
+    area([2, 13], [16, 13], [17.4, 15.4], [15.2, 18.8], [4, 18.8], [1.8, 15.4]),
+    ...[5.6, 9.6, 13.6].map((x) => cut(dot(x, 16, 1.3))),
+    dot(24, 15.4, 3.5),
+    cut(dot(24, 15.4, 1.3)),
+  ],
+};
+
+/** Unit types without a picture of their own, e.g. from mods. */
+const UNKNOWN: readonly SymbolShape[] = [area([15, 2], [23, 10], [15, 18], [7, 10]), cut(area([15, 6], [19, 10], [15, 14], [11, 10]))];
+
+/** Shapes for the symbol of `typeId` inside the unit rectangle (x, y, w, h), in drawing order. */
+export function unitSymbolShapes(typeId: string, x: number, y: number, w: number, h: number): SymbolShape[] {
+  const scale = Math.min(w / GRID.width, h / GRID.height);
+  const left = x + (w - GRID.width * scale) / 2;
+  const top = y + (h - GRID.height * scale) / 2;
+  const at = (p: Point): Point => ({ x: left + p.x * scale, y: top + p.y * scale });
+  return (SYMBOLS[typeId] ?? UNKNOWN).map((s) => {
+    if (s.kind === "dot") return { ...s, cx: left + s.cx * scale, cy: top + s.cy * scale, r: s.r * scale };
+    if (s.kind === "line") return { ...s, points: s.points.map(at), width: s.width * scale };
+    return { ...s, points: s.points.map(at) };
+  });
 }
