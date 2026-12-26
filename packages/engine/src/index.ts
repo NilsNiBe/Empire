@@ -27,6 +27,7 @@ export * from "./movement";
 export * from "./rail";
 export * from "./resources";
 export * from "./rng";
+export * from "./sabotage";
 export * from "./savegame";
 export * from "./scenario";
 export * from "./stability";

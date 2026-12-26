@@ -45,6 +45,8 @@ export type GameState = {
   readonly fortifications: Readonly<Record<HexKey, number>>;
   /** Supply depots per hex with their owner (supply.ts). */
   readonly depots: Readonly<Record<HexKey, string>>;
+  /** Torn-up railway segments, keyed like map.railEdges (sabotage.ts). */
+  readonly brokenRails: Readonly<Record<string, true>>;
   /** Counter for deterministic unit ids ("u1", "u2", ...). */
   readonly nextUnitId: number;
   /** Counter for ids of founded cities ("c1", "c2", ...); ids taken by the scenario are skipped. */
@@ -110,7 +112,7 @@ export type GameRules = {
 export function createGameState(map: GameMap, players: readonly Player[], seed = 1): GameState {
   const first = players[0];
   if (!first) throw new RuleError("A game needs at least one player");
-  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, diplomacy: {}, proposals: [], refusals: {}, activeEvents: [], pastEventIds: [], projects: {}, nextProjectId: 1, defeatedPlayerIds: [], difficulty: "normal", winnerId: null, victoryCondition: null };
+  return { map, players, units: {}, cities: {}, fortifications: {}, depots: {}, brokenRails: {}, nextUnitId: 1, nextCityId: 1, railCapacityUsed: 0, turn: 1, currentPlayerId: first.id, rngState: seed >>> 0, research: {}, treasury: {}, governments: {}, wonders: {}, diplomacy: {}, proposals: [], refusals: {}, activeEvents: [], pastEventIds: [], projects: {}, nextProjectId: 1, defeatedPlayerIds: [], difficulty: "normal", winnerId: null, victoryCondition: null };
 }
 
 /** Units on a hex in stable order (by creation). */

@@ -10,6 +10,7 @@ export function soundFor(events: readonly GameEvent[], viewerId: string | null):
   if (has((e) => e.type === "gameWon")) return has((e) => e.type === "gameWon" && e.winnerId === viewerId) ? "victory" : "lost";
   if (has((e) => e.type === "cityCaptured" && e.previousOwnerId === viewerId)) return "lost";
   if (has((e) => e.type === "cityCaptured" || e.type === "cityFounded" || e.type === "wonderBuilt")) return "city";
+  if (has((e) => e.type === "railSabotaged")) return "destroyed";
   if (has((e) => e.type === "combat" && (e.targetDestroyed || e.attackerDestroyed))) return "destroyed";
   if (has((e) => e.type === "combat" && e.kind === "ranged")) return "ranged";
   if (has((e) => e.type === "combat")) return "melee";

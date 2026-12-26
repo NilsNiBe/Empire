@@ -12,6 +12,7 @@ import {
   strengthNear,
   unitStrength,
 } from "./aiCommon";
+import { railProject, repairAction, repairSite, sabotageAction } from "./aiRail";
 import { buyAction, GOLD_RESERVE, productionAction } from "./aiProduction";
 import { checkFoundCity, cityAt, suggestCityName } from "./cities";
 import {
@@ -29,7 +30,6 @@ import {
 import { hexDistance, hexEquals, hexesInRange, hexKey, hexNeighbors, type Hex } from "./hex";
 import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificationLevel } from "./fortification";
 import { playerBudget, treasury } from "./economy";
-import { planRailProject } from "./infrastructure";
 import { checkSetGovernment, governmentChangeCost, governmentOf, isUnitForCivilization, type Government } from "./civics";
 import { atWar, checkDeclareWar, checkPropose, relation } from "./diplomacy";
 import { getTile } from "./map";
@@ -157,19 +157,11 @@ function economyAction(state: GameState, rules: GameRules, truth: GameState): Ac
   return railProjectAction(truth, rules, gold) ?? buyAction(state, rules, false);
 }
 
-/** With gold to spare, links the capital by rail to the city closest to the enemy. */
+/** With gold to spare, builds one railway at a time (aiRail.ts). */
 function railProjectAction(state: GameState, rules: GameRules, gold: number): Action | null {
   const me = state.currentPlayerId;
   if (gold < RAIL_PROJECT_GOLD || Object.values(state.projects).some((p) => p.ownerId === me)) return null;
-  const capital = ownCities(state, me).find((c) => c.capital);
-  const enemyCities = Object.values(state.cities).filter((c) => c.ownerId !== me);
-  const front = minBy(
-    ownCities(state, me).filter((c) => c !== capital),
-    (c) => Math.min(Infinity, ...enemyCities.map((e) => hexDistance(e.hex, c.hex))),
-  );
-  if (!capital || !front) return null;
-  const plan = planRailProject(state, rules, capital.id, front.id);
-  return "reason" in plan ? null : { type: "startRailProject", fromCityId: capital.id, toCityId: front.id };
+  return railProject(state, rules, gold);
 }
 
 /** A clearly better government the player may adopt, by a rough value of its effects for this empire. */
@@ -221,11 +213,16 @@ function settlerAction(state: GameState, rules: GameRules, unit: Unit, truth: Ga
 }
 
 /**
- * Pioneers first extend supply towards units that are cut off (a depot at the
+ * Pioneers first repair own railways, then extend supply towards units that are cut off (a depot at the
  * edge of the network), otherwise fortify the own city closest to the enemy.
  */
 function pioneerAction(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
   const me = unit.ownerId;
+  const broken = repairSite(state, unit);
+  if (broken) {
+    const work = repairAction(state, rules, unit, broken) ?? moveTowards(state, rules, unit, broken, truth);
+    if (work) return work;
+  }
   const report = supplyReport(state, rules, me);
   const cutOff = Object.values(state.units).filter(
     (u) => u.ownerId === me && report.units[u.id]?.distance === null && getUnitType(rules.units, u.typeId).attack > 0,
@@ -289,6 +286,9 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit, truth: G
     (c) => hexDistance(c.hex, unit.hex),
   );
   if (reinforce) return { type: "moveUnit", unitId: unit.id, to: reinforce.hex };
+
+  const cut = sabotageAction(state, rules, unit);
+  if (cut) return cut;
 
   const targets = Object.values(state.cities).filter((c) => atWar(state, c.ownerId, me));
   // A capital counts as two hexes closer: it decides the game.

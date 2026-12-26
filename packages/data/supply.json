@@ -1,6 +1,7 @@
 {
   "citySupply": 8,
   "capitalSupply": 12,
+  "railLinkSupply": 4,
   "supplyRange": 5,
   "limitedFromPercent": 50,
   "effects": {

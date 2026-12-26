@@ -29,6 +29,8 @@ export type UnitType = {
   readonly canFortify?: boolean;
   /** Pioneers: can build supply depots. */
   readonly canBuildDepot?: boolean;
+  /** Pioneers: can repair torn-up railways. */
+  readonly canRepairRail?: boolean;
   /** Settlers: can found a city and is used up doing so. */
   readonly foundsCity?: boolean;
 };

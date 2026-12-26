@@ -1,4 +1,4 @@
-import { getHistoricalEvent, getResource, getTechnology, getUnitType, getWonder, type CityCapturedEvent, type GameEvent, type GameRules, type GameState } from "@empire/engine";
+import { getHistoricalEvent, getResource, getTechnology, getUnitType, getWonder, hexDistance, type CityCapturedEvent, type GameEvent, type GameRules, type GameState, type Hex } from "@empire/engine";
 import { describeCombat } from "./combatText";
 
 /**
@@ -59,12 +59,16 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `Treasury of ${playerName(before, event.playerId)}: ${event.gold} gold (${event.net >= 0 ? "+" : ""}${event.net}).`;
     case "railBuilt":
       return `Track laid: ${event.segments} ${event.segments === 1 ? "segment" : "segments"} for ${event.gold} gold.`;
+    case "railSabotaged":
+      return `${playerName(before, event.playerId)} destroyed track${near(before, event.hex)}.`;
+    case "railRepaired":
+      return `${playerName(before, event.playerId)} repaired track${near(before, event.hex)}.`;
     case "projectStalled":
       return event.cause === "no-gold" ? "A railway project waits for gold." : "A railway project is blocked by enemy units.";
     case "projectCompleted":
       return "A railway project is complete.";
     case "projectCancelled":
-      return "A railway project was dropped: one of its cities is lost.";
+      return "A railway project was dropped: one of its ends is lost.";
     case "separationWarning":
       return `${cityName(before, event.cityId)} threatens to secede (crisis ${event.crisisTurns} of ${event.of}); a garrison would prevent it.`;
     case "cityRevolted":
@@ -100,6 +104,12 @@ function playerName(state: GameState, playerId: string): string {
 
 function cityName(state: GameState, cityId: string): string {
   return state.cities[cityId]?.name ?? cityId;
+}
+
+/** " near Westford": the closest city, as an orientation on the map. */
+function near(state: GameState, hex: Hex): string {
+  const [closest] = Object.values(state.cities).sort((a, b) => hexDistance(a.hex, hex) - hexDistance(b.hex, hex));
+  return closest ? ` near ${closest.name}` : "";
 }
 
 function describeCapture(event: CityCapturedEvent, before: GameState): string {

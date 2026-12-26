@@ -92,6 +92,18 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "There is already a depot here.";
     case "not-on-rail":
       return "The unit is not on a railway.";
+    case "rail-not-yours":
+      return "This track is not connected to any of your cities.";
+    case "cannot-sabotage":
+      return "Only fighting units can destroy track.";
+    case "cannot-repair-rail":
+      return "Only pioneers can repair track.";
+    case "no-track":
+      return "There is no track here.";
+    case "track-in-city":
+      return "Track inside a city cannot be destroyed.";
+    case "track-intact":
+      return "The track here is intact.";
     case "rail-unreachable":
       return "No connected track leads there.";
     case "rail-capacity":

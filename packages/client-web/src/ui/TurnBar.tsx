@@ -1,6 +1,7 @@
 import {
   accessibleResources,
   activeEvents,
+  citiesLinkedToCapital,
   cityStability,
   civilizationOf,
   currentSeason,
@@ -64,6 +65,7 @@ export function TurnBar(props: Props) {
   const net = playerBudget(state, rules, me).net;
   const pool = supplyPool(state, rules, me);
   const demand = supplyDemand(state, rules, me);
+  const railSupply = citiesLinkedToCapital(state, me).length * rules.supply.railLinkSupply;
   const resources = [...accessibleResources(state, rules, me)].sort().map((id) => getResource(rules, id)?.name ?? id);
   const research = researchOf(state, me);
   const tech = research.current ? getTechnology(rules, research.current) : undefined;
@@ -84,7 +86,7 @@ export function TurnBar(props: Props) {
           Gold <strong>{gold}</strong> ({net >= 0 ? "+" : ""}
           {net})
         </span>
-        <span className={demand > pool ? "turn-warning" : undefined} title="Supply your units need / your cities provide">
+        <span className={demand > pool ? "turn-warning" : undefined} title={`Supply your units need / your cities provide (${railSupply} of it from cities joined to the capital by rail)`}>
           Supply <strong>{demand}</strong>/{pool}
         </span>
       </div>

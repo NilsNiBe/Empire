@@ -47,6 +47,7 @@ const SPACE_FULL_COLOR = 0xffa726;
 const SUPPLY_COLORS = { limited: 0xffb74d, none: 0xe74c3c } as const;
 const NETWORK_COLOR = 0xfff3b0;
 const RAIL_COLOR = 0x2b2b2b;
+const BROKEN_RAIL_COLOR = 0xd32f2f;
 /** Violet: destinations reachable by rail (blue is marching). */
 const RAIL_TARGET_COLOR = 0xc59bff;
 
@@ -232,7 +233,7 @@ export class MapRenderer {
 
   /** Redraws for a new state; terrain only when the map changed (founded cities). The camera is kept. */
   setState(state: GameState): void {
-    const mapChanged = state.map !== this.state.map;
+    const mapChanged = state.map !== this.state.map || state.brokenRails !== this.state.brokenRails;
     const slides = this.animate && this.initialized ? planSlides(this.state, state) : [];
     this.state = state;
     const sliding = new Set(slides.map((s) => s.unitId));
@@ -412,9 +413,20 @@ export class MapRenderer {
     // Railways: a line between hex centers with cross ties.
     for (const key of Object.keys(this.map.railEdges)) {
       const [a, b] = parseEdgeKey(key).map((h) => hexToPixel(h));
-      rivers.moveTo(a!.x, a!.y).lineTo(b!.x, b!.y).stroke({ width: 2, color: RAIL_COLOR });
       const dx = b!.x - a!.x;
       const dy = b!.y - a!.y;
+      if (this.state.brokenRails[key]) {
+        // Torn up: two bent stubs and a red cross in the gap.
+        const at = (t: number) => ({ x: a!.x + dx * t, y: a!.y + dy * t });
+        const [end1, end2, gap] = [at(0.32), at(0.68), at(0.5)];
+        rivers.moveTo(a!.x, a!.y).lineTo(end1.x, end1.y - 3).stroke({ width: 2, color: BROKEN_RAIL_COLOR });
+        rivers.moveTo(b!.x, b!.y).lineTo(end2.x, end2.y - 3).stroke({ width: 2, color: BROKEN_RAIL_COLOR });
+        for (const side of [-1, 1]) {
+          rivers.moveTo(gap.x - 5, gap.y - 5 * side).lineTo(gap.x + 5, gap.y + 5 * side).stroke({ width: 3, color: BROKEN_RAIL_COLOR });
+        }
+        continue;
+      }
+      rivers.moveTo(a!.x, a!.y).lineTo(b!.x, b!.y).stroke({ width: 2, color: RAIL_COLOR });
       const length = Math.hypot(dx, dy);
       const nx = (-dy / length) * 4;
       const ny = (dx / length) * 4;

@@ -2,11 +2,13 @@ import { treasury } from "./economy";
 import { hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { edgeKey } from "./map";
 import { stepCost } from "./movement";
+import { isIntact } from "./rail";
 import type { GameRules, GameState } from "./state";
 
 /**
  * Infrastructure projects (design doc 10.2): instead of moving workers around,
- * the player orders a railway between two own cities. The game picks the route
+ * the player orders a railway between two own cities, or from a city to an own
+ * supply depot, so that a line can lead to the front. The game picks the route
  * (existing track is reused), prices every new segment by terrain and lays a few
  * segments per turn while the treasury can pay for them.
  */
@@ -14,9 +16,10 @@ import type { GameRules, GameState } from "./state";
 export type RailProject = {
   readonly id: string;
   readonly ownerId: string;
+  /** Ends of the line: a city id, or the hex key of a supply depot. */
   readonly fromCityId: string;
   readonly toCityId: string;
-  /** Route including both cities. */
+  /** Route including both ends. */
   readonly path: readonly Hex[];
 };
 
@@ -44,8 +47,11 @@ export function segmentCost(state: GameState, rules: GameRules, a: Hex, b: Hex):
   return (stepCost(state, rules, a, b) ?? 0) * rules.economy.railGoldPerMoveCost;
 }
 
-function hasTrack(state: GameState, a: Hex, b: Hex): boolean {
-  return state.map.railEdges[edgeKey(a, b)] === true;
+/** Position of a line's end (see RailProject) if it belongs to the player. */
+export function railEnd(state: GameState, playerId: string, id: string): Hex | null {
+  const city = state.cities[id];
+  if (city) return city.ownerId === playerId ? city.hex : null;
+  return state.depots[id] === playerId ? parseHexKey(id) : null;
 }
 
 /** Cheapest route by building cost (existing track is free), avoiding hexes held by enemy units. */
@@ -66,7 +72,7 @@ function findRoute(state: GameState, rules: GameRules, playerId: string, from: H
     for (const next of hexNeighbors(here)) {
       const nextKey = hexKey(next);
       if (enemy.has(nextKey) || stepCost(state, rules, here, next) === null) continue;
-      const total = cost.get(key)! + (hasTrack(state, here, next) ? 0 : segmentCost(state, rules, here, next));
+      const total = cost.get(key)! + (isIntact(state, here, next) ? 0 : segmentCost(state, rules, here, next));
       if (total < (cost.get(nextKey) ?? Infinity)) {
         cost.set(nextKey, total);
         prev.set(nextKey, key);
@@ -82,7 +88,7 @@ function findRoute(state: GameState, rules: GameRules, playerId: string, from: H
 
 function missingSegments(state: GameState, path: readonly Hex[]): [Hex, Hex][] {
   const missing: [Hex, Hex][] = [];
-  for (let i = 1; i < path.length; i++) if (!hasTrack(state, path[i - 1]!, path[i]!)) missing.push([path[i - 1]!, path[i]!]);
+  for (let i = 1; i < path.length; i++) if (!isIntact(state, path[i - 1]!, path[i]!)) missing.push([path[i - 1]!, path[i]!]);
   return missing;
 }
 
@@ -92,13 +98,14 @@ export function planRailProject(
   fromCityId: string,
   toCityId: string,
 ): ProjectPlan | ProjectRejection {
-  const from = state.cities[fromCityId];
-  const to = state.cities[toCityId];
-  if (!from || !to) return { ok: false, reason: "unknown-city" };
+  const exists = (id: string) => state.cities[id] !== undefined || state.depots[id] !== undefined;
+  if (!exists(fromCityId) || !exists(toCityId)) return { ok: false, reason: "unknown-city" };
   const playerId = state.currentPlayerId;
-  if (from.ownerId !== playerId || to.ownerId !== playerId) return { ok: false, reason: "not-your-city" };
+  const from = railEnd(state, playerId, fromCityId);
+  const to = railEnd(state, playerId, toCityId);
+  if (!from || !to) return { ok: false, reason: "not-your-city" };
   if (fromCityId === toCityId) return { ok: false, reason: "same-city" };
-  const path = findRoute(state, rules, playerId, from.hex, to.hex);
+  const path = findRoute(state, rules, playerId, from, to);
   if (!path) return { ok: false, reason: "no-route" };
   const missing = missingSegments(state, path);
   if (missing.length === 0) return { ok: false, reason: "already-connected" };
@@ -141,8 +148,8 @@ export function runProjects(state: GameState, rules: GameRules, playerId: string
     .filter((p) => p.ownerId === playerId)
     .sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
   for (const project of own) {
-    // A project to or from a lost city is dropped.
-    if (next.cities[project.fromCityId]?.ownerId !== playerId || next.cities[project.toCityId]?.ownerId !== playerId) {
+    // A project to or from a lost city or depot is dropped.
+    if (!railEnd(next, playerId, project.fromCityId) || !railEnd(next, playerId, project.toCityId)) {
       const projects = { ...next.projects };
       delete projects[project.id];
       next = { ...next, projects };
@@ -164,8 +171,10 @@ export function runProjects(state: GameState, rules: GameRules, playerId: string
         stalled = "no-gold";
         break;
       }
+      const { [edgeKey(a, b)]: _repaired, ...brokenRails } = next.brokenRails;
       next = {
         ...next,
+        brokenRails,
         map: { ...next.map, railEdges: { ...next.map.railEdges, [edgeKey(a, b)]: true } },
         treasury: { ...next.treasury, [playerId]: treasury(next, playerId) - cost },
       };

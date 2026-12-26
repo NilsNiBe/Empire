@@ -2,13 +2,15 @@ import { atWar } from "./diplomacy";
 import { effectTotal } from "./effects";
 import { hexKey, parseHexKey, type Hex, type HexKey } from "./hex";
 import { stepsFrom } from "./movement";
+import { citiesLinkedToCapital, railNetwork } from "./rail";
 import type { GameRules, GameState } from "./state";
 import { getUnitType, type Unit } from "./units";
 
 /**
  * Supply (design doc 8). Cities are sources with a pool of supply points per
  * round; depots built by pioneers extend the network but add nothing to the
- * pool. Supply travels along terrain path costs and is blocked only by hexes
+ * pool. The own railway carries supply over any distance, so every hex of it is
+ * a source as well. From there supply travels along terrain path costs and is blocked only by hexes
  * actually held by enemy units, not by mere adjacency. Units closest to the
  * network are served first; the share a unit receives sets its status. Status
  * and healing are updated at the end of every full round (design doc 8.5).
@@ -20,7 +22,9 @@ export type SupplyRules = {
   readonly citySupply: number;
   /** Extra supply of a capital. */
   readonly capitalSupply: number;
-  /** Path cost (as for movement) supply reaches from a city or connected depot. */
+  /** Extra supply of every city joined to the capital by rail. */
+  readonly railLinkSupply: number;
+  /** Path cost (as for movement) supply reaches from a city, connected depot or own railway. */
   readonly supplyRange: number;
   /** Receiving at least this share (but not all) means "limited", less means "none". */
   readonly limitedFromPercent: number;
@@ -86,8 +90,8 @@ function spread(state: GameState, rules: GameRules, playerId: string, sources: r
 const networkCache = new WeakMap<GameState, { readonly rules: GameRules; readonly byPlayer: Map<string, ReadonlyMap<HexKey, number>> }>();
 
 /**
- * The player's supply network: own cities plus every depot linked to them, directly or through
- * other depots. States never change, so the result is remembered per state (many rules ask for it).
+ * The player's supply network: own cities, their railway, and every depot linked to them, directly
+ * or through other depots. States never change, so the result is remembered per state (many rules ask for it).
  */
 export function supplyNetwork(state: GameState, rules: GameRules, playerId: string): ReadonlyMap<HexKey, number> {
   let cache = networkCache.get(state);
@@ -104,9 +108,8 @@ export function supplyNetwork(state: GameState, rules: GameRules, playerId: stri
 }
 
 function computeNetwork(state: GameState, rules: GameRules, playerId: string): ReadonlyMap<HexKey, number> {
-  const nodes: Hex[] = Object.values(state.cities)
-    .filter((c) => c.ownerId === playerId)
-    .map((c) => c.hex);
+  const cities = Object.values(state.cities).filter((c) => c.ownerId === playerId);
+  const nodes: Hex[] = [...cities.map((c) => c.hex), ...[...railNetwork(state, playerId)].map(parseHexKey)];
   const depots = Object.entries(state.depots)
     .filter(([, owner]) => owner === playerId)
     .map(([key]) => key);
@@ -125,7 +128,10 @@ function computeNetwork(state: GameState, rules: GameRules, playerId: string): R
 export function supplyPool(state: GameState, rules: GameRules, playerId: string): number {
   return Object.values(state.cities)
     .filter((c) => c.ownerId === playerId)
-    .reduce((sum, c) => sum + rules.supply.citySupply + (c.capital ? rules.supply.capitalSupply : 0), 0);
+    .reduce(
+      (sum, c) => sum + rules.supply.citySupply + (c.capital ? rules.supply.capitalSupply : 0),
+      citiesLinkedToCapital(state, playerId).length * rules.supply.railLinkSupply,
+    );
 }
 
 function statusFor(rules: GameRules, need: number, received: number): SupplyStatus {

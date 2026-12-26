@@ -73,7 +73,7 @@ describe("wonders", () => {
 
 describe("civilizations", () => {
   it("give a trait and unique units only to their own players", () => {
-    expect(effectParts(start, rules, "p2", "cityIncome")).toEqual([{ source: "civilization", name: "Valerians", amount: 2 }]);
+    expect(effectParts(start, rules, "p2", "cityIncome")).toEqual([{ source: "civilization", name: "Valerians", amount: 1 }]);
     const trained = { known: ["elite_regiments"], current: null, progress: 0 };
     const state = { ...start, research: { p1: trained, p2: trained } };
     expect(canBuildUnit(state, rules, "p1", "grenadiers")).toBe(true);

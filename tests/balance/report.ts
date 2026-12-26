@@ -51,6 +51,7 @@ async function playOut(game: Game) {
   const built: Record<string, number> = {};
   let founded = 0;
   let captured = 0;
+  const rail = { rides: 0, cuts: 0, repairs: 0, lines: 0 };
   while (state.winnerId === null && state.turn <= MAX_TURNS) {
     const action = nextAiAction(state, rules);
     const result = applyAction(state, rules, action);
@@ -59,7 +60,11 @@ async function playOut(game: Game) {
       if (e.type === "unitProduced") built[e.unitTypeId] = (built[e.unitTypeId] ?? 0) + 1;
       if (e.type === "cityFounded") founded++;
       if (e.type === "cityCaptured") captured++;
+      if (e.type === "railSabotaged") rail.cuts++;
+      if (e.type === "railRepaired") rail.repairs++;
+      if (e.type === "projectCompleted") rail.lines++;
     }
+    if (action.type === "railMove") rail.rides++;
     state = result.state;
     // Vitest's worker has to answer its host now and then.
     if (action.type === "endTurn") await new Promise((resolve) => setImmediate(resolve));
@@ -77,6 +82,7 @@ async function playOut(game: Game) {
     wonders: Object.keys(state.wonders).length,
     gold: `${state.treasury.p1}:${state.treasury.p2}`,
     built,
+    rail,
   };
 }
 

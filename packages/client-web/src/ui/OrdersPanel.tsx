@@ -1,11 +1,19 @@
 import { useEffect } from "react";
 import {
+  brokenEdgesAt,
   checkBuildDepot,
   checkFortify,
   checkHold,
+  checkRepairRail,
+  checkSabotage,
   checkShell,
+  cityAt,
   fortificationLevel,
   getUnitType,
+  hasRail,
+  hexKey,
+  railNetwork,
+  withoutUnit,
   type Action,
   type GameRules,
   type GameState,
@@ -25,7 +33,7 @@ type Props = {
 
 type Order = { key: string; label: string; action: Action; problem: string | null };
 
-/** Special orders of a single selected unit: hold position, fortify, shell fortifications (design doc 5.2, 9). */
+/** Special orders of a single selected unit: hold position, fortify, depots, railways, shelling (design doc 5.2, 9). */
 export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props) {
   const type = getUnitType(rules.units, unit.typeId);
   const orders: Order[] = [];
@@ -53,6 +61,25 @@ export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props)
       key: "d",
       label: "Build supply depot",
       action: { type: "buildDepot", unitId: unit.id },
+      problem: problem && describeRejection(problem),
+    });
+  }
+  const broken = brokenEdgesAt(state, unit.hex).length > 0;
+  if (type.canRepairRail && broken) {
+    const problem = checkRepairRail(state, rules, unit.id);
+    orders.push({
+      key: "r",
+      label: "Repair the railway here",
+      action: { type: "repairRail", unitId: unit.id },
+      problem: problem && describeRejection(problem),
+    });
+  }
+  if (type.attack > 0 && hasRail(state, unit.hex) && !cityAt(state, unit.hex)) {
+    const problem = checkSabotage(state, rules, unit.id);
+    orders.push({
+      key: "x",
+      label: railNetwork(withoutUnit(state, unit.id), unit.ownerId).has(hexKey(unit.hex)) ? "Destroy your own railway here" : "Destroy the railway here",
+      action: { type: "sabotageRail", unitId: unit.id },
       problem: problem && describeRejection(problem),
     });
   }

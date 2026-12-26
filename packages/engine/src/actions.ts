@@ -44,6 +44,7 @@ import {
 import { isPeaceCity, planGroupMove, planMove, type GroupMovePlan, type MovePlan, type UnitMove } from "./movement";
 import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type EconomyRejection, type GoldChangedEvent } from "./economy";
 import { checkRailMove, railMove, type RailRejection } from "./rail";
+import { checkRepairRail, checkSabotage, repairRail, sabotage, type RailWorkEvent, type RailWorkRejection } from "./sabotage";
 import { runCityLife, type CityLifeEvent } from "./stability";
 import { chooseProduction } from "./ai";
 import { rollEvents, type WorldEvent } from "./world";
@@ -92,6 +93,8 @@ export type Action =
   | { readonly type: "foundCity"; readonly unitId: string; readonly name: string }
   | { readonly type: "fortify"; readonly unitId: string }
   | { readonly type: "buildDepot"; readonly unitId: string }
+  | { readonly type: "sabotageRail"; readonly unitId: string }
+  | { readonly type: "repairRail"; readonly unitId: string }
   | { readonly type: "holdPosition"; readonly unitId: string }
   | { readonly type: "shellFortification"; readonly unitId: string; readonly hex: Hex }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
@@ -122,6 +125,7 @@ export type GameEvent =
   | DepotEvent
   | GoldChangedEvent
   | ProjectEvent
+  | RailWorkEvent
   | CivicsEvent
   | WorldEvent
   | DiplomacyEvent
@@ -164,6 +168,7 @@ export type ActionRejection =
   | ShellRejection
   | DepotRejection
   | RailRejection
+  | RailWorkRejection
   | EconomyRejection
   | ProjectRejection
   | GovernmentRejection
@@ -253,6 +258,16 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const rejection = checkBuildDepot(state, rules, action.unitId);
       if (rejection) return reject(rejection);
       return { ok: true, ...buildDepot(state, action.unitId) };
+    }
+    case "sabotageRail": {
+      const rejection = checkSabotage(state, rules, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...sabotage(state, action.unitId) };
+    }
+    case "repairRail": {
+      const rejection = checkRepairRail(state, rules, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...repairRail(state, action.unitId) };
     }
     case "holdPosition": {
       const rejection = checkHold(state, rules, action.unitId);

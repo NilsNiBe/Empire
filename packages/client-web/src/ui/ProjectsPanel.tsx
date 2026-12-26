@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { planRailProject, type Action, type GameRules, type GameState } from "@empire/engine";
+import { citiesLinkedToCapital, hexToOffset, parseHexKey, planRailProject, railNetwork, type Action, type GameRules, type GameState } from "@empire/engine";
 import { describeRejection } from "../game/moveText";
 
 type Props = {
@@ -8,16 +8,24 @@ type Props = {
   onAction: (action: Action) => void;
 };
 
-/** Infrastructure projects of the player to move (design doc 10.2): order a railway between two own cities. */
+/** Infrastructure projects of the player to move (design doc 10.2): order a railway from a city to another one or to a depot. */
 export function ProjectsPanel({ state, rules, onAction }: Props) {
   const own = Object.values(state.cities).filter((c) => c.ownerId === state.currentPlayerId);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const fromId = own.some((c) => c.id === from) ? from : (own[0]?.id ?? "");
-  const toId = own.some((c) => c.id === to) ? to : (own[1]?.id ?? "");
+  const depots = Object.keys(state.depots).filter((key) => state.depots[key] === state.currentPlayerId);
+  const ends = [...own.map((c) => c.id), ...depots];
+  const toId = ends.includes(to) ? to : (ends.find((id) => id !== fromId) ?? "");
   const plan = fromId && toId ? planRailProject(state, rules, fromId, toId) : null;
   const projects = Object.values(state.projects).filter((p) => p.ownerId === state.currentPlayerId);
-  const cityName = (id: string) => state.cities[id]?.name ?? id;
+  const cityName = (id: string) => {
+    if (state.cities[id]) return state.cities[id].name;
+    const { col, row } = hexToOffset(parseHexKey(id));
+    return `Depot (${col}, ${row})`;
+  };
+  const linked = citiesLinkedToCapital(state, state.currentPlayerId);
+  const torn = Object.keys(state.brokenRails).length;
 
   return (
     <details className="panel">
@@ -37,7 +45,14 @@ export function ProjectsPanel({ state, rules, onAction }: Props) {
           </button>
         </div>
       ))}
-      {own.length >= 2 ? (
+      <p className="muted">
+        {linked.length > 0
+          ? `Joined to the capital: ${linked.map(cityName).join(", ")} (+${linked.length * rules.supply.railLinkSupply} supply).`
+          : "No city is joined to the capital by rail."}{" "}
+        Your railway carries supply along its whole length ({railNetwork(state, state.currentPlayerId).size} hexes).
+        {torn > 0 && " Torn-up track is red on the map: pioneers repair it for free (R), a new project for gold."}
+      </p>
+      {ends.length >= 2 ? (
         <>
           <div className="save-row">
             <select value={fromId} onChange={(e) => setFrom(e.target.value)} aria-label="From city">
@@ -48,10 +63,10 @@ export function ProjectsPanel({ state, rules, onAction }: Props) {
               ))}
             </select>
             <span>→</span>
-            <select value={toId} onChange={(e) => setTo(e.target.value)} aria-label="To city">
-              {own.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+            <select value={toId} onChange={(e) => setTo(e.target.value)} aria-label="To city or depot">
+              {ends.map((id) => (
+                <option key={id} value={id}>
+                  {cityName(id)}
                 </option>
               ))}
             </select>
@@ -78,7 +93,7 @@ export function ProjectsPanel({ state, rules, onAction }: Props) {
           )}
         </>
       ) : (
-        <p className="muted">Railways connect two of your cities.</p>
+        <p className="muted">Railways lead from a city to another of your cities or to a supply depot.</p>
       )}
     </details>
   );

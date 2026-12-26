@@ -1,5 +1,8 @@
 import {
+  brokenEdgesAt,
   cityAt,
+  edgeKey,
+  railNetwork,
   fortificationLevel,
   getResource,
   hexKey,
@@ -37,6 +40,8 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
   const city = cityAt(state, hex);
   const resourceId = state.map.resources[hexKey(hex)];
   const resource = resourceId ? getResource(rules, resourceId) : undefined;
+  const hasTrack = hexNeighbors(hex).some((n) => state.map.railEdges[edgeKey(hex, n)]);
+  const railOwner = state.players.find((p) => railNetwork(state, p.id).has(hexKey(hex)));
   const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? id;
 
   return (
@@ -78,6 +83,18 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
             <dt>River</dt>
             <dd>
               {riverSides} {riverSides === 1 ? "side" : "sides"} (+{riverCrossingExtraCost} to cross)
+            </dd>
+          </>
+        )}
+        {hasTrack && (
+          <>
+            <dt>Railway</dt>
+            <dd>
+              {brokenEdgesAt(state, hex).length > 0
+                ? "torn up"
+                : railOwner
+                  ? `run by ${playerName(railOwner.id)}`
+                  : "not connected to a city"}
             </dd>
           </>
         )}

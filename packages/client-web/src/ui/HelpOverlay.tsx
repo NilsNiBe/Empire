@@ -15,7 +15,8 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ["Esc", "Clear the selection"],
   ["H", "Hold position until the next order (defense bonus, no reminder)"],
   ["B", "Settlers: found a city"],
-  ["F / D", "Pioneers: fortify / build a supply depot"],
+  ["F / D / R", "Pioneers: fortify / build a supply depot / repair track"],
+  ["X", "Fighting unit on a railway: destroy the track"],
   ["S", "Artillery: shell the fortification under the pointer"],
   ["?", "Show or hide this help"],
 ];
@@ -54,6 +55,12 @@ export function HelpOverlay({ rules, onClose }: Props) {
           add or take away percentages. The larger the attacker's share of both together, the more damage: at most{" "}
           {rules.combat.damageScale}, plus or minus 1 by the dice. A surviving target strikes back the same way. Point at an enemy with
           a unit selected to see the calculation, or click "How?" beside a message afterwards.
+        </p>
+        <h3>Railways</h3>
+        <p>
+          Track belongs to whoever holds the cities on it. Your units ride any distance along it, it carries supply over its whole
+          length, and every city joined to your capital brings {rules.supply.railLinkSupply} extra supply. Enemies can tear it up, so
+          guard it. New lines lead to cities or supply depots (Empire, Infrastructure).
         </p>
         <h3>On the map</h3>
         <ul>
