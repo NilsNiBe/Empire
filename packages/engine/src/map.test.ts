@@ -29,7 +29,7 @@ describe("loadMap", () => {
     const map = loadMap(testMapDef, terrainRules);
     expect(map.tiles).toHaveLength(15 * 10);
     const used = new Set(map.tiles.map((t) => t.terrainId));
-    expect(used).toEqual(new Set(terrainRules.terrains.map((t) => t.id)));
+    expect(used).toEqual(new Set(terrainRules.terrains.map((t) => t.id).filter((id) => id !== "unknown")));
   });
 
   it("places tiles at the authored offset positions", () => {

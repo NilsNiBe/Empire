@@ -11,7 +11,7 @@ describe("new games", () => {
   });
 
   it("set opponent and difficulty", () => {
-    const hard = newGame({ map: "small", opponent: "ai", difficulty: "hard" });
+    const hard = newGame({ map: "small", opponent: "ai", unexplored: true, difficulty: "hard" });
     expect(hard.difficulty).toBe("hard");
     expect(hard.players.map((p) => p.controller ?? "human")).toEqual(["human", "ai"]);
     expect(newGame({ ...DEFAULT_GAME, opponent: "human" }).players[1]!.controller).toBe("human");

@@ -16,6 +16,7 @@ export function NewGamePanel({ state, rules, options, onStart }: Props) {
   const [map, setMap] = useState<MapChoice>(options.map);
   const [opponent, setOpponent] = useState(options.opponent);
   const [difficulty, setDifficulty] = useState(options.difficulty);
+  const [unexplored, setUnexplored] = useState(options.unexplored);
   const [seed, setSeed] = useState("");
   /** Starting discards the running game, so it takes a second click. */
   const [confirming, setConfirming] = useState(false);
@@ -28,7 +29,7 @@ export function NewGamePanel({ state, rules, options, onStart }: Props) {
       return;
     }
     const number = Number.parseInt(seed, 10);
-    onStart({ map, opponent, difficulty, ...(Number.isFinite(number) ? { seed: Math.abs(number) } : {}) });
+    onStart({ map, opponent, difficulty, unexplored, ...(Number.isFinite(number) ? { seed: Math.abs(number) } : {}) });
   };
 
   return (
@@ -80,6 +81,10 @@ export function NewGamePanel({ state, rules, options, onStart }: Props) {
           title="The same number gives the same map and the same dice"
           onChange={(e) => setSeed(e.target.value.replace(/\D/g, "").slice(0, 9))}
         />
+      </label>
+      <label className="map-option">
+        <input type="checkbox" checked={unexplored} onChange={(e) => setUnexplored(e.target.checked)} />
+        Start on an unexplored map
       </label>
       <button type="button" className="end-turn" onClick={start}>
         {confirming ? "Discard the running game?" : "Start new game"}

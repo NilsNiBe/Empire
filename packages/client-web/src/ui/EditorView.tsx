@@ -3,6 +3,7 @@ import {
   hexToOffset,
   loadScenario,
   setController,
+  UNKNOWN_TERRAIN_ID,
   type GameRules,
   type GameState,
   type MapDefinition,
@@ -96,6 +97,7 @@ export function EditorView({ rules, display, start, onClose, onPlay }: Props) {
           {tool === "terrain" && (
             <div className="new-game-row">
               {rules.terrain.terrains
+                .filter((t) => t.id !== UNKNOWN_TERRAIN_ID)
                 .filter((t) => t.symbol !== "C")
                 .map((t) => (
                   <button

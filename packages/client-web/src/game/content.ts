@@ -3,6 +3,7 @@ import {
   loadScenario,
   setController,
   setDifficulty,
+  startExploration,
   type GameRules,
   type GameState,
   type MapDefinition,
@@ -90,11 +91,13 @@ export type NewGameOptions = {
   /** Who plays Blue: the computer, or a second player at the same screen (hotseat). */
   readonly opponent: "ai" | "human";
   readonly difficulty: string;
+  /** Start on a map nobody has explored; otherwise land and cities are known. */
+  readonly unexplored: boolean;
   /** Fixed seed for map, combat results and events; random when left out. */
   readonly seed?: number;
 };
 
-export const DEFAULT_GAME: NewGameOptions = { map: "twin-rivers", opponent: "ai", difficulty: difficultyRules.default };
+export const DEFAULT_GAME: NewGameOptions = { map: "twin-rivers", opponent: "ai", difficulty: difficultyRules.default, unexplored: true };
 
 /** A fresh game. Red is always human. */
 export function newGame(options: NewGameOptions = DEFAULT_GAME, gameRules: GameRules = rules): GameState {
@@ -105,7 +108,8 @@ export function newGame(options: NewGameOptions = DEFAULT_GAME, gameRules: GameR
     scenario: { ...(twinRiversScenario as unknown as ScenarioDefinition), seed },
   };
   const { map, scenario } = size ? generateScenario({ ...size, seed }, twinRivers.scenario.players) : twinRivers;
-  const start = setDifficulty(loadScenario(scenario, map, gameRules), gameRules, options.difficulty);
+  const loaded = setDifficulty(loadScenario(scenario, map, gameRules), gameRules, options.difficulty);
+  const start = options.unexplored ? startExploration(loaded, gameRules) : loaded;
   return setController(start, "p2", options.opponent);
 }
 

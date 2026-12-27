@@ -32,6 +32,7 @@ import { checkFortify, checkHold, checkShell, fortificationLevel, maxFortificati
 import { playerBudget, treasury } from "./economy";
 import { checkSetGovernment, governmentChangeCost, governmentOf, isUnitForCivilization, type Government } from "./civics";
 import { atWar, checkDeclareWar, checkPropose, relation } from "./diplomacy";
+import { rememberedUnits, UNKNOWN_TERRAIN_ID } from "./knowledge";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
 import { checkBuildDepot, supplyReport } from "./supply";
@@ -209,8 +210,21 @@ function settlerAction(state: GameState, rules: GameRules, unit: Unit, truth: Ga
     .filter((h) => hexDistance(h, unit.hex) <= SETTLE_RANGE && isCitySite(state, rules, h, unit.ownerId));
   const capital = ownCities(state, unit.ownerId).find((c) => c.capital);
   const site = maxBy(sites, (h) => siteYield(state, rules, h) * 2 - hexDistance(h, capital?.hex ?? unit.hex) - hexDistance(h, unit.hex));
-  return site ? moveTowards(state, rules, unit, site, truth) : null;
+  return site ? moveTowards(state, rules, unit, site, truth) : explore(state, rules, unit, truth);
 }
+
+/** Heads for the nearest unexplored hex, rather away from home than back. */
+function explore(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
+  const unknown = state.map.tiles.filter((t) => t.terrainId === UNKNOWN_TERRAIN_ID).map((t) => t.hex);
+  const homes = ownCities(state, unit.ownerId);
+  const fromHome = (h: Hex) => Math.min(...homes.map((c) => hexDistance(c.hex, h)), Infinity);
+  const goal = minBy(unknown, (h) => hexDistance(h, unit.hex) * 3 - (homes.length > 0 ? fromHome(h) : 0));
+  return goal ? moveTowards(state, rules, unit, goal, truth) : null;
+}
+
+/** Fast units look for unexplored land this close, even when an enemy city is known. */
+const SCOUT_RANGE = 5;
+const SCOUT_MOVES = 5;
 
 /**
  * Pioneers first repair own railways, then extend supply towards units that are cut off (a depot at the
@@ -291,6 +305,14 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit, truth: G
   if (cut) return cut;
 
   const targets = Object.values(state.cities).filter((c) => atWar(state, c.ownerId, me));
+  const scouting =
+    getUnitType(rules.units, unit.typeId).movementPoints >= SCOUT_MOVES &&
+    !enemyWithin(state, unit.hex, me, SCOUT_RANGE) &&
+    hexesInRange(unit.hex, SCOUT_RANGE).some((h) => getTile(state.map, h)?.terrainId === UNKNOWN_TERRAIN_ID);
+  if (targets.length === 0 || scouting) {
+    const step = explore(state, rules, unit, truth);
+    if (step || targets.length === 0) return step;
+  }
   // A capital counts as two hexes closer: it decides the game.
   const target = minBy(targets, (c) => hexDistance(c.hex, unit.hex) - (c.capital ? 2 : 0));
   if (!target) return null;
@@ -298,12 +320,18 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit, truth: G
   const gathered = strengthNear(state, rules, me, target.hex, STAGING_DISTANCE + 1);
   // An unseen garrison is assumed to be an average share of the enemy's army.
   const defenders = canSee(state, rules, me, target.hex)
-    ? strengthNear(state, rules, target.ownerId, target.hex, 2)
+    ? strengthNear(withRemembered(state, me), rules, target.ownerId, target.hex, 2)
     : strength(truth, rules, target.ownerId) / ownCities(state, target.ownerId).length;
   if (hexDistance(unit.hex, target.hex) <= STAGING_DISTANCE && gathered < defenders * ATTACK_SUPERIORITY) {
     return holdOrStay(state, unit);
   }
   return moveTowards(state, rules, unit, target.hex, truth);
+}
+
+/** The view with enemies added where they were last seen; for judging strength only, not for planning attacks. */
+function withRemembered(state: GameState, me: string): GameState {
+  const lately = rememberedUnits(state, me);
+  return lately.length === 0 ? state : { ...state, units: { ...state.units, ...Object.fromEntries(lately.map((u) => [u.id, u])) } };
 }
 
 /** Best melee attack on a neighbor or bombardment in range, if the expected result is worth it. */

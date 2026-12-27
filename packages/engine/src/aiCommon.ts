@@ -1,6 +1,7 @@
 import { CITY_TERRAIN_ID, type City } from "./cities";
 import { atWar } from "./diplomacy";
 import { hexDistance, type Hex } from "./hex";
+import { rememberedUnits, UNKNOWN_TERRAIN_ID } from "./knowledge";
 import { getTile } from "./map";
 import { unitsAt, type GameRules, type GameState } from "./state";
 import { getUnitType, type Unit, type UnitType } from "./units";
@@ -24,9 +25,11 @@ export function militaryAt(state: GameState, rules: GameRules, h: Hex, playerId:
   return unitsAt(state, h).filter((u) => u.ownerId === playerId && getUnitType(rules.units, u.typeId).attack > 0);
 }
 
-/** Units of players at war with `playerId` within `distance` of `h`. */
+/** Units of players at war with `playerId` within `distance` of `h`, those seen lately included. */
 export function enemyWithin(state: GameState, h: Hex, playerId: string, distance: number): boolean {
-  return Object.values(state.units).some((u) => atWar(state, u.ownerId, playerId) && hexDistance(u.hex, h) <= distance);
+  return [...Object.values(state.units), ...rememberedUnits(state, playerId)].some(
+    (u) => atWar(state, u.ownerId, playerId) && hexDistance(u.hex, h) <= distance,
+  );
 }
 
 export function enemyNear(state: GameState, h: Hex, playerId: string): boolean {
@@ -61,7 +64,7 @@ export function strength(state: GameState, rules: GameRules, playerId: string): 
 /** Whether settlers of `playerId` could found a city on `h`, away from enemy units. */
 export function isCitySite(state: GameState, rules: GameRules, h: Hex, playerId: string): boolean {
   const tile = getTile(state.map, h);
-  if (!tile || tile.terrainId === CITY_TERRAIN_ID) return false;
+  if (!tile || tile.terrainId === CITY_TERRAIN_ID || tile.terrainId === UNKNOWN_TERRAIN_ID) return false;
   if (unitsAt(state, h).some((u) => u.ownerId !== playerId)) return false;
   if (enemyWithin(state, h, playerId, SITE_DANGER_RANGE)) return false;
   return Object.values(state.cities).every((c) => hexDistance(c.hex, h) >= rules.cities.minCityDistance);

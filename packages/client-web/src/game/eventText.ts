@@ -3,15 +3,17 @@ import { describeCombat } from "./combatText";
 
 /**
  * Events a human may see. Production and research of AI players stay hidden,
- * like the other side's plans in hotseat games. `after` is the state after the action.
+ * like the other side's plans in hotseat games. `after` is the state after the action,
+ * `known` the same as the viewer sees it: what happens on unexplored land stays unknown.
  */
-export function visibleEvents(events: readonly GameEvent[], before: GameState, after: GameState): GameEvent[] {
+export function visibleEvents(events: readonly GameEvent[], before: GameState, after: GameState, known: GameState = after): GameEvent[] {
   const isAi = (playerId: string | undefined) => after.players.find((p) => p.id === playerId)?.controller === "ai";
   return events.filter((e) => {
     if (e.type === "unitProduced" || e.type === "buildingBuilt" || e.type === "productionBlocked" || e.type === "wonderLost" || e.type === "cityGrew") {
       return !isAi(after.cities[e.cityId]?.ownerId);
     }
-    if (e.type === "moveInterrupted") return !isAi(before.units[e.unitId]?.ownerId);
+    if (e.type === "moveInterrupted" || e.type === "marchHalted") return !isAi(before.units[e.unitId]?.ownerId);
+    if (e.type === "cityFounded" || e.type === "cityRevolted" || e.type === "separationWarning") return known.cities[e.cityId] !== undefined;
     if (e.type === "unitPromoted") return !isAi(e.ownerId);
     if (e.type === "techResearched" || e.type === "budget") return !isAi(e.playerId);
     if (e.type === "railBuilt" || e.type === "projectStalled" || e.type === "projectCompleted" || e.type === "projectCancelled") {
@@ -29,6 +31,10 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
     case "moveInterrupted": {
       const unit = before.units[event.unitId];
       return `${unit ? getUnitType(rules.units, unit.typeId).name : "A unit"} ran into hidden enemy units and stopped.`;
+    }
+    case "marchHalted": {
+      const unit = before.units[event.unitId];
+      return `${unit ? getUnitType(rules.units, unit.typeId).name : "A unit"} did not get as far as planned: the unexplored land was harder to cross.`;
     }
     case "unitPromoted":
       return `${getUnitType(rules.units, event.unitTypeId).name} promoted to ${event.experience}.`;

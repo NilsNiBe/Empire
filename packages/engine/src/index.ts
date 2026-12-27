@@ -21,6 +21,7 @@ export * from "./experience";
 export * from "./fortification";
 export * from "./hex";
 export * from "./infrastructure";
+export * from "./knowledge";
 export * from "./map";
 export * from "./mapgen";
 export * from "./mods";

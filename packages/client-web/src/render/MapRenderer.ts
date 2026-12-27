@@ -634,11 +634,10 @@ export class MapRenderer {
     const focusHex = selectedHex(this.state, this.selection);
     if (focusHex) g.poly(hexCorners(hexToPixel(focusHex))).stroke({ width: 2, color: SELECTION_COLOR });
 
-    const city = focusHex && cityAt(this.state, focusHex);
-    if (city && city.ownerId === this.viewerId) this.drawFields(g, city);
-
     // Every member of the selection or command group gets its own frame.
     const units = selectedUnits(this.state, this.selection);
+    const city = focusHex && units.length === 0 ? cityAt(this.state, focusHex) : undefined;
+    if (city && city.ownerId === this.viewerId) this.drawFields(g, city);
     const hexes = new Map(units.map((u) => [hexKey(u.hex), u.hex]));
     const ids = new Set(units.map((u) => u.id));
     for (const h of hexes.values()) {

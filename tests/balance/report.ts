@@ -7,6 +7,7 @@ import {
   loadScenario,
   nextAiAction,
   setController,
+  startExploration,
   type GameState,
   type MapDefinition,
   type ScenarioDefinition,
@@ -47,7 +48,7 @@ type Game = (typeof GAMES)[number];
 
 async function playOut(game: Game) {
   let state: GameState = loadScenario({ ...game.scenario, seed: game.seed }, game.map, rules);
-  state = setController(setController(state, "p1", "ai"), "p2", "ai");
+  state = startExploration(setController(setController(state, "p1", "ai"), "p2", "ai"), rules);
   const built: Record<string, number> = {};
   let founded = 0;
   let captured = 0;

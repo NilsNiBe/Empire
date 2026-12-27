@@ -6,7 +6,8 @@
     { "id": "mountains", "name": "Mountains", "symbol": "m", "moveCost": 3, "defenseBonusPercent": 50, "color": "#8a8580", "productionYield": 1, "blocksSight": true, "sightBonus": 1 },
     { "id": "desert", "name": "Desert", "symbol": "d", "moveCost": 2, "defenseBonusPercent": 0, "color": "#d9c58a", "productionYield": 0 },
     { "id": "swamp", "name": "Swamp", "symbol": "s", "moveCost": 3, "defenseBonusPercent": 15, "color": "#5f7f6a", "productionYield": 0, "foodYield": 1 },
-    { "id": "city", "name": "City", "symbol": "C", "moveCost": 1, "defenseBonusPercent": 20, "color": "#c0c4c8", "productionYield": 0 }
+    { "id": "city", "name": "City", "symbol": "C", "moveCost": 1, "defenseBonusPercent": 20, "color": "#c0c4c8", "productionYield": 0 },
+    { "id": "unknown", "name": "Unexplored", "symbol": "?", "moveCost": 1, "defenseBonusPercent": 0, "color": "#171b20", "productionYield": 0 }
   ],
   "riverCrossingExtraCost": 1,
   "railCapacityPerTurn": 12

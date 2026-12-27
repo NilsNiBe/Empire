@@ -29,6 +29,7 @@ import {
 } from "./combat";
 import { gainExperience, type UnitPromotedEvent } from "./experience";
 import { hexKey, type Hex } from "./hex";
+import { learn, seenOnTheWay } from "./knowledge";
 import {
   checkFortify,
   checkHold,
@@ -44,7 +45,7 @@ import {
   type HoldRejection,
   type ShellRejection,
 } from "./fortification";
-import { isPeaceCity, planGroupMove, planMove, type GroupMovePlan, type MovePlan, type UnitMove } from "./movement";
+import { isPeaceCity, planGroupMove, planMove, stepCost, type GroupMovePlan, type MovePlan, type UnitMove } from "./movement";
 import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type EconomyRejection, type GoldChangedEvent } from "./economy";
 import { checkRailMove, railMove, type RailRejection } from "./rail";
 import { checkRepairRail, checkSabotage, repairRail, sabotage, type RailWorkEvent, type RailWorkRejection } from "./sabotage";
@@ -120,6 +121,7 @@ export type Action =
 export type GameEvent =
   | CombatEvent
   | MoveInterruptedEvent
+  | MarchHaltedEvent
   | UnitPromotedEvent
   | CityCapturedEvent
   | CityFoundedEvent
@@ -138,6 +140,9 @@ export type GameEvent =
   | CityLifeEvent
   | PlayerDefeatedEvent
   | GameWonEvent;
+
+/** A march through unexplored land ended early: the terrain was harder than hoped, or a city of a player at peace lay there. */
+export type MarchHaltedEvent = { readonly type: "marchHalted"; readonly unitId: string; readonly hex: Hex };
 
 /** A marching unit ran into enemies hidden by the fog of war and stopped; its turn is over. */
 export type MoveInterruptedEvent = {
@@ -192,7 +197,9 @@ export function applyAction(state: GameState, rules: GameRules, action: Action):
   if (!result.ok) return result;
   const capitalsLost = result.events.flatMap((e) => (e.type === "cityCaptured" && e.capital ? [e.previousOwnerId] : []));
   const victory = applyVictoryRules(rules, state, result.state, state.currentPlayerId, capitalsLost);
-  return { ok: true, state: victory.state, events: [...result.events, ...victory.events] };
+  // After the action both the player and, when the turn changes, the next one look around.
+  const learned = [...new Set([state.currentPlayerId, victory.state.currentPlayerId])].reduce((s, id) => learn(s, rules, id), victory.state);
+  return { ok: true, state: learned, events: [...result.events, ...victory.events] };
 }
 
 function applyRules(state: GameState, rules: GameRules, action: Action): ActionResult {
@@ -359,24 +366,36 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
 /**
  * Moves units along paths planned with what the player sees. A unit whose path
  * leads into enemies hidden by the fog of war stops at the last hex before them
- * that has room, and loses the rest of its movement.
+ * that has room, and loses the rest of its movement. On unexplored land it also
+ * stops where the terrain turns out to be too hard to go on, or at a city that
+ * peace forbids to enter, and keeps what movement is left.
  */
 function march(state: GameState, rules: GameRules, moves: readonly UnitMove[]): { state: GameState; events: GameEvent[] } {
   const playerId = state.currentPlayerId;
   const events: GameEvent[] = [];
   const stops = new Map<string, Hex>();
   let next = state;
-  for (const { unitId, path, cost } of moves) {
+  for (const { unitId, path } of moves) {
     const unit = next.units[unitId]!;
-    let hex = path[path.length - 1]!;
-    let movesLeft = unit.movesLeft - cost;
-    const ambush = path.findIndex((h) => unitsAt(state, h).some((u) => u.ownerId !== playerId));
-    if (ambush > 0) {
-      const before = path.slice(0, ambush).reverse();
-      hex = before.find((h) => canFit(next, rules, unit.typeId, playerId, h, unitId).ok && !isPeaceCity(state, playerId, h)) ?? unit.hex;
-      movesLeft = 0;
-      events.push({ type: "moveInterrupted", unitId, hex, enemyHex: path[ambush]! });
+    const canStop = (h: Hex) => canFit(next, rules, unit.typeId, playerId, h, unitId).ok && !isPeaceCity(state, playerId, h);
+    /** Index of the last hex that can be paid for, with the movement left there. */
+    let last = 0;
+    const left = [unit.movesLeft];
+    while (last + 1 < path.length) {
+      const rest = left[last]! - (stepCost(state, rules, path[last]!, path[last + 1]!) ?? Infinity);
+      if (rest < 0) break;
+      left.push(rest);
+      last++;
     }
+    const ambush = path.findIndex((h) => unitsAt(state, h).some((u) => u.ownerId !== playerId));
+    const ambushed = ambush > 0 && ambush <= last;
+    if (ambushed) last = ambush - 1;
+    while (last > 0 && !canStop(path[last]!)) last--;
+    const hex = path[last]!;
+    const movesLeft = ambushed ? 0 : left[last]!;
+    if (ambushed) events.push({ type: "moveInterrupted", unitId, hex, enemyHex: path[ambush]! });
+    else if (last < path.length - 1) events.push({ type: "marchHalted", unitId, hex });
+    next = learn(next, rules, playerId, seenOnTheWay(state, rules, unit, path.slice(0, last + 1)));
     next = { ...next, units: { ...next.units, [unitId]: withoutGuard({ ...unit, hex, movesLeft, holding: false }) } };
     stops.set(hexKey(hex), hex);
   }

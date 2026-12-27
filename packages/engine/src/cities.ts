@@ -40,6 +40,8 @@ export type CityRules = {
   readonly capitalResearch: number;
   /** Minimum hex distance between two cities when founding one. */
   readonly minCityDistance: number;
+  /** On unexplored maps players know the land this far around their first cities. */
+  readonly exploredAtStart: number;
   /** Hexes a city sees around itself. */
   readonly citySight: number;
   /** Names offered for new cities, in order; see suggestCityName. */

@@ -85,6 +85,7 @@ export function HelpOverlay({ rules, onClose }: Props) {
           <li>Gold pips: experience, up to three for elite units.</li>
           <li>Corner mark: supply is limited (amber) or cut off (red); the unit fights worse and does not heal.</li>
           <li>Diamonds: resources, with their first letter. Next to a city or inside your supply network they are yours.</li>
+          <li>Black hexes are unexplored: send units there to find land, resources and the enemy.</li>
           <li>Dark hexes are out of sight. Units that march into hidden enemies stop and lose their movement.</li>
         </ul>
         <div className="victory-actions">

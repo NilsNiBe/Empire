@@ -9,6 +9,7 @@ import {
   fortificationPercent,
   getTile,
   getUnitType,
+  UNKNOWN_TERRAIN_ID,
   hasRiverBetween,
   hexNeighbors,
   hexToOffset,
@@ -34,6 +35,15 @@ export function TileInfo({ state, rules, playerColors, hex, detailed = false }: 
   const tile = hex ? getTile(state.map, hex) : undefined;
   if (!hex || !tile) {
     return <p className="muted">Hover a tile to see details.</p>;
+  }
+
+  if (tile.terrainId === UNKNOWN_TERRAIN_ID) {
+    return (
+      <section className="panel">
+        <h2>Unexplored</h2>
+        <p className="muted">Nobody of yours has been here. A march into the unknown may end early where the terrain is hard.</p>
+      </section>
+    );
   }
 
   const terrain = terrainById[tile.terrainId];

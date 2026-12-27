@@ -208,7 +208,7 @@ export function App() {
       const viewer = viewerOf(before);
       const seenBefore = viewer ? viewForPlayer(before, rules, viewer) : before;
       const seenAfter = viewer ? viewForPlayer(after, rules, viewer) : after;
-      const shown = visibleEvents(events, before, after);
+      const shown = visibleEvents(events, before, after, seenAfter);
       // The budget is always visible in the turn bar.
       const reports = battleReports(before, rules, events);
       let fight = 0;
