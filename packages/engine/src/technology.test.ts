@@ -54,7 +54,8 @@ describe("research", () => {
   });
 
   it("offers only technologies whose prerequisites are known", () => {
-    expect(availableTechs(start, rules, "p1").map((t) => t.id)).toEqual([
+    // Seafaring stands on its own as well.
+    expect(availableTechs(start, rules, "p1").map((t) => t.id).filter((id) => id !== "seafaring")).toEqual([
       "engineering",
       "horsemanship",
       "elite_regiments",

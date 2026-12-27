@@ -7,6 +7,7 @@ import {
   gainExperience,
   getTile,
   getUnitType,
+  interceptorFor,
   type CombatEvent,
   type CombatValue,
   type DamageRange,
@@ -50,9 +51,9 @@ export type BattleReport = {
   readonly noCounter: "destroyed" | "out-of-reach" | null;
 };
 
-function blow(state: GameState, rules: GameRules, striker: Unit, target: Unit, kind: StrikeKind, rolled: number | null): Blow {
+function blow(state: GameState, rules: GameRules, striker: Unit, target: Unit, kind: StrikeKind, rolled: number | null, airborne = false): Blow {
   const attack = effectiveAttack(rules, striker, target, striker.currentHp, kind);
-  const defense = effectiveDefense(state, rules, target);
+  const defense = effectiveDefense(state, rules, target, target.currentHp, airborne);
   return { kind, striker, target, attack, defense, damage: damageRange(rules, attack.total, defense.total, target.currentHp), rolled };
 }
 
@@ -76,6 +77,11 @@ export function forecast(state: GameState, rules: GameRules, attackerId: string,
   const attacker = state.units[attackerId]!;
   const target = state.units[targetId]!;
   const strike = blow(state, rules, attacker, target, kind, null);
+  const fighter = interceptorFor(state, rules, attacker, target);
+  if (fighter) {
+    const counter = blow(state, rules, fighter, attacker, "melee", null, true);
+    return { state, strike, counter, counterRange: { min: counter.damage.min, max: counter.damage.max }, noCounter: null };
+  }
   const back = counterKind(rules, attacker, target, kind);
   const hpLeft = target.currentHp - likeliestDamage(strike.damage);
   if (back === null) return { state, strike, counter: null, noCounter: "out-of-reach" };
@@ -97,7 +103,9 @@ function afterFight(state: GameState, rules: GameRules, event: CombatEvent): Gam
     if (currentHp <= 0) delete units[unit.id];
     else units[unit.id] = gainExperience(rules, { ...unit, currentHp }, killed).unit;
   };
-  settle(state.units[event.targetId]!, event.damageDealt, event.attackerDestroyed);
+  const fighter = event.interceptorId ? state.units[event.interceptorId] : undefined;
+  settle(state.units[event.targetId]!, event.damageDealt, !fighter && event.attackerDestroyed);
+  if (fighter) settle(fighter, 0, event.attackerDestroyed);
   settle({ ...state.units[event.attackerId]!, movesLeft: 0, holding: false }, event.damageTaken ?? 0, event.targetDestroyed);
   return { ...state, units };
 }
@@ -114,7 +122,15 @@ export function battleReports(before: GameState, rules: GameRules, events: reado
     const strike = blow(state, rules, attacker, target, event.kind, event.damageDealt);
     const back = counterKind(rules, attacker, target, event.kind);
     const survivor = { ...target, currentHp: target.currentHp - event.damageDealt };
-    const counter = event.damageTaken !== null && back !== null ? blow(state, rules, survivor, attacker, back, event.damageTaken) : null;
+    const fighter = event.interceptorId ? state.units[event.interceptorId] : undefined;
+    const counter =
+      event.damageTaken === null
+        ? null
+        : fighter
+          ? blow(state, rules, fighter, attacker, "melee", event.damageTaken, true)
+          : back !== null
+            ? blow(state, rules, survivor, attacker, back, event.damageTaken)
+            : null;
     reports.push({ state, strike, counter, noCounter: counter ? null : event.targetDestroyed ? "destroyed" : "out-of-reach" });
     state = afterFight(state, rules, event);
   }
@@ -136,6 +152,8 @@ export function modifiers(state: GameState, rules: GameRules, value: CombatValue
         return terrainById[getTile(state.map, unit.hex)?.terrainId ?? ""]?.name.toLowerCase() ?? "terrain";
       case "fortification":
         return `fortification level ${fortificationLevel(state, unit.hex)}`;
+      case "embarked":
+        return "at sea";
       case "walls":
         return "city walls";
       case "position":

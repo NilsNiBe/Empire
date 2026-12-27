@@ -1,5 +1,6 @@
 import { hexDistance, hexKey, type Hex } from "./hex";
 import { atWar } from "./diplomacy";
+import { domainOf, isEmbarked, isWater } from "./domain";
 import { getTile } from "./map";
 import { unitsAt, type GameRules, type GameState } from "./state";
 import { getUnitType, type Unit } from "./units";
@@ -19,14 +20,14 @@ export type FortificationRules = {
 };
 
 export type FortificationRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-fortify" | "max-fortification" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-fortify" | "max-fortification" | "on-water" }
   | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number };
 
 export type HoldRejection =
   | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "already-holding" | "not-holding" };
 
 export type ShellRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-bombard" | "not-fortified" | "at-peace" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-bombard" | "not-fortified" | "at-peace" | "at-sea" }
   | { readonly ok: false; readonly reason: "out-of-range"; readonly distance: number; readonly range: number }
   | { readonly ok: false; readonly reason: "moved-this-turn" | "not-visible" }
   | { readonly ok: false; readonly reason: "no-line-of-sight"; readonly blockedAt: Hex };
@@ -64,6 +65,7 @@ export function checkFortify(state: GameState, rules: GameRules, unitId: string)
   if (!unit) return { ok: false, reason: "unknown-unit" };
   if (unit.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-unit" };
   if (!getUnitType(rules.units, unit.typeId).canFortify) return { ok: false, reason: "cannot-fortify" };
+  if (isWater(state, rules, unit.hex)) return { ok: false, reason: "on-water" };
   if (unit.movesLeft < 1) return { ok: false, reason: "not-enough-moves", needed: 1, movesLeft: unit.movesLeft };
   if (fortificationLevel(state, unit.hex) >= maxFortificationLevel(rules)) return { ok: false, reason: "max-fortification" };
   return null;
@@ -130,7 +132,8 @@ export function checkShell(state: GameState, rules: GameRules, unitId: string, h
   const distance = hexDistance(unit.hex, h);
   if (distance > type.range) return { ok: false, reason: "out-of-range", distance, range: type.range };
   if (unit.movesLeft < type.movementPoints) return { ok: false, reason: "moved-this-turn" };
-  const blockedAt = lineOfSightBlocker(state, rules, unit.hex, h);
+  if (isEmbarked(state, rules, unit)) return { ok: false, reason: "at-sea" };
+  const blockedAt = domainOf(type) === "air" ? null : lineOfSightBlocker(state, rules, unit.hex, h);
   if (blockedAt) return { ok: false, reason: "no-line-of-sight", blockedAt };
   if (!canSee(state, rules, unit.ownerId, h)) return { ok: false, reason: "not-visible" };
   return null;

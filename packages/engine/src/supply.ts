@@ -1,4 +1,5 @@
 import { atWar } from "./diplomacy";
+import { isWater } from "./domain";
 import { effectTotal } from "./effects";
 import { hexKey, parseHexKey, type Hex, type HexKey } from "./hex";
 import { stepsFrom } from "./movement";
@@ -35,7 +36,7 @@ export type SupplyRules = {
 };
 
 export type DepotRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-build-depot" | "depot-exists" | "already-city" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-build-depot" | "depot-exists" | "already-city" | "on-water" }
   | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number };
 
 export type DepotEvent =
@@ -74,7 +75,7 @@ function spread(state: GameState, rules: GameRules, playerId: string, sources: r
     const key = frontier.splice(best, 1)[0]!;
     if (done.has(key)) continue;
     done.add(key);
-    for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key)) {
+    for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key, "supply")) {
       if (blocked.has(nextKey)) continue;
       const total = cost.get(key)! + step;
       if (total > range) continue;
@@ -192,6 +193,7 @@ export function checkBuildDepot(state: GameState, rules: GameRules, unitId: stri
   if (unit.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-unit" };
   if (!getUnitType(rules.units, unit.typeId).canBuildDepot) return { ok: false, reason: "cannot-build-depot" };
   if (unit.movesLeft < 1) return { ok: false, reason: "not-enough-moves", needed: 1, movesLeft: unit.movesLeft };
+  if (isWater(state, rules, unit.hex)) return { ok: false, reason: "on-water" };
   if (state.depots[hexKey(unit.hex)]) return { ok: false, reason: "depot-exists" };
   if (Object.values(state.cities).some((c) => hexKey(c.hex) === hexKey(unit.hex))) return { ok: false, reason: "already-city" };
   return null;

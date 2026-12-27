@@ -15,6 +15,8 @@ export * from "./civics";
 export * from "./combat";
 export * from "./difficulty";
 export * from "./diplomacy";
+export * from "./distance";
+export * from "./domain";
 export * from "./economy";
 export * from "./effects";
 export * from "./experience";

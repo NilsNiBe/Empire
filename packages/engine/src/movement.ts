@@ -1,6 +1,8 @@
 import { hexEquals, hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { atWar } from "./diplomacy";
 import { getTile, hasRiverBetween } from "./map";
+import { checkBase, moveMode, type BaseRejection, type MoveMode } from "./domain";
+import { UNKNOWN_TERRAIN_ID } from "./knowledge";
 import { canFit, unitsAt, usedSpace, type GameRules, type GameState } from "./state";
 import { getUnitType, type Unit } from "./units";
 
@@ -11,6 +13,7 @@ import { getUnitType, type Unit } from "./units";
  * - Friendly hexes may be passed through even when full; enemy hexes block.
  * - The destination must have room for the unit (canFit).
  * - Adjacent enemies have no effect (no zones of control).
+ * - Water, ships and aircraft: see domain.ts.
  */
 
 export type MovePlan =
@@ -18,43 +21,52 @@ export type MovePlan =
   | { readonly ok: false; readonly reason: "unknown-unit" | "off-map" | "same-hex" | "unreachable" | "at-peace" }
   | { readonly ok: false; readonly reason: "too-far"; readonly cost: number; readonly movesLeft: number }
   | { readonly ok: false; readonly reason: "enemy-occupied"; readonly occupantOwnerId: string }
-  | { readonly ok: false; readonly reason: "no-space"; readonly needed: number; readonly free: number };
+  | { readonly ok: false; readonly reason: "no-space"; readonly needed: number; readonly free: number }
+  | BaseRejection;
 
-/** Cost to step from `from` into the adjacent hex `to`, or null if `to` is off the map. */
-export function stepCost(state: GameState, rules: GameRules, from: Hex, to: Hex): number | null {
+/** Cost to step from `from` into the adjacent hex `to`, or null if that is impossible. */
+export function stepCost(state: GameState, rules: GameRules, from: Hex, to: Hex, mode: MoveMode = "land"): number | null {
   const tile = getTile(state.map, to);
   if (!tile) return null;
   const terrain = rules.terrain.terrains.find((t) => t.id === tile.terrainId);
   if (!terrain) return null;
+  if (mode === "air") return 1;
+  if (terrain.id === UNKNOWN_TERRAIN_ID) return terrain.moveCost;
+  if (terrain.water) return mode === "land" ? null : mode === "landing" ? rules.terrain.embarkedMoveCost : terrain.moveCost;
+  if (mode === "sea") return terrain.id === CITY_TERRAIN_ID ? 1 : null;
   const river = hasRiverBetween(state.map, from, to) ? rules.terrain.riverCrossingExtraCost : 0;
   return terrain.moveCost + river;
 }
 
 export type Step = { readonly key: HexKey; readonly cost: number };
 
-const stepCache = new WeakMap<GameState["map"], { readonly terrain: GameRules["terrain"]; readonly steps: Map<HexKey, readonly Step[]> }>();
+const stepCache = new WeakMap<GameState["map"], { readonly terrain: GameRules["terrain"]; readonly steps: Map<string, readonly Step[]> }>();
 
 /**
  * Steps out of the hex `key` with their cost, in direction order. Terrain never
  * changes without a new map object, so the result is remembered per map.
  */
-export function stepsFrom(state: GameState, rules: GameRules, key: HexKey): readonly Step[] {
+export function stepsFrom(state: GameState, rules: GameRules, key: HexKey, mode: MoveMode = "land"): readonly Step[] {
   let cache = stepCache.get(state.map);
   if (!cache || cache.terrain !== rules.terrain) {
     cache = { terrain: rules.terrain, steps: new Map() };
     stepCache.set(state.map, cache);
   }
-  let steps = cache.steps.get(key);
+  const id = `${mode}|${key}`;
+  let steps = cache.steps.get(id);
   if (!steps) {
     const here = parseHexKey(key);
     steps = hexNeighbors(here).flatMap((next) => {
-      const cost = stepCost(state, rules, here, next);
+      const cost = stepCost(state, rules, here, next, mode);
       return cost === null ? [] : [{ key: hexKey(next), cost }];
     });
-    cache.steps.set(key, steps);
+    cache.steps.set(id, steps);
   }
   return steps;
 }
+
+/** Same value as in cities.ts, which depends on this module. */
+const CITY_TERRAIN_ID = "city";
 
 type PathNode = { readonly cost: number; readonly prev: HexKey | null };
 
@@ -66,7 +78,12 @@ function findPaths(state: GameState, rules: GameRules, unit: Unit, budget: numbe
   const nodes = new Map<HexKey, PathNode>([[hexKey(unit.hex), { cost: 0, prev: null }]]);
   const done = new Set<HexKey>();
   const frontier: HexKey[] = [hexKey(unit.hex)];
-  const enemies = new Set(Object.values(state.units).filter((u) => u.ownerId !== unit.ownerId).map((u) => hexKey(u.hex)));
+  const mode = moveMode(state, rules, unit);
+  const enemies = new Set(
+    mode === "air" ? [] : Object.values(state.units).filter((u) => u.ownerId !== unit.ownerId).map((u) => hexKey(u.hex)),
+  );
+  // Ships sail around every city that is not one of their harbors.
+  if (mode === "sea") for (const c of Object.values(state.cities)) if (checkBase(state, rules, unit, c.hex)) enemies.add(hexKey(c.hex));
 
   while (frontier.length > 0) {
     // Small maps: a linear scan is fast enough and keeps the order deterministic.
@@ -79,7 +96,7 @@ function findPaths(state: GameState, rules: GameRules, unit: Unit, budget: numbe
     done.add(key);
     const currentCost = nodes.get(key)!.cost;
 
-    for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key)) {
+    for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key, mode)) {
       if (enemies.has(nextKey)) continue;
       const cost = currentCost + step;
       if (cost > budget) continue;
@@ -114,6 +131,8 @@ export function planMove(state: GameState, rules: GameRules, unitId: string, to:
   if (!getTile(state.map, to)) return { ok: false, reason: "off-map" };
   if (hexEquals(unit.hex, to)) return { ok: false, reason: "same-hex" };
   if (isPeaceCity(state, unit.ownerId, to)) return { ok: false, reason: "at-peace" };
+  const base = checkBase(state, rules, unit, to);
+  if (base) return base;
 
   const fit = canFit(state, rules, unit.typeId, unit.ownerId, to);
   if (!fit.ok) {
@@ -182,7 +201,7 @@ export function planGroupMove(state: GameState, rules: GameRules, unitIds: reado
   const moves: UnitMove[] = [];
   const blocked: BlockedUnit[] = [];
   for (const unit of movers) {
-    const plan = pathWithinMoves(state, rules, unit, to);
+    const plan = checkBase(state, rules, unit, to) ?? pathWithinMoves(state, rules, unit, to);
     if (plan.ok) moves.push({ unitId: unit.id, path: plan.path, cost: plan.cost });
     else blocked.push({ unitId: unit.id, problem: plan });
   }
@@ -207,7 +226,7 @@ export function moveTargets(state: GameState, rules: GameRules, unitId: string):
   const result: { hex: Hex; cost: number }[] = [];
   for (const [key, node] of findPaths(state, rules, unit, unit.movesLeft)) {
     const h = parseHexKey(key);
-    if (node.cost > 0 && canFit(state, rules, unit.typeId, unit.ownerId, h).ok && !isPeaceCity(state, unit.ownerId, h)) {
+    if (node.cost > 0 && !checkBase(state, rules, unit, h) && canFit(state, rules, unit.typeId, unit.ownerId, h).ok && !isPeaceCity(state, unit.ownerId, h)) {
       result.push({ hex: h, cost: node.cost });
     }
   }

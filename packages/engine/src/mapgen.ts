@@ -1,6 +1,6 @@
 import { hexDistance, hexesInRange, hexLine, hexNeighbors, hexToOffset, offsetToHex, type Hex } from "./hex";
 import type { MapDefinition } from "./map";
-import { generateHomes } from "./mapgenHomes";
+import { generateHomes, type Patch } from "./mapgenHomes";
 import { nextRandom } from "./rng";
 import type { ScenarioDefinition } from "./scenario";
 import { RuleError } from "./units";
@@ -17,7 +17,12 @@ export type MapOptions = {
   /** Must be even, otherwise the rotation does not fit the hex grid. */
   readonly height: number;
   readonly seed: number;
+  /** "lakes": some water in between; "islands": every player starts on an island. */
+  readonly sea?: "lakes" | "islands";
 };
+
+/** Share of the map that lakes aim for. */
+const LAKES: Patch = { symbol: "~", share: 0.2, radius: 3 };
 
 type Cell = readonly [number, number];
 
@@ -46,7 +51,7 @@ export function generateScenario(
     throw new RuleError(`Random maps need at least ${MIN_MAP_WIDTH} columns, ${MIN_MAP_HEIGHT} rows and an even number of rows`);
   }
   const [red, blue] = players;
-  if (players.length > 2 && players.length <= MAX_PLAYERS) return generateHomes(options, players, PATCHES, TILES_PER_EXTRA_RESOURCE);
+  if ((players.length > 2 || options.sea === "islands") && players.length >= 2 && players.length <= MAX_PLAYERS) return generateHomes(options, players, PATCHES, TILES_PER_EXTRA_RESOURCE);
   if (!red || !blue || players.length !== 2) throw new RuleError(`Random maps need two to ${MAX_PLAYERS} players`);
 
   let rng = seed >>> 0;
@@ -73,7 +78,7 @@ export function generateScenario(
   };
   const symbolAt = ([col, row]: Cell) => grid[row]![col]!;
 
-  for (const { symbol, share, radius } of PATCHES) {
+  for (const { symbol, share, radius } of options.sea === "lakes" ? [LAKES, ...PATCHES] : PATCHES) {
     let left = Math.round((width * height * share) / 2);
     while (left > 0) {
       const center = hexOf([between(0, width - 1), between(0, height / 2 - 1)]);
@@ -113,7 +118,7 @@ export function generateScenario(
   // Deposits: the strategic resources right beside the first cities (always usable), a luxury, one contested oil field, extras.
   const resources: { at: Cell; id: string }[] = [];
   const free = (cell: Cell) =>
-    symbolAt(cell) !== "C" && !resources.some((r) => distance(r.at, cell) === 0) && distance(cell, mirror(cell)) > 0;
+    symbolAt(cell) !== "C" && symbolAt(cell) !== "~" && !resources.some((r) => distance(r.at, cell) === 0) && distance(cell, mirror(cell)) > 0;
   const cells = grid.flatMap((line, row) => line.map((_, col): Cell => [col, row]));
   const deposit = (id: string, where: (cell: Cell) => boolean) => {
     const options = cells.filter((c) => free(c) && where(c));
@@ -163,9 +168,9 @@ export function generateScenario(
       cities: [
         { id: "c1", name: "Redhold", ownerId: red.id, at: capital, capital: true },
         { id: "c2", name: "Westford", ownerId: red.id, at: second },
-        // Moving second is made up for by a small head start in production.
+
         { id: "c3", name: "Bluecrest", ownerId: blue.id, at: mirror(capital), capital: true },
-        { id: "c4", name: "Eastmere", ownerId: blue.id, at: mirror(second), producing: "infantry" },
+        { id: "c4", name: "Eastmere", ownerId: blue.id, at: mirror(second) },
       ],
       fortifications: [
         { at: capital, level: 1 },

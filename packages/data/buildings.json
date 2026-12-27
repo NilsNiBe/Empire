@@ -5,6 +5,8 @@
     { "id": "barracks", "name": "Barracks", "cost": 12, "upkeep": 1, "effects": [{ "kind": "experience", "amount": 2 }] },
     { "id": "walls", "name": "City Walls", "cost": 12, "upkeep": 0, "requires": "engineering", "lostOnCapture": true, "effects": [{ "kind": "defense", "amount": 25 }] },
     { "id": "market", "name": "Market", "cost": 16, "upkeep": 0, "requires": "banking", "effects": [{ "kind": "income", "amount": 1, "perCitizens": 2 }] },
+    { "id": "harbor", "name": "Harbor", "cost": 14, "upkeep": 0, "requires": "seafaring", "coastal": true, "effects": [{ "kind": "food", "amount": 1 }, { "kind": "income", "amount": 1 }] },
+    { "id": "airfield", "name": "Airfield", "cost": 16, "upkeep": 1, "requires": "aviation", "effects": [] },
     { "id": "factory", "name": "Factory", "cost": 24, "upkeep": 1, "requires": "industrialization", "effects": [{ "kind": "production", "amount": 1, "perCitizens": 2 }] },
     { "id": "theater", "name": "Theater", "cost": 18, "upkeep": 1, "requires": "administration", "effects": [{ "kind": "stability", "amount": 10 }, { "kind": "culture", "amount": 2 }] }
   ]

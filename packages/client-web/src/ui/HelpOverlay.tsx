@@ -11,7 +11,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ["Wheel / drag", "Zoom and pan the map"],
   ["Touch screen", "Tap to select; tap a marked hex twice to move or attack; hold for the right click; two fingers zoom"],
   ["N", "Next unit waiting for orders"],
-  ["Space", "Skip the selected units this turn and go to the next one"],
+  ["Space bar", "Skip the selected units this turn and go to the next one"],
   ["T", "Technology tree"],
   ["Enter", "End the turn"],
   ["Esc", "Clear the selection"],
@@ -72,6 +72,12 @@ export function HelpOverlay({ rules, onClose }: Props) {
           add or take away percentages. The larger the attacker's share of both together, the more damage: at most{" "}
           {rules.combat.damageScale}, plus or minus 1 by the dice. A surviving target strikes back the same way. Point at an enemy with
           a unit selected to see the calculation, or click "How?" beside a message afterwards.
+        </p>
+        <h3>Sea and air</h3>
+        <p>
+          With Seafaring land units can cross water, slowly and almost defenseless. Harbors in cities on the coast build ships; artillery and
+          aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters
+          near the target can hit them. Ships and aircraft cannot take cities.
         </p>
         <h3>Railways</h3>
         <p>

@@ -9,7 +9,7 @@ describe("unit data", () => {
 
   it("matches the space costs from design doc 3.3", () => {
     const space = Object.fromEntries(unitRules.unitTypes.map((t) => [t.id, t.spaceCost]));
-    expect(space).toEqual({ infantry: 2, pioneers: 2, cavalry: 3, artillery: 4, tank: 4, heavy_tank: 6, settlers: 2, grenadiers: 2, hussars: 3, anti_tank: 3, mechanized_infantry: 3, rangers: 2, guards: 2, lancers: 3, yeomen: 2 });
+    expect(space).toEqual({ infantry: 2, pioneers: 2, cavalry: 3, artillery: 4, tank: 4, heavy_tank: 6, settlers: 2, grenadiers: 2, hussars: 3, anti_tank: 3, mechanized_infantry: 3, rangers: 2, guards: 2, lancers: 3, yeomen: 2, destroyer: 4, battleship: 6, fighter: 2, bomber: 3 });
     expect(unitRules.hexCapacity).toBe(12);
   });
 });

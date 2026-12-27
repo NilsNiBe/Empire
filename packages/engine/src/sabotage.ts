@@ -2,6 +2,7 @@ import { cityAt } from "./cities";
 import { hexKey, hexNeighbors, type Hex } from "./hex";
 import { edgeKey } from "./map";
 import { atWar } from "./diplomacy";
+import { unitDomain } from "./domain";
 import { isIntact, railNetwork } from "./rail";
 import type { GameRules, GameState } from "./state";
 import { getUnitType } from "./units";
@@ -49,7 +50,7 @@ export function checkSabotage(state: GameState, rules: GameRules, unitId: string
   const unit = state.units[unitId];
   if (!unit) return { ok: false, reason: "unknown-unit" };
   if (unit.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-unit" };
-  if (getUnitType(rules.units, unit.typeId).attack <= 0) return { ok: false, reason: "cannot-sabotage" };
+  if (getUnitType(rules.units, unit.typeId).attack <= 0 || unitDomain(rules, unit) !== "land") return { ok: false, reason: "cannot-sabotage" };
   if (intactEdgesAt(state, unit.hex).length === 0) return { ok: false, reason: "no-track" };
   if (cityAt(state, unit.hex)) return { ok: false, reason: "track-in-city" };
   const partners = state.players.filter((p) => p.id !== unit.ownerId && !atWar(state, p.id, unit.ownerId));

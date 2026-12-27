@@ -18,6 +18,7 @@ export type EffectKind =
   | "cityResearch"
   | "cityFood"
   | "stability"
+  | "embark"
   | "adminStep"
   | "sight"
   | "healing";

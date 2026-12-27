@@ -1,6 +1,8 @@
 import { CITY_TERRAIN_ID, type City } from "./cities";
 import { atWar } from "./diplomacy";
-import { hexDistance, type Hex } from "./hex";
+import { distanceField } from "./distance";
+import { isWater, unitDomain } from "./domain";
+import { hexDistance, hexKey, type Hex } from "./hex";
 import { rememberedUnits, UNKNOWN_TERRAIN_ID } from "./knowledge";
 import { getTile } from "./map";
 import { unitsAt, type GameRules, type GameState } from "./state";
@@ -22,8 +24,24 @@ export function ownCities(state: GameState, playerId: string): City[] {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/** Fighting land units; ships and aircraft do not hold a city. */
 export function militaryAt(state: GameState, rules: GameRules, h: Hex, playerId: string): Unit[] {
-  return unitsAt(state, h).filter((u) => u.ownerId === playerId && getUnitType(rules.units, u.typeId).attack > 0);
+  return unitsAt(state, h).filter(
+    (u) => u.ownerId === playerId && getUnitType(rules.units, u.typeId).attack > 0 && unitDomain(rules, u) === "land",
+  );
+}
+
+/** Whether a land unit could walk from one hex to the other. */
+export function joinedByLand(state: GameState, rules: GameRules, a: Hex, b: Hex): boolean {
+  return distanceField(state, rules, a, "land").has(hexKey(b));
+}
+
+/** Whether the player has to cross the sea: no enemy city known, or none to be reached by land. */
+export function needsSea(state: GameState, rules: GameRules, playerId: string): boolean {
+  if (!state.map.tiles.some((t) => t.terrainId === "sea")) return false;
+  const home = ownCities(state, playerId);
+  const enemies = Object.values(state.cities).filter((c) => atWar(state, c.ownerId, playerId));
+  return home.length > 0 && !enemies.some((e) => home.some((c) => joinedByLand(state, rules, c.hex, e.hex)));
 }
 
 /** Units of players at war with `playerId` within `distance` of `h`, those seen lately included. */
@@ -66,7 +84,7 @@ export function strength(state: GameState, rules: GameRules, playerId: string): 
 export function isCitySite(state: GameState, rules: GameRules, h: Hex, playerId: string): boolean {
   const tile = getTile(state.map, h);
   if (!tile || tile.terrainId === CITY_TERRAIN_ID || tile.terrainId === UNKNOWN_TERRAIN_ID) return false;
-  if (unitsAt(state, h).some((u) => u.ownerId !== playerId)) return false;
+  if (isWater(state, rules, h) || unitsAt(state, h).some((u) => u.ownerId !== playerId)) return false;
   if (enemyWithin(state, h, playerId, SITE_DANGER_RANGE)) return false;
   const owner = landOwner(state, rules, h);
   if (owner !== null && owner !== playerId) return false;

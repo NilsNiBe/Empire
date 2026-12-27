@@ -54,9 +54,12 @@ describe("treasury and administration (design doc 10.1)", () => {
   });
 
   it("adds the net income at the start of the player's turn", () => {
+    // Nobody collects anything before the very first turn, so moving second is no advantage.
     const blue = play(start, [{ type: "endTurn" }]);
-    expect(treasury(blue, "p2")).toBe(20 + playerBudget(start, rules, "p2").net);
-    expect(treasury(blue, "p1")).toBe(20);
+    expect([treasury(blue, "p1"), treasury(blue, "p2")]).toEqual([20, 20]);
+    const red = play(blue, [{ type: "endTurn" }]);
+    expect(treasury(red, "p1")).toBe(20 + playerBudget(start, rules, "p1").net);
+    expect(treasury(red, "p2")).toBe(20);
   });
 
   it("buys the rest of a unit, which appears at the start of the next turn", () => {

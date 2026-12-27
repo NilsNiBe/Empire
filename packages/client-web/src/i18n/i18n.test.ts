@@ -69,7 +69,7 @@ describe("German dictionary", () => {
   });
 
   it("uses only parts in its translations that the English text has", () => {
-    const parts = (s: string) => new Set(s.match(/\{\d+#?\}/g) ?? []);
+    const parts = (s: string) => new Set((s.match(/\{\d+/g) ?? []));
     const wrong = [...DE].filter(([en, de]) => [...parts(de)].some((p) => !parts(en).has(p)));
     expect(wrong).toEqual([]);
   });
@@ -81,6 +81,9 @@ describe("German dictionary", () => {
     );
     expect(localize("+1 production per city, +1 gold per city; own unit: Hussars")).toBe("+1 Produktion pro Stadt, +1 Gold pro Stadt; eigene Einheit: Husaren");
     expect(localize("+1 research per 2 citizens, costs 1 gold per turn")).toBe("+1 Forschung je 2 Einwohner, kostet 1 Gold pro Runde");
+    expect(localize("fires over 2 hexes; only at sea and in own harbors; needs Oil and Iron; weak against aircraft −50%")).toBe(
+      "feuert über 2 Felder; nur auf See und in eigenen Häfen; braucht Öl und Eisen; schwach gegen Flugzeuge −50 %",
+    );
     expect(localize("Attack 6 · Defense 6 · Moves 3")).toBe("Angriff 6 · Verteidigung 6 · Bewegung 3");
   });
 });

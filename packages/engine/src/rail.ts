@@ -1,3 +1,4 @@
+import { domainOf } from "./domain";
 import { effectTotal } from "./effects";
 import { withoutGuard } from "./fortification";
 import { hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
@@ -18,7 +19,7 @@ import { getUnitType } from "./units";
 
 export type RailRejection =
   | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "not-on-rail" | "moved-this-turn" | "same-hex" }
-  | { readonly ok: false; readonly reason: "rail-unreachable" | "rail-not-yours" }
+  | { readonly ok: false; readonly reason: "rail-unreachable" | "rail-not-yours" | "cannot-use-rail" }
   | { readonly ok: false; readonly reason: "rail-capacity"; readonly needed: number; readonly left: number }
   | { readonly ok: false; readonly reason: "enemy-occupied"; readonly occupantOwnerId: string }
   | { readonly ok: false; readonly reason: "no-space"; readonly needed: number; readonly free: number }
@@ -98,6 +99,7 @@ export function checkRailMove(state: GameState, rules: GameRules, unitId: string
   if (unit.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-unit" };
   if (!hasRail(state, unit.hex)) return { ok: false, reason: "not-on-rail" };
   const type = getUnitType(rules.units, unit.typeId);
+  if (domainOf(type) !== "land") return { ok: false, reason: "cannot-use-rail" };
   if (unit.movesLeft < type.movementPoints) return { ok: false, reason: "moved-this-turn" };
   if (hexKey(unit.hex) === hexKey(to)) return { ok: false, reason: "same-hex" };
   if (isPeaceCity(state, unit.ownerId, to)) return { ok: false, reason: "at-peace" };

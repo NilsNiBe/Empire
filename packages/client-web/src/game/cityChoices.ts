@@ -2,7 +2,11 @@ import {
   availableBuildings,
   availableWonders,
   canBuildUnit,
+  domainOf,
+  fitsPlace,
+  getBuilding,
   getTechnology,
+  isCoastal,
   isUnitForCivilization,
   missingResources,
   requiredTech,
@@ -35,10 +39,12 @@ export type CityChoice = {
 export function cityChoices(state: GameState, rules: GameRules, city: City): CityChoice[] {
   const turnsFor = (id: string) => turnsToComplete(state, rules, { ...city, producing: id });
   const units = rules.units.unitTypes
-    .filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo))
+    .filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo) && (domainOf(t) !== "sea" || isCoastal(state, rules, city.hex)))
     .map((type): CityChoice => {
       const tech = canBuildUnit(state, rules, city.ownerId, type.id) ? null : requiredTech(rules, type.id);
       const missing = missingResources(state, rules, city.ownerId, type.id).map(resourceName);
+      const base = type.needsBuilding && !city.buildings.includes(type.needsBuilding) ? getBuilding(rules, type.needsBuilding) : undefined;
+      if (base) missing.unshift(base.name);
       const attack = type.rangedAttack ? `${type.rangedAttack} at range ${type.range}` : `${type.attack}`;
       return {
         id: type.id,
@@ -52,7 +58,7 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
     });
   const possible = new Set(availableBuildings(state, rules, city).map((b) => b.id));
   const buildings = rules.buildings.buildings
-    .filter((b) => !city.buildings.includes(b.id))
+    .filter((b) => !city.buildings.includes(b.id) && fitsPlace(state, rules, city, b))
     .map((b): CityChoice => {
       const tech = possible.has(b.id) ? undefined : getTechnology(rules, b.requires ?? "");
       return {

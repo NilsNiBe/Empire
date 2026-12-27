@@ -1,6 +1,7 @@
 import {
   brokenEdgesAt,
   cityAt,
+  domainOf,
   edgeKey,
   railNetwork,
   fortificationLevel,
@@ -57,7 +58,7 @@ export function TileInfo({ state, rules, playerColors, hex, detailed = false }: 
   const hasTrack = hexNeighbors(hex).some((n) => state.map.railEdges[edgeKey(hex, n)]);
   const railOwner = state.players.find((p) => railNetwork(state, p.id).has(hexKey(hex)));
   const type = rules.terrain.terrains.find((t) => t.id === tile.terrainId);
-  const tooSlow = rules.units.unitTypes.filter((t) => t.movementPoints < (type?.moveCost ?? 0)).map((t) => t.name);
+  const tooSlow = rules.units.unitTypes.filter((t) => !type?.water && domainOf(t) === "land" && t.movementPoints < (type?.moveCost ?? 0)).map((t) => t.name);
   const neededFor = rules.units.unitTypes.filter((t) => resourceId && t.requiresResources?.includes(resourceId)).map((t) => t.name);
   const land = territory(state, rules).get(hexKey(hex));
   const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? id;
@@ -88,7 +89,10 @@ export function TileInfo({ state, rules, playerColors, hex, detailed = false }: 
           </>
         )}
         <dt>Movement cost</dt>
-        <dd>{terrain?.moveCost}</dd>
+        <dd>
+          {terrain?.moveCost}
+          {type?.water && <span className="muted"> (ships; land units need Seafaring and {rules.terrain.embarkedMoveCost} per hex)</span>}
+        </dd>
         <dt>Defense bonus</dt>
         <dd>+{terrain?.defenseBonusPercent}%</dd>
         {detailed && tooSlow.length > 0 && (

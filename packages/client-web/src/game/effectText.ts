@@ -10,6 +10,7 @@ const EFFECT_TEXT: Readonly<Record<string, (amount: number) => string>> = {
   cityFood: (n) => `${signed(n)} food per city`,
   cityResearch: (n) => `${signed(n)} research per city`,
   stability: (n) => `${signed(n)} stability in every city`,
+  embark: () => "land units can cross the sea",
   adminStep: (n) => `${signed(n)} hexes administration range`,
   sight: (n) => `${signed(n)} sight for all units`,
   healing: (n) => `${signed(n)} HP healing per round`,
@@ -35,6 +36,8 @@ export function describeBuilding(building: Building): string {
   const effects = building.effects.map(
     (e) => (BUILDING_EFFECT_TEXT[e.kind]?.(e.amount) ?? `${e.kind} ${e.amount}`) + (e.perCitizens ? ` per ${e.perCitizens} citizens` : ""),
   );
+  const users: Readonly<Record<string, string>> = { harbor: "base for ships", airfield: "base for aircraft" };
+  if (users[building.id]) effects.unshift(users[building.id]!);
   return [...effects, ...(building.upkeep > 0 ? [`costs ${building.upkeep} gold per turn`] : [])].join(", ");
 }
 

@@ -1,4 +1,5 @@
-import { buildingBonus, buildingsAfterCapture, getBuilding, type BuildingBuiltEvent } from "./buildings";
+import { buildingBonus, buildingsAfterCapture, fitsPlace, getBuilding, type BuildingBuiltEvent } from "./buildings";
+import { isWater } from "./domain";
 import { effectTotal } from "./effects";
 import { levelFor } from "./experience";
 import { hexDistance, hexEquals, hexKey, hexToOffset, type Hex } from "./hex";
@@ -231,7 +232,7 @@ export function captureCity(
 export type FoundCityRejection =
   | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-found" | "invalid-name" }
   | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number }
-  | { readonly ok: false; readonly reason: "already-city" }
+  | { readonly ok: false; readonly reason: "already-city" | "on-water" }
   | { readonly ok: false; readonly reason: "foreign-land"; readonly ownerId: string }
   | { readonly ok: false; readonly reason: "too-close-to-city"; readonly cityId: string; readonly minDistance: number };
 
@@ -243,6 +244,7 @@ export function checkFoundCity(state: GameState, rules: GameRules, unitId: strin
   if (!getUnitType(rules.units, unit.typeId).foundsCity) return { ok: false, reason: "cannot-found" };
   if (unit.movesLeft < 1) return { ok: false, reason: "not-enough-moves", needed: 1, movesLeft: unit.movesLeft };
   if (cityAt(state, unit.hex)) return { ok: false, reason: "already-city" };
+  if (isWater(state, rules, unit.hex)) return { ok: false, reason: "on-water" };
   const minDistance = rules.cities.minCityDistance;
   const near = Object.values(state.cities).find((c) => hexDistance(c.hex, unit.hex) < minDistance);
   if (near) return { ok: false, reason: "too-close-to-city", cityId: near.id, minDistance };
@@ -350,7 +352,8 @@ export type ProductionRejection =
   | { readonly ok: false; readonly reason: "tech-missing"; readonly unitTypeId: string; readonly techId: string }
   | { readonly ok: false; readonly reason: "resource-missing"; readonly unitTypeId: string; readonly missing: readonly string[] }
   | { readonly ok: false; readonly reason: "wonder-built"; readonly wonderId: string }
-  | { readonly ok: false; readonly reason: "building-exists"; readonly buildingId: string };
+  | { readonly ok: false; readonly reason: "building-exists" | "building-missing"; readonly buildingId: string }
+  | { readonly ok: false; readonly reason: "not-coastal" };
 
 export function checkSetProduction(
   state: GameState,
@@ -375,6 +378,7 @@ export function checkSetProduction(
     if (building.requires && !knowsTech(state, city.ownerId, building.requires)) {
       return { ok: false, reason: "tech-missing", unitTypeId: building.id, techId: building.requires };
     }
+    if (!fitsPlace(state, rules, city, building)) return { ok: false, reason: "not-coastal" };
     return null;
   }
   if (unitTypeId !== null && !rules.units.unitTypes.some((t) => t.id === unitTypeId)) {
@@ -385,6 +389,8 @@ export function checkSetProduction(
     if (!tech) return { ok: false, reason: "unknown-unit-type", unitTypeId };
     return { ok: false, reason: "tech-missing", unitTypeId, techId: tech.id };
   }
+  const base = unitTypeId === null ? undefined : getUnitType(rules.units, unitTypeId).needsBuilding;
+  if (base && !city.buildings.includes(base)) return { ok: false, reason: "building-missing", buildingId: base };
   const missing = unitTypeId === null ? [] : missingResources(state, rules, city.ownerId, unitTypeId);
   if (missing.length > 0) return { ok: false, reason: "resource-missing", unitTypeId: unitTypeId!, missing };
   return null;

@@ -23,11 +23,13 @@ export function parseDictionary(lines: string): Dictionary {
   );
 }
 
-type Pattern = { readonly regex: RegExp; readonly order: readonly number[]; readonly target: string };
+type Pattern = { readonly regex: RegExp; readonly order: readonly number[]; readonly target: string; readonly weak: boolean };
 
 const PART = /\{(\d+)(#?)\}/g;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const literalLength = (key: string) => key.replace(PART, "").length;
+/** Patterns with no more fixed text than this say little about what they match. */
+const WEAK_LENGTH = 5;
 /** Texts without a pattern of their own are translated piece by piece. */
 const SEPARATORS = /(, | \+ | · |; |: | \(|\)|\. | – )/;
 
@@ -42,7 +44,7 @@ export function createTranslator(dictionary: Dictionary): (text: string) => stri
     .filter(([key]) => /\{\d+#?\}/.test(key))
     // The pattern with the most fixed text is the most specific one.
     .sort(([a], [b]) => literalLength(b) - literalLength(a))
-    .map(([key, target]) => ({ regex: toRegex(key), order: [...key.matchAll(PART)].map((m) => Number(m[1])), target }));
+    .map(([key, target]) => ({ regex: toRegex(key), order: [...key.matchAll(PART)].map((m) => Number(m[1])), target, weak: literalLength(key) <= WEAK_LENGTH }));
   const cache = new Map<string, string>();
 
   const translate = (text: string): string => {
@@ -59,7 +61,9 @@ export function createTranslator(dictionary: Dictionary): (text: string) => stri
   const lookUp = (text: string): string => {
     const exact = dictionary.get(text);
     if (exact !== undefined) return exact;
-    for (const { regex, order, target } of patterns) {
+    for (const { regex, order, target, weak } of patterns) {
+      // "{0} and {1}" fits almost everything: take lists apart before trying such patterns.
+      if (weak && text.includes("; ")) return text.split("; ").map(translate).join("; ");
       const match = regex.exec(text);
       if (!match) continue;
       const parts = new Map(order.map((n, i) => [n, translate(match[i + 1]!)]));

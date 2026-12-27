@@ -7,8 +7,10 @@
     { "id": "desert", "name": "Desert", "symbol": "d", "moveCost": 2, "defenseBonusPercent": 0, "color": "#d9c58a", "productionYield": 0 },
     { "id": "swamp", "name": "Swamp", "symbol": "s", "moveCost": 3, "defenseBonusPercent": 15, "color": "#5f7f6a", "productionYield": 0, "foodYield": 1 },
     { "id": "city", "name": "City", "symbol": "C", "moveCost": 1, "defenseBonusPercent": 20, "color": "#c0c4c8", "productionYield": 0 },
+    { "id": "sea", "name": "Sea", "symbol": "~", "moveCost": 1, "defenseBonusPercent": 0, "color": "#2f6690", "productionYield": 0, "foodYield": 1, "water": true },
     { "id": "unknown", "name": "Unexplored", "symbol": "?", "moveCost": 1, "defenseBonusPercent": 0, "color": "#171b20", "productionYield": 0 }
   ],
   "riverCrossingExtraCost": 1,
+  "embarkedMoveCost": 2,
   "railCapacityPerTurn": 12
 }

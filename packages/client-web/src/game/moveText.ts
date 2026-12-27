@@ -114,6 +114,24 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "The city is not building anything that could be bought.";
     case "foreign-land":
       return "This land belongs to another player. Found cities on free land or inside your own borders.";
+    case "needs-base":
+      return rejection.buildingId === "airfield"
+        ? "Aircraft can only land in own cities with an airfield."
+        : "Ships can only enter own cities with a harbor.";
+    case "building-missing":
+      return "The city lacks the building for this.";
+    case "not-coastal":
+      return "The city does not lie on the sea.";
+    case "on-water":
+      return "Not possible on the water.";
+    case "at-sea":
+      return "Land units cannot fight while they are at sea.";
+    case "target-at-sea":
+      return "The target is at sea: only ships, artillery and aircraft reach it.";
+    case "target-on-land":
+      return "The target is on land: only ships with long-range guns reach it.";
+    case "cannot-use-rail":
+      return "Ships and aircraft do not travel by rail.";
     case "city-too-small":
       return `The city needs ${rejection.needed} citizens for this: one leaves with the settlers.`;
     case "already-seat":

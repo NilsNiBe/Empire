@@ -136,7 +136,11 @@ export function BattleView({ report, rules, colors }: Common) {
       {counter ? (
         <BlowView
           blow={counter}
-          title={`2. ${name(counter.striker)} strikes back${strike.rolled === null ? `, with ${counter.striker.currentHp} HP left in the likeliest case` : ` with ${counter.striker.currentHp} HP left`}`}
+          title={
+            counter.striker.id !== strike.target.id
+              ? `2. ${name(counter.striker)} intercepts`
+              : `2. ${name(counter.striker)} strikes back${strike.rolled === null ? `, with ${counter.striker.currentHp} HP left in the likeliest case` : ` with ${counter.striker.currentHp} HP left`}`
+          }
           report={report}
           rules={rules}
           colors={colors}

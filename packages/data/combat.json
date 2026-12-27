@@ -13,6 +13,7 @@
     { "delta": 1, "chancePercent": 20 }
   ],
   "minMovesToAttack": 1,
+  "embarkedDefensePercent": -50,
   "fortificationLevelsPercent": [0, 15, 30, 45],
   "holdPositionPercent": 20,
   "classModifiersPercent": {
@@ -20,6 +21,8 @@
     "mounted": { "armor": 60, "artillery": 125 },
     "artillery": { "infantry": 120, "armor": 75 },
     "armor": { "infantry": 110, "artillery": 120, "antitank": 80 },
-    "antitank": { "armor": 160 }
+    "antitank": { "armor": 160 },
+    "naval": { "air": 50 },
+    "air": { "armor": 85, "antitank": 120, "artillery": 120 }
   }
 }

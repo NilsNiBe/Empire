@@ -6,6 +6,7 @@ import {
   militaryAt,
   minBy,
   needsGarrison,
+  needsSea,
   ownCities,
   SETTLE_RANGE,
   strength,
@@ -15,6 +16,7 @@ import { availableBuildings, buildingYield, type Building } from "./buildings";
 import { cityProduction, productionKind, turnsToComplete, type City } from "./cities";
 import { availableWonders } from "./civics";
 import { atWar } from "./diplomacy";
+import { domainOf, unitDomain } from "./domain";
 import { buyCost, checkBuy, treasury } from "./economy";
 import { fortificationLevel, maxFortificationLevel } from "./fortification";
 import { hexDistance } from "./hex";
@@ -43,6 +45,10 @@ const MAX_BUILDING_TURNS = 8;
 const MIN_BUILDING_VALUE = 0.15;
 /** Enemy cities this close make walls worthwhile. */
 const WALLS_RANGE = 7;
+/** Aircraft and ships, each at most this share of the land army. */
+const SPECIAL_SHARE = 0.25;
+/** Benefit the AI sees in a first airfield or harbor, in the unit of buildingValue. */
+const BASE_VALUE = 5;
 /** Gold kept back for emergencies. */
 export const GOLD_RESERVE = 10;
 /** The AI does not buy units beyond this share of its supply. */
@@ -91,9 +97,13 @@ export function chooseProduction(
 ): { readonly id: string } {
   const me = city.ownerId;
   const buildable = rules.units.unitTypes.filter(
-    (t) => canBuildUnit(state, rules, me, t.id) && missingResources(truth, rules, me, t.id).length === 0,
+    (t) =>
+      canBuildUnit(state, rules, me, t.id) &&
+      missingResources(truth, rules, me, t.id).length === 0 &&
+      (!t.needsBuilding || city.buildings.includes(t.needsBuilding)),
   );
-  const military = buildable.filter((t) => t.attack > 0 && !t.canFortify);
+  const fighting = buildable.filter((t) => t.attack > 0 && !t.canFortify);
+  const military = fighting.filter((t) => domainOf(t) === "land");
   const fastest = minBy(military, (t) => t.productionCost)!;
   if (needsGarrison(state, rules, city) && militaryAt(state, rules, city.hex, me).length === 0) return fastest;
 
@@ -135,7 +145,15 @@ export function chooseProduction(
     if (best && buildingValue(state, rules, city, best) >= MIN_BUILDING_VALUE) return best;
   }
 
-  const inTime = military.filter((t) => {
+  // Some aircraft and, where the enemy lives overseas, some ships beside the army.
+  const armySize = ownUnits.filter((u) => unitDomain(rules, u) === "land").length;
+  const special = fighting.filter((t) => {
+    const domain = domainOf(t);
+    if (domain === "land") return false;
+    const count = ownUnits.filter((u) => unitDomain(rules, u) === domain).length + others.filter((c) => c.producing === t.id).length;
+    return count < armySize * SPECIAL_SHARE && (domain === "air" || needsSea(state, rules, me));
+  });
+  const inTime = [...military, ...special].filter((t) => {
     const turns = turnsToComplete(state, rules, { ...city, producing: t.id, progress: 0 }) ?? Infinity;
     return turns <= MAX_BUILD_TURNS;
   });
@@ -158,9 +176,17 @@ function buildingValue(state: GameState, rules: GameRules, city: City, building:
     (unstable ? 0.5 : 0.05) * yields("stability") +
     0.5 * yields("culture") +
     (threatened ? 0.12 : 0) * yields("defense") +
+    baseValue(state, rules, city, building) +
     1.2 * yields("experience") -
     1.5 * building.upkeep;
   return benefit / building.cost;
+}
+
+/** One base for ships or aircraft the player can already build is worth having. */
+function baseValue(state: GameState, rules: GameRules, city: City, building: Building): number {
+  const users = rules.units.unitTypes.filter((t) => t.needsBuilding === building.id && canBuildUnit(state, rules, city.ownerId, t.id));
+  if (users.length === 0 || ownCities(state, city.ownerId).some((c) => c.buildings.includes(building.id))) return 0;
+  return users.some((t) => domainOf(t) === "air") || needsSea(state, rules, city.ownerId) ? BASE_VALUE : 0;
 }
 
 /** Value for money of a unit type against the enemy's army, lower the more of its class the player already has. */

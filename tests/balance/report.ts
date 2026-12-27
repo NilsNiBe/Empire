@@ -31,8 +31,8 @@ const OUT_DIR = join(import.meta.dirname, "../../node_modules/.cache/balance");
 
 const def = (scenario: unknown, map: unknown) => ({ scenario: scenario as ScenarioDefinition, map: map as MapDefinition });
 const { players } = twinRiversScenario as unknown as ScenarioDefinition;
-const random = (width: number, height: number, seed: number, sides = players, label = `random-${width}x${height}`) => ({
-  ...generateScenario({ width, height, seed }, sides),
+const random = (width: number, height: number, seed: number, sides = players, label = `random-${width}x${height}`, sea?: "lakes" | "islands") => ({
+  ...generateScenario({ width, height, seed, ...(sea ? { sea } : {}) }, sides),
   seed,
   label,
 });
@@ -49,6 +49,8 @@ const ALL_GAMES = [
   ...range(1, 24).map((seed) => random(24, 16, seed)),
   ...range(1, 10).map((seed) => random(30, 18, seed)),
   ...DUELS.flatMap((duel, i) => range(1, ONLY ? 5 : 2).map((n) => random(18, 12, 100 * n + i, sidesOf(duel), "civilizations"))),
+  ...range(1, 12).map((seed) => random(24, 16, seed, players, "lakes", "lakes")),
+  ...range(1, 12).map((seed) => random(24, 16, seed, players, "islands", "islands")),
   ...range(1, 8).map((seed) => random(30, 18, seed, sidesOf(range(0, 3).map((i) => CIVILIZATIONS[(seed + i) % CIVILIZATIONS.length]!)), "four-players")),
 ];
 const GAMES = ALL_GAMES.filter((g) => !ONLY || g.label === ONLY);

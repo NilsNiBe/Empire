@@ -31,6 +31,12 @@ export type UnitType = {
   readonly canBuildDepot?: boolean;
   /** Pioneers: can repair torn-up railways. */
   readonly canRepairRail?: boolean;
+  /** "land" (when missing), "sea" or "air" (domain.ts). */
+  readonly domain?: string;
+  /** Building a city needs to produce the unit and to be its base. */
+  readonly needsBuilding?: string;
+  /** Fighters: strike at enemy aircraft that attack within their range. */
+  readonly intercepts?: boolean;
   /** Citizens the city gives up when the unit is finished (settlers); the last citizen always stays. */
   readonly populationCost?: number;
   /** Settlers: can found a city and is used up doing so. */

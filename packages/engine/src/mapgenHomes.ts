@@ -14,12 +14,17 @@ import { RuleError } from "./units";
 export type Patch = { readonly symbol: string; readonly share: number; readonly radius: number };
 type Cell = readonly [number, number];
 
+/** Share of an island map covered by land besides the homes. */
+const ISLANDS: Patch = { symbol: ".", share: 0.3, radius: 3 };
+const LAKES: Patch = { symbol: "~", share: 0.15, radius: 3 };
+
 /** Homes are this far from the edge of the map, so none of them is cut off. */
 const MARGIN = 3;
 const HOME_RADIUS = 3;
 const CITY_DISTANCE = 4;
 /** Smallest maps for three and for four players on which the homes do not overlap. */
 const MIN_SIZE: Readonly<Record<number, { readonly width: number; readonly height: number }>> = {
+  2: { width: 24, height: 16 },
   3: { width: 24, height: 16 },
   4: { width: 30, height: 18 },
 };
@@ -34,7 +39,7 @@ function turn(h: Hex, times: number): Hex {
 const add = (a: Hex, b: Hex): Hex => ({ q: a.q + b.q, r: a.r + b.r });
 
 export function generateHomes(
-  { width, height, seed }: { readonly width: number; readonly height: number; readonly seed: number },
+  { width, height, seed, sea }: { readonly width: number; readonly height: number; readonly seed: number; readonly sea?: "lakes" | "islands" },
   players: ScenarioDefinition["players"],
   patches: readonly Patch[],
   tilesPerResource: number,
@@ -57,18 +62,25 @@ export function generateHomes(
     return [col, row];
   };
   const inside = ([col, row]: Cell) => col >= 0 && col < width && row >= 0 && row < height;
-  const grid = Array.from({ length: height }, () => Array.from({ length: width }, () => "."));
+  const grid: string[][] = Array.from({ length: height }, () => Array.from({ length: width }, () => (sea === "islands" ? "~" : ".")));
   const paint = (h: Hex, symbol: string) => {
     const [col, row] = cellOf(h);
     if (inside([col, row])) grid[row]![col] = symbol;
   };
 
-  for (const { symbol, share, radius } of patches) {
-    let left = Math.round(width * height * share);
-    while (left > 0) {
+  const onLand = (h: Hex) => {
+    const [col, row] = cellOf(h);
+    return inside([col, row]) && grid[row]![col] !== "~";
+  };
+  const water = sea === "islands" ? [ISLANDS] : sea === "lakes" ? [LAKES] : [];
+  for (const { symbol, share, radius } of [...water, ...patches]) {
+    // Hills and woods only grow on land, so there are fewer of them on islands.
+    const shapesSea = symbol === "~" || symbol === ".";
+    let left = Math.round(width * height * share * (sea === "islands" && !shapesSea ? 0.4 : 1));
+    for (let tries = 0; left > 0 && tries < 5000; tries++) {
       const center = offsetToHex({ col: between(0, width - 1), row: between(0, height - 1) });
       for (const h of hexesInRange(center, between(0, radius))) {
-        if (left <= 0 || !inside(cellOf(h)) || random() < 0.25) continue;
+        if (left <= 0 || !inside(cellOf(h)) || (!shapesSea && !onLand(h)) || random() < 0.25) continue;
         paint(h, symbol);
         left--;
       }
@@ -106,7 +118,7 @@ export function generateHomes(
     [width - 1 - MARGIN, MARGIN],
     [MARGIN, height - 1 - MARGIN],
   ];
-  const sites = players.length === 3 ? [corners[0]!, corners[2]!, [Math.floor(width / 2), height - 1 - MARGIN] as const] : corners;
+  const sites = players.length === 2 ? corners.slice(0, 2) : players.length === 3 ? [corners[0]!, corners[2]!, [Math.floor(width / 2), height - 1 - MARGIN] as const] : corners;
   // Who starts where is random as well.
   const shift = between(0, sites.length - 1);
   const middle = offsetToHex({ col: Math.floor(width / 2), row: Math.floor(height / 2) });
@@ -127,7 +139,7 @@ export function generateHomes(
     deposits.map(({ id, at }) => ({ at: cellOf(place(at)), id: id === "luxury" ? (i % 2 === 0 ? "wine" : "spices") : id })),
   );
   const settled = (h: Hex) => homes.some(({ capital, place }) => hexDistance(h, capital) <= HOME_RADIUS || hexDistance(h, place(second)) <= 2);
-  const wild = grid.flatMap((line, row) => line.map((_, col) => offsetToHex({ col, row }))).filter((h) => !settled(h));
+  const wild = grid.flatMap((line, row) => line.map((_, col) => offsetToHex({ col, row }))).filter((h) => !settled(h) && onLand(h));
   for (let i = 0; i < Math.floor((width * height) / tilesPerResource) && wild.length > 0; i++) {
     const at = wild.splice(Math.floor(random() * wild.length), 1)[0]!;
     resources.push({ at: cellOf(at), id: pick(["horses", "iron", "oil", "oil", "wine", "spices"]) });
@@ -153,8 +165,8 @@ export function generateHomes(
       seed,
       players,
       cities: homes.flatMap(({ player, capital, place }, i) => {
-        // Moving later is made up for by a small head start in production.
-        const producing = i > 0 ? { producing: "infantry" } : {};
+        // Among several players moving later is made up for by a small head start in production.
+        const producing = i > 0 && players.length > 2 ? { producing: "infantry" } : {};
         return [
           { id: `c${2 * i + 1}`, name: `${player.name} Capital`, ownerId: player.id, at: cellOf(capital), capital: true },
           { id: `c${2 * i + 2}`, name: `${player.name} Outpost`, ownerId: player.id, at: cellOf(place(second)), ...producing },

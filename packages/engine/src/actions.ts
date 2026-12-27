@@ -17,6 +17,8 @@ import {
   checkBombard,
   counterDamage,
   counterKind,
+  interceptDamage,
+  interceptorFor,
   damageRange,
   effectiveAttack,
   effectiveDefense,
@@ -29,6 +31,7 @@ import {
 } from "./combat";
 import { gainExperience, type UnitPromotedEvent } from "./experience";
 import { hexKey, type Hex } from "./hex";
+import { checkBase, moveMode } from "./domain";
 import { recordTurn } from "./history";
 import { learn, seenOnTheWay } from "./knowledge";
 import {
@@ -164,6 +167,8 @@ export type CombatEvent = {
   readonly damageTaken: number | null;
   readonly targetDestroyed: boolean;
   readonly attackerDestroyed: boolean;
+  /** Enemy fighter that dealt damageTaken in an air raid. */
+  readonly interceptorId?: string;
 };
 
 export type ActionRejection =
@@ -378,17 +383,18 @@ function march(state: GameState, rules: GameRules, moves: readonly UnitMove[]): 
   let next = state;
   for (const { unitId, path } of moves) {
     const unit = next.units[unitId]!;
-    const canStop = (h: Hex) => canFit(next, rules, unit.typeId, playerId, h, unitId).ok && !isPeaceCity(state, playerId, h);
+    const mode = moveMode(state, rules, unit);
+    const canStop = (h: Hex) => !checkBase(state, rules, unit, h) && canFit(next, rules, unit.typeId, playerId, h, unitId).ok && !isPeaceCity(state, playerId, h);
     /** Index of the last hex that can be paid for, with the movement left there. */
     let last = 0;
     const left = [unit.movesLeft];
     while (last + 1 < path.length) {
-      const rest = left[last]! - (stepCost(state, rules, path[last]!, path[last + 1]!) ?? Infinity);
+      const rest = left[last]! - (stepCost(state, rules, path[last]!, path[last + 1]!, mode) ?? Infinity);
       if (rest < 0) break;
       left.push(rest);
       last++;
     }
-    const ambush = path.findIndex((h) => unitsAt(state, h).some((u) => u.ownerId !== playerId));
+    const ambush = mode === "air" ? -1 : path.findIndex((h) => unitsAt(state, h).some((u) => u.ownerId !== playerId));
     const ambushed = ambush > 0 && ambush <= last;
     if (ambushed) last = ambush - 1;
     while (last > 0 && !canStop(path[last]!)) last--;
@@ -442,7 +448,9 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
 
   let damageTaken: number | null = null;
   const counterWith = counterKind(rules, attacker, target, kind);
-  if (targetHp > 0 && counterWith !== null) {
+  const fighter = interceptorFor(state, rules, attacker, target);
+  if (fighter) damageTaken = pickOutcome(interceptDamage(state, rules, attacker, fighter), roll());
+  else if (targetHp > 0 && counterWith !== null) {
     damageTaken = pickOutcome(counterDamage(state, rules, attacker, target, targetHp, counterWith), roll());
   }
   const attackerHp = attacker.currentHp - (damageTaken ?? 0);
@@ -459,7 +467,8 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
     units[unit.id] = gained.unit;
     promotions.push(...gained.events);
   };
-  settle({ ...target, currentHp: targetHp }, attackerHp <= 0);
+  settle({ ...target, currentHp: targetHp }, !fighter && attackerHp <= 0);
+  if (fighter) settle(fighter, attackerHp <= 0);
   settle({ ...attacker, currentHp: attackerHp, movesLeft: 0, holding: false }, targetHp <= 0);
 
   const event: CombatEvent = {
@@ -471,6 +480,7 @@ function resolveAttack(state: GameState, rules: GameRules, attacker: Unit, targe
     damageTaken,
     targetDestroyed: targetHp <= 0,
     attackerDestroyed: attackerHp <= 0,
+    ...(fighter ? { interceptorId: fighter.id } : {}),
   };
   return { ok: true, state: { ...state, units, rngState: rng }, events: [event, ...promotions] };
 }
@@ -507,6 +517,8 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
     turn: wrapped ? state.turn + 1 : state.turn,
     railCapacityUsed: 0,
   };
+  // Nobody collects anything before their very first turn; otherwise those who move later would be a turn ahead.
+  if (passed.turn === 1) return { state: passed, events: [] };
   const life = runCityLife(passed, rules, next.id);
   const income = collectIncome(life.state, rules, next.id);
   const projects = runProjects(income.state, rules, next.id);

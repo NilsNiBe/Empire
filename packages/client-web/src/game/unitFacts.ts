@@ -1,7 +1,7 @@
 import type { GameRules, UnitType } from "@empire/engine";
 import { resourceName } from "./moveText";
 
-const CLASS_NAMES: Readonly<Record<string, string>> = { antitank: "anti-tank guns", mounted: "mounted units", civilian: "civilians" };
+const CLASS_NAMES: Readonly<Record<string, string>> = { antitank: "anti-tank guns", mounted: "mounted units", civilian: "civilians", naval: "ships", air: "aircraft" };
 
 /** Target class in words. */
 export function className(id: string): string {
@@ -24,6 +24,9 @@ export function unitMatchups(rules: GameRules, type: UnitType): { readonly stron
 export function unitAbilities(type: UnitType): string[] {
   const abilities: string[] = [];
   if (type.rangedAttack) abilities.push(`fires over ${type.range} hexes`);
+  if (type.domain === "sea") abilities.push("only at sea and in own harbors");
+  if (type.domain === "air") abilities.push("strikes from own airfields, over any terrain");
+  if (type.intercepts) abilities.push(`fights off air raids within ${type.range} hexes`);
   if (type.foundsCity) abilities.push("founds a city");
   if (type.populationCost) abilities.push(`costs the city ${type.populationCost} ${type.populationCost === 1 ? "citizen" : "citizens"}`);
   if (type.canFortify) abilities.push("builds fortifications");

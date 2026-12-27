@@ -18,6 +18,44 @@ Lancers|Lanzenreiter
 Yeomen|Landwehr
 Anti-Tank Guns|Panzerabwehr
 Mechanized Infantry|Panzergrenadiere
+Destroyer|Zerstörer
+Battleship|Schlachtschiff
+Fighter|Jagdflugzeug
+Bomber|Bomber
+Harbor|Hafen
+Airfield|Flugplatz
+Seafaring|Seefahrt
+Aviation|Luftfahrt
+Naval Gunnery|Schiffsartillerie
+Strategic Bombing|Strategische Bomber
+Sea|Meer
+Random, lakes (30×18)|Zufall, Seen (30×18)
+Random, islands (36×22)|Zufall, Inseln (36×22)
+ships|Schiffe
+naval|Schiffe
+aircraft|Flugzeuge
+air|Flugzeuge
+at sea|auf See
+sea|Meer
+land units can cross the sea|Landeinheiten können übers Meer
+base for ships|Basis für Schiffe
+base for aircraft|Basis für Flugzeuge
+only at sea and in own harbors|nur auf See und in eigenen Häfen
+strikes from own airfields, over any terrain|greift von eigenen Flugplätzen an, über jedes Gelände
+fights off air raids within {0} hexes|wehrt Luftangriffe im Umkreis von {0} Feldern ab
+Aircraft can only land in own cities with an airfield.|Flugzeuge können nur in eigenen Städten mit Flugplatz landen.
+Ships can only enter own cities with a harbor.|Schiffe können nur in eigene Städte mit Hafen einlaufen.
+The city lacks the building for this.|Der Stadt fehlt das Gebäude dafür.
+The city does not lie on the sea.|Die Stadt liegt nicht am Meer.
+Not possible on the water.|Auf dem Wasser nicht möglich.
+Land units cannot fight while they are at sea.|Landeinheiten können auf See nicht kämpfen.
+The target is at sea: only ships, artillery and aircraft reach it.|Das Ziel ist auf See: Nur Schiffe, Artillerie und Flugzeuge erreichen es.
+The target is on land: only ships with long-range guns reach it.|Das Ziel ist an Land: Nur Schiffe mit weittragenden Geschützen erreichen es.
+Ships and aircraft do not travel by rail.|Schiffe und Flugzeuge fahren nicht mit der Bahn.
+(ships; land units need Seafaring and {0} per hex)|(Schiffe; Landeinheiten brauchen Seefahrt und {0} je Feld)
+2. {0} intercepts|2. {0} fängt ab
+Sea and air|See und Luft
+With Seafaring land units can cross water, slowly and almost defenseless. Harbors in cities on the coast build ships; artillery and aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters near the target can hit them. Ships and aircraft cannot take cities.|Mit Seefahrt können Landeinheiten Wasser überqueren, langsam und fast wehrlos. Häfen in Küstenstädten bauen Schiffe; auch Artillerie und Flugzeuge erreichen Schiffe. Flugzeuge starten von Flugplätzen, greifen an, ohne sich zu bewegen, und fliegen über alles hinweg; nur feindliche Jagdflugzeuge nahe dem Ziel können sie treffen. Schiffe und Flugzeuge können keine Städte einnehmen.
 Granary|Kornspeicher
 Library|Bibliothek
 Barracks|Kaserne
@@ -193,6 +231,7 @@ science|Wissenschaft
 {0#} bonuses|{0#} Boni
 {0#} fields|{0#} Felder
 ({0}%, {1} more {2} to the next level)|({0} %, noch {1} {2} bis zur nächsten Stufe)
+{0} {1#}%|{0} {1} %
 for comparison|zum Vergleich
 unit has|Einheit
 units have|Einheiten
@@ -481,7 +520,8 @@ Zoom and pan the map|Karte zoomen und verschieben
 Touch screen|Touchscreen
 Tap to select; tap a marked hex twice to move or attack; hold for the right click; two fingers zoom|Tippen wählt aus; zweimal auf ein markiertes Feld tippen bewegt oder greift an; Halten entspricht dem Rechtsklick; zwei Finger zoomen
 Next unit waiting for orders|Nächste Einheit, die auf Befehle wartet
-Space|Leertaste
+Space bar|Leertaste
+Space|Platz
 Skip the selected units this turn and go to the next one|Ausgewählte Einheiten diese Runde aussetzen und zur nächsten gehen
 Technology tree|Technologiebaum
 Clear the selection|Auswahl aufheben

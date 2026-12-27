@@ -88,7 +88,7 @@ export function randomSeed(): number {
   return Math.floor(Math.random() * 2 ** 32);
 }
 
-export type MapChoice = "twin-rivers" | "small" | "medium" | "large" | "huge";
+export type MapChoice = "twin-rivers" | "small" | "medium" | "large" | "huge" | "lakes" | "islands";
 
 /** Maps offered for a new game; those with a size are generated (engine/mapgen.ts). */
 export const MAP_CHOICES: readonly {
@@ -96,12 +96,15 @@ export const MAP_CHOICES: readonly {
   readonly name: string;
   readonly size?: { readonly width: number; readonly height: number };
   readonly maxPlayers: number;
+  readonly sea?: "lakes" | "islands";
 }[] = [
   { id: "twin-rivers", name: "Twin Rivers (20×10)", maxPlayers: 2 },
   { id: "small", name: "Random, small (18×12)", size: { width: 18, height: 12 }, maxPlayers: 2 },
   { id: "medium", name: "Random, medium (24×16)", size: { width: 24, height: 16 }, maxPlayers: 3 },
   { id: "large", name: "Random, large (30×18)", size: { width: 30, height: 18 }, maxPlayers: 4 },
   { id: "huge", name: "Random, huge (36×22)", size: { width: 36, height: 22 }, maxPlayers: 4 },
+  { id: "lakes", name: "Random, lakes (30×18)", size: { width: 30, height: 18 }, maxPlayers: 4, sea: "lakes" },
+  { id: "islands", name: "Random, islands (36×22)", size: { width: 36, height: 22 }, maxPlayers: 4, sea: "islands" },
 ];
 
 /** Civilization drawn by lot among those nobody has chosen. */
@@ -163,7 +166,7 @@ export function newGame(options: NewGameOptions = DEFAULT_GAME, gameRules: GameR
   }));
   const base = twinRiversScenario as unknown as ScenarioDefinition;
   const { map, scenario } = choice.size
-    ? generateScenario({ ...choice.size, seed }, players)
+    ? generateScenario({ ...choice.size, seed, ...(choice.sea ? { sea: choice.sea } : {}) }, players)
     : { map: twinRiversMap as unknown as MapDefinition, scenario: { ...base, players, seed } };
   // The first cities are named by the civilization that lives there.
   const cities = scenario.cities.map((city) => {

@@ -1,4 +1,5 @@
 import type { City } from "./cities";
+import { isCoastal } from "./domain";
 import type { GameRules, GameState } from "./state";
 import { knowsTech } from "./technology";
 
@@ -36,6 +37,8 @@ export type Building = {
   readonly upkeep: number;
   /** Technology needed to build it. */
   readonly requires?: string;
+  /** Can only stand in a city beside the sea. */
+  readonly coastal?: boolean;
   /** Destroyed when the city is captured. */
   readonly lostOnCapture?: boolean;
   readonly effects: readonly BuildingEffect[];
@@ -72,8 +75,13 @@ export function buildingUpkeep(rules: GameRules, city: City): number {
 /** Buildings the city's owner could start there now. */
 export function availableBuildings(state: GameState, rules: GameRules, city: City): Building[] {
   return rules.buildings.buildings.filter(
-    (b) => !city.buildings.includes(b.id) && (!b.requires || knowsTech(state, city.ownerId, b.requires)),
+    (b) => !city.buildings.includes(b.id) && (!b.requires || knowsTech(state, city.ownerId, b.requires)) && fitsPlace(state, rules, city, b),
   );
+}
+
+/** Harbors need the sea beside the city. */
+export function fitsPlace(state: GameState, rules: GameRules, city: City, building: Building): boolean {
+  return !building.coastal || isCoastal(state, rules, city.hex);
 }
 
 /** What is left standing after a conquest. */

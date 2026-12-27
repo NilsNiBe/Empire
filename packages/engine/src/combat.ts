@@ -1,4 +1,5 @@
 import { buildingBonus } from "./buildings";
+import { domainOf, isEmbarked, isWater, unitDomain } from "./domain";
 import { hexDistance, hexEquals, type Hex } from "./hex";
 import { atWar } from "./diplomacy";
 import type { ExperienceRules } from "./experience";
@@ -25,11 +26,13 @@ export type CombatRules = FortificationRules & {
   readonly damageVariance: readonly { readonly delta: number; readonly chancePercent: number }[];
   /** Movement points a unit must have left to attack; attacking ends its turn. */
   readonly minMovesToAttack: number;
+  /** Change of defense in percent of a land unit on the water. */
+  readonly embarkedDefensePercent: number;
   /** Attack modifier by attacker class, then target class; missing pairs are 100 %. */
   readonly classModifiersPercent: Readonly<Record<string, Readonly<Record<string, number>>>>;
 };
 
-export type FactorKind = "strength" | "experience" | "terrain" | "fortification" | "walls" | "position" | "supply" | "targetClass";
+export type FactorKind = "strength" | "experience" | "terrain" | "fortification" | "walls" | "embarked" | "position" | "supply" | "targetClass";
 export type Factor = { readonly kind: FactorKind; readonly multiplier: number };
 
 /** Base value, the multipliers applied to it, and the result. */
@@ -60,16 +63,18 @@ export type AttackPreview = {
    * survives; null if the target is destroyed in every outcome or cannot reach the attacker.
    */
   readonly counter: { readonly min: number; readonly max: number } | null;
+  /** Enemy fighter that answers an air raid instead of the target. */
+  readonly interceptorId?: string;
 };
 
 export type BombardRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "cannot-bombard" | "at-peace" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "cannot-bombard" | "at-peace" | "at-sea" }
   | { readonly ok: false; readonly reason: "out-of-range"; readonly distance: number; readonly range: number }
   | { readonly ok: false; readonly reason: "moved-this-turn" | "not-visible" }
   | { readonly ok: false; readonly reason: "no-line-of-sight"; readonly blockedAt: Hex };
 
 export type AttackRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "not-adjacent" | "cannot-attack" | "at-peace" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "not-adjacent" | "cannot-attack" | "at-peace" | "at-sea" | "target-at-sea" | "target-on-land" }
   | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number };
 
 function factor(kind: FactorKind, multiplier: number): Factor {
@@ -122,13 +127,22 @@ export function wallsPercent(state: GameState, rules: GameRules, unit: Unit): nu
   return city ? buildingBonus(rules, city, "defense") : 0;
 }
 
-export function effectiveDefense(state: GameState, rules: GameRules, unit: Unit, hp = unit.currentHp): CombatValue {
+export function effectiveDefense(state: GameState, rules: GameRules, unit: Unit, hp = unit.currentHp, airborne = false): CombatValue {
+  // In the air only the aircraft itself counts, not the city it started from.
+  if (airborne) {
+    return combine(getUnitType(rules.units, unit.typeId).defense, [
+      factor("strength", strengthFactor(rules, unit, hp)),
+      factor("supply", rules.supply.effects[unit.supply].defensePercent / 100),
+      factor("experience", experienceFactor(rules, unit)),
+    ]);
+  }
   const tile = getTile(state.map, unit.hex);
   const terrain = rules.terrain.terrains.find((t) => t.id === tile?.terrainId);
   return combine(getUnitType(rules.units, unit.typeId).defense, [
     factor("strength", strengthFactor(rules, unit, hp)),
     factor("terrain", 1 + (terrain?.defenseBonusPercent ?? 0) / 100),
     factor("fortification", 1 + fortificationPercent(state, rules, unit.hex) / 100),
+    factor("embarked", 1 + (isEmbarked(state, rules, unit) ? rules.combat.embarkedDefensePercent : 0) / 100),
     factor("walls", 1 + wallsPercent(state, rules, unit) / 100),
     factor("position", 1 + (unit.holding ? rules.combat.holdPositionPercent : 0) / 100),
     factor("supply", rules.supply.effects[unit.supply].defensePercent / 100),
@@ -164,7 +178,12 @@ export function checkAttack(state: GameState, rules: GameRules, attackerId: stri
   if (attacker.ownerId === target.ownerId) return { ok: false, reason: "not-enemy" };
   if (!atWar(state, attacker.ownerId, target.ownerId)) return { ok: false, reason: "at-peace" };
   if (hexDistance(attacker.hex, target.hex) !== 1) return { ok: false, reason: "not-adjacent" };
-  if (getUnitType(rules.units, attacker.typeId).attack <= 0) return { ok: false, reason: "cannot-attack" };
+  const domain = unitDomain(rules, attacker);
+  if (getUnitType(rules.units, attacker.typeId).attack <= 0 || domain === "air") return { ok: false, reason: "cannot-attack" };
+  if (isEmbarked(state, rules, attacker)) return { ok: false, reason: "at-sea" };
+  // Swords do not reach ships, and ships do not climb ashore; both need guns for that.
+  if (domain === "land" && isWater(state, rules, target.hex)) return { ok: false, reason: "target-at-sea" };
+  if (domain === "sea" && !isWater(state, rules, target.hex)) return { ok: false, reason: "target-on-land" };
   const needed = rules.combat.minMovesToAttack;
   if (attacker.movesLeft < needed) {
     return { ok: false, reason: "not-enough-moves", needed, movesLeft: attacker.movesLeft };
@@ -198,7 +217,8 @@ export function checkBombard(state: GameState, rules: GameRules, attackerId: str
   const distance = hexDistance(attacker.hex, target.hex);
   if (distance > type.range) return { ok: false, reason: "out-of-range", distance, range: type.range };
   if (attacker.movesLeft < type.movementPoints) return { ok: false, reason: "moved-this-turn" };
-  const blockedAt = lineOfSightBlocker(state, rules, attacker.hex, target.hex);
+  if (isEmbarked(state, rules, attacker)) return { ok: false, reason: "at-sea" };
+  const blockedAt = domainOf(type) === "air" ? null : lineOfSightBlocker(state, rules, attacker.hex, target.hex);
   if (blockedAt) return { ok: false, reason: "no-line-of-sight", blockedAt };
   // Fire needs a scouted target (design doc 7.1): some unit or city of the shooter must see it.
   if (!canSee(state, rules, attacker.ownerId, target.hex)) return { ok: false, reason: "not-visible" };
@@ -222,12 +242,34 @@ export function previewBombard(
  * attack if it has one (point-blank melee otherwise).
  */
 export function counterKind(rules: GameRules, attacker: Unit, target: Unit, kind: StrikeKind): StrikeKind | null {
-  if (kind === "melee") return "melee";
+  const sameDomain = unitDomain(rules, attacker) === unitDomain(rules, target);
+  if (kind === "melee") return sameDomain ? "melee" : null;
+  // Aircraft are out of reach for everything but fighters (interceptorFor).
+  if (unitDomain(rules, attacker) === "air") return null;
   const type = getUnitType(rules.units, target.typeId);
   const distance = hexDistance(attacker.hex, target.hex);
   if (distance > type.range) return null;
   if (type.rangedAttack) return "ranged";
-  return distance === 1 ? "melee" : null;
+  return distance === 1 && sameDomain ? "melee" : null;
+}
+
+/** The best enemy fighter that reaches the target of an air raid; it strikes at the attacker whatever becomes of the target. */
+export function interceptorFor(state: GameState, rules: GameRules, attacker: Unit, target: Unit): Unit | null {
+  if (unitDomain(rules, attacker) !== "air") return null;
+  let best: { unit: Unit; attack: number } | null = null;
+  for (const unit of Object.values(state.units)) {
+    const type = getUnitType(rules.units, unit.typeId);
+    if (!type.intercepts || unit.id === target.id || !atWar(state, unit.ownerId, attacker.ownerId)) continue;
+    if (unit.ownerId !== target.ownerId || hexDistance(unit.hex, target.hex) > type.range) continue;
+    const attack = effectiveAttack(rules, unit, attacker).total;
+    if (!best || attack > best.attack) best = { unit, attack };
+  }
+  return best?.unit ?? null;
+}
+
+export function interceptDamage(state: GameState, rules: GameRules, attacker: Unit, fighter: Unit): DamageRange {
+  const defense = effectiveDefense(state, rules, attacker, attacker.currentHp, true).total;
+  return damageRange(rules, effectiveAttack(rules, fighter, attacker).total, defense, attacker.currentHp);
 }
 
 function previewStrike(state: GameState, rules: GameRules, attacker: Unit, target: Unit, kind: StrikeKind): AttackPreview {
@@ -239,6 +281,12 @@ function previewStrike(state: GameState, rules: GameRules, attacker: Unit, targe
   const destroyChancePercent = damage.outcomes
     .filter((o) => o.damage >= target.currentHp)
     .reduce((sum, o) => sum + o.chancePercent, 0);
+
+  const fighter = interceptorFor(state, rules, attacker, target);
+  if (fighter) {
+    const { min, max } = interceptDamage(state, rules, attacker, fighter);
+    return { kind, attackerId, targetId, attack, defense, damage, destroyChancePercent, counter: { min, max }, interceptorId: fighter.id };
+  }
 
   // A surviving defender strikes back if it can reach the attacker (design doc 6.5).
   const counterWith = counterKind(rules, attacker, target, kind);
