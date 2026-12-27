@@ -57,6 +57,10 @@ export function HelpOverlay({ rules, onClose }: Props) {
           left over brings the next one. Settlers take a citizen with them. A city does not grow while enemies stand beside it, and it
           loses a citizen when it is captured. Select a city to see the hexes it works.
         </p>
+        <p>
+          Buildings stand once per city and help only there. Library, market and factory pay per citizen, so build them where the city is
+          large; walls protect a city at the front and fall with it.
+        </p>
         <h3>Fights</h3>
         <p>
           Attack and defense start from the unit's values; wounds, terrain, fortifications, supply, experience and the kind of enemy

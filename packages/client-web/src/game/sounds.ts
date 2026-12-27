@@ -14,7 +14,7 @@ export function soundFor(events: readonly GameEvent[], viewerId: string | null):
   if (has((e) => e.type === "combat" && (e.targetDestroyed || e.attackerDestroyed))) return "destroyed";
   if (has((e) => e.type === "combat" && e.kind === "ranged")) return "ranged";
   if (has((e) => e.type === "combat")) return "melee";
-  if (has((e) => e.type === "unitProduced" || e.type === "techResearched")) return "ready";
+  if (has((e) => e.type === "unitProduced" || e.type === "buildingBuilt" || e.type === "techResearched")) return "ready";
   return null;
 }
 

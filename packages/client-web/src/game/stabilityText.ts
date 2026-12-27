@@ -15,5 +15,6 @@ export const STABILITY_SOURCE_LABELS: Readonly<Record<string, string>> = {
   debt: "treasury in debt",
   culture: "culture",
   luxury: "luxuries",
+  buildings: "buildings",
   effects: "bonuses",
 };

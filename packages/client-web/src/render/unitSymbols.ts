@@ -149,16 +149,69 @@ const SYMBOLS: Readonly<Record<string, readonly SymbolShape[]>> = {
   ],
 };
 
+/** Buildings share the grid and style of the units; they only appear in lists and below their city. */
+const BUILDING_SYMBOLS: Readonly<Record<string, readonly SymbolShape[]>> = {
+  granary: [
+    // Silo with a dome next to a barn.
+    area([4, 19], [4, 6], [5.4, 3], [8, 1.8], [10.6, 3], [12, 6], [12, 19]),
+    cut(line(1, [4, 8], [12, 8])),
+    cut(line(1, [4, 13], [12, 13])),
+    area([13.4, 19], [13.4, 10.4], [20, 5], [26.6, 10.4], [26.6, 19]),
+    cut(area([17.6, 19], [17.6, 12.6], [22.4, 12.6], [22.4, 19])),
+  ],
+  library: [
+    // Open book.
+    area([15, 5], [10, 2.6], [2.6, 3], [2.6, 16.4], [10, 16], [15, 18.6]),
+    area([15, 5], [20, 2.6], [27.4, 3], [27.4, 16.4], [20, 16], [15, 18.6]),
+    cut(line(1.1, [15, 4.6], [15, 19])),
+    ...[7, 10.4].flatMap((y) => [cut(line(1, [5.4, y - 0.4], [12.4, y + 0.8])), cut(line(1, [24.6, y - 0.4], [17.6, y + 0.8]))]),
+  ],
+  barracks: [
+    // Long house with a flag.
+    area([2.4, 19], [2.4, 11.4], [5.4, 7.4], [24.6, 7.4], [27.6, 11.4], [27.6, 19]),
+    ...[6, 10.6, 19.4, 24].map((x) => cut(area([x - 1.2, 12.6], [x + 1.2, 12.6], [x + 1.2, 15.6], [x - 1.2, 15.6]))),
+    cut(area([13.4, 19], [13.4, 12.6], [16.6, 12.6], [16.6, 19])),
+    line(1.1, [15, 8], [15, 0.8]),
+    area([15, 0.8], [21.6, 2.6], [15, 4.6]),
+  ],
+  walls: [
+    // Battlements with a gate.
+    area(
+      [2.6, 19], [2.6, 3], [6, 3], [6, 6.2], [9, 6.2], [9, 3], [13, 3], [13, 6.2], [17, 6.2],
+      [17, 3], [21, 3], [21, 6.2], [24, 6.2], [24, 3], [27.4, 3], [27.4, 19],
+    ),
+    cut(area([12, 19], [12, 13], [13.4, 11], [16.6, 11], [18, 13], [18, 19])),
+  ],
+  market: [
+    // Stack of coins.
+    ...[16.8, 12.8, 8.8].map((y) => area([3, y - 1.5], [15, y - 1.5], [15, y + 1.5], [3, y + 1.5])),
+    dot(21, 11, 7),
+    cut(dot(21, 11, 5)),
+    dot(21, 11, 3),
+  ],
+  factory: [
+    // Saw-tooth roof and chimney.
+    area([2.4, 19], [2.4, 10.6], [9, 6.4], [9, 10.6], [15.6, 6.4], [15.6, 10.6], [20.4, 7.6], [21, 1.6], [25.4, 1.6], [26.4, 19]),
+    ...[6, 12, 18].map((x) => cut(area([x - 1.6, 13], [x + 1.6, 13], [x + 1.6, 16], [x - 1.6, 16]))),
+  ],
+  theater: [
+    // Columns under a pediment.
+    area([2.4, 7], [15, 0.8], [27.6, 7]),
+    ...[5.4, 11.8, 18.2, 24.6].map((x) => area([x - 1.4, 8], [x + 1.4, 8], [x + 1.4, 16], [x - 1.4, 16])),
+    area([2.4, 16.8], [27.6, 16.8], [27.6, 19.2], [2.4, 19.2]),
+  ],
+};
+
 /** Unit types without a picture of their own, e.g. from mods. */
 const UNKNOWN: readonly SymbolShape[] = [area([15, 2], [23, 10], [15, 18], [7, 10]), cut(area([15, 6], [19, 10], [15, 14], [11, 10]))];
 
-/** Shapes for the symbol of `typeId` inside the unit rectangle (x, y, w, h), in drawing order. */
+/** Shapes for the symbol of a unit type or building inside the unit rectangle (x, y, w, h), in drawing order. */
 export function unitSymbolShapes(typeId: string, x: number, y: number, w: number, h: number): SymbolShape[] {
   const scale = Math.min(w / GRID.width, h / GRID.height);
   const left = x + (w - GRID.width * scale) / 2;
   const top = y + (h - GRID.height * scale) / 2;
   const at = (p: Point): Point => ({ x: left + p.x * scale, y: top + p.y * scale });
-  return (SYMBOLS[typeId] ?? UNKNOWN).map((s) => {
+  return (SYMBOLS[typeId] ?? BUILDING_SYMBOLS[typeId] ?? UNKNOWN).map((s) => {
     if (s.kind === "dot") return { ...s, cx: left + s.cx * scale, cy: top + s.cy * scale, r: s.r * scale };
     if (s.kind === "line") return { ...s, points: s.points.map(at), width: s.width * scale };
     return { ...s, points: s.points.map(at) };

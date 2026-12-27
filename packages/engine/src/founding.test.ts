@@ -39,6 +39,7 @@ describe("founding cities", () => {
       governor: false,
       population: 1,
       food: 0,
+      buildings: [],
       producing: null,
       progress: 0,
     });

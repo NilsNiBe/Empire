@@ -1,0 +1,11 @@
+{
+  "buildings": [
+    { "id": "granary", "name": "Granary", "cost": 10, "upkeep": 0, "effects": [{ "kind": "food", "amount": 2 }] },
+    { "id": "library", "name": "Library", "cost": 14, "upkeep": 1, "effects": [{ "kind": "research", "amount": 1, "perCitizens": 2 }] },
+    { "id": "barracks", "name": "Barracks", "cost": 12, "upkeep": 1, "effects": [{ "kind": "experience", "amount": 2 }] },
+    { "id": "walls", "name": "City Walls", "cost": 12, "upkeep": 0, "requires": "engineering", "lostOnCapture": true, "effects": [{ "kind": "defense", "amount": 25 }] },
+    { "id": "market", "name": "Market", "cost": 16, "upkeep": 0, "requires": "banking", "effects": [{ "kind": "income", "amount": 1, "perCitizens": 2 }] },
+    { "id": "factory", "name": "Factory", "cost": 24, "upkeep": 1, "requires": "industrialization", "effects": [{ "kind": "production", "amount": 1, "perCitizens": 2 }] },
+    { "id": "theater", "name": "Theater", "cost": 18, "upkeep": 1, "requires": "administration", "effects": [{ "kind": "stability", "amount": 10 }, { "kind": "culture", "amount": 2 }] }
+  ]
+}

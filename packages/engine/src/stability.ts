@@ -1,3 +1,4 @@
+import { buildingBonus } from "./buildings";
 import type { City } from "./cities";
 import { treasury } from "./economy";
 import { effectTotal } from "./effects";
@@ -46,6 +47,7 @@ export type StabilityRules = {
 
 export type StabilitySource =
   | "effects"
+  | "buildings"
   | "base"
   | "capital"
   | "garrison"
@@ -95,6 +97,8 @@ export function cityStability(state: GameState, rules: GameRules, city: City): S
   if (culture > 0) parts.push({ source: "culture", amount: culture });
   const luxuries = luxuryCount(state, rules, city.ownerId);
   if (luxuries > 0) parts.push({ source: "luxury", amount: luxuries * rules.resources.luxuryStabilityBonus });
+  const built = buildingBonus(rules, city, "stability");
+  if (built > 0) parts.push({ source: "buildings", amount: built });
   const bonus = effectTotal(state, rules, city.ownerId, "stability");
   if (bonus !== 0) parts.push({ source: "effects", amount: bonus });
   const value = Math.max(0, Math.min(100, parts.reduce((sum, p) => sum + p.amount, 0)));
@@ -119,7 +123,11 @@ export function runCityLife(state: GameState, rules: GameRules, playerId: string
     const wonders = Object.values(next.wonders).filter((w) => w.cityId === city.id).length;
     let updated: City = {
       ...city,
-      culture: city.culture + (city.capital ? s.capitalCulturePerTurn : s.culturePerTurn) + wonders * rules.wonders.wonderCulturePerTurn,
+      culture:
+        city.culture +
+        (city.capital ? s.capitalCulturePerTurn : s.culturePerTurn) +
+        wonders * rules.wonders.wonderCulturePerTurn +
+        buildingBonus(rules, city, "culture"),
       loyalty: Math.min(100, city.loyalty + s.loyaltyGainPerTurn),
       crisisTurns,
     };

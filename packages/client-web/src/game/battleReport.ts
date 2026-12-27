@@ -136,6 +136,8 @@ export function modifiers(state: GameState, rules: GameRules, value: CombatValue
         return terrainById[getTile(state.map, unit.hex)?.terrainId ?? ""]?.name.toLowerCase() ?? "terrain";
       case "fortification":
         return `fortification level ${fortificationLevel(state, unit.hex)}`;
+      case "walls":
+        return "city walls";
       case "position":
         return "holding position";
       case "supply":

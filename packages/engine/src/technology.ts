@@ -1,3 +1,4 @@
+import { buildingBonus } from "./buildings";
 import { isUnitForCivilization } from "./civics";
 import { effectTotal, type Effect } from "./effects";
 import { getUnitType } from "./units";
@@ -73,12 +74,12 @@ export function canBuildUnit(state: GameState, rules: GameRules, playerId: strin
   return tech === null || knowsTech(state, playerId, tech.id);
 }
 
-/** Research points a player collects per turn: every owned city adds the base value, capitals more. */
+/** Research points a player collects per turn: every owned city adds the base value, capitals and libraries more. */
 export function researchPerTurn(state: GameState, rules: GameRules, playerId: string): number {
   const bonus = effectTotal(state, rules, playerId, "cityResearch");
   return Object.values(state.cities)
     .filter((c) => c.ownerId === playerId)
-    .reduce((sum, c) => sum + rules.cities.baseResearch + (c.capital ? rules.cities.capitalResearch : 0) + bonus, 0);
+    .reduce((sum, c) => sum + rules.cities.baseResearch + (c.capital ? rules.cities.capitalResearch : 0) + bonus + buildingBonus(rules, c, "research"), 0);
 }
 
 /** Technologies the player could start now: not known, all prerequisites known. */

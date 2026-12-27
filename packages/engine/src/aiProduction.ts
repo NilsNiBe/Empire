@@ -11,14 +11,16 @@ import {
   strength,
   unitStrength,
 } from "./aiCommon";
-import { cityProduction, turnsToComplete, type City } from "./cities";
-import { availableWonders, getWonder } from "./civics";
+import { availableBuildings, buildingYield, type Building } from "./buildings";
+import { cityProduction, productionKind, turnsToComplete, type City } from "./cities";
+import { availableWonders } from "./civics";
 import { atWar } from "./diplomacy";
 import { buyCost, checkBuy, treasury } from "./economy";
 import { fortificationLevel, maxFortificationLevel } from "./fortification";
 import { hexDistance } from "./hex";
 import { neededPopulation } from "./population";
 import { missingResources } from "./resources";
+import { cityStability } from "./stability";
 import { canFit, type GameRules, type GameState } from "./state";
 import { supplyDemand, supplyPool } from "./supply";
 import { canBuildUnit } from "./technology";
@@ -35,6 +37,12 @@ const MAX_BUILD_TURNS = 5;
 const WONDER_FROM_TURN = 6;
 /** Wonders wait while the army is weaker than this share of the strongest enemy. */
 const WONDER_MIN_STRENGTH_RATIO = 0.8;
+/** Longest build time the AI accepts for a building. */
+const MAX_BUILDING_TURNS = 8;
+/** Benefit per production point a building needs to be worth it. */
+const MIN_BUILDING_VALUE = 0.15;
+/** Enemy cities this close make walls worthwhile. */
+const WALLS_RANGE = 7;
 /** Gold kept back for emergencies. */
 export const GOLD_RESERVE = 10;
 /** The AI does not buy units beyond this share of its supply. */
@@ -61,7 +69,7 @@ export function productionAction(state: GameState, rules: GameRules, truth: Game
 function isOpenToChange(state: GameState, rules: GameRules, city: City, truth: GameState): boolean {
   if (city.producing === null) return true;
   const undefended = militaryAt(state, rules, city.hex, city.ownerId).length === 0 && enemyNear(state, city.hex, city.ownerId);
-  if (getWonder(rules, city.producing)) return undefended;
+  if (productionKind(rules, city.producing) !== "unit") return undefended;
   if (missingResources(truth, rules, city.ownerId, city.producing).length > 0) return true;
   // After a purchase exactly one turn of production is left over.
   return city.progress <= cityProduction(state, rules, city).total;
@@ -115,12 +123,44 @@ export function chooseProduction(
     );
     if (wonder) return wonder;
   }
+  // Not more than every second city puts up buildings, so the army keeps growing meanwhile.
+  const building = others.filter((c) => c.producing !== null && productionKind(rules, c.producing) === "building").length;
+  if (safe && armyHolds && building <= others.length / 2) {
+    const best = maxBy(
+      availableBuildings(state, rules, city).filter(
+        (b) => (turnsToComplete(state, rules, { ...city, producing: b.id, progress: 0 }) ?? Infinity) <= MAX_BUILDING_TURNS,
+      ),
+      (b) => buildingValue(state, rules, city, b),
+    );
+    if (best && buildingValue(state, rules, city, best) >= MIN_BUILDING_VALUE) return best;
+  }
 
   const inTime = military.filter((t) => {
     const turns = turnsToComplete(state, rules, { ...city, producing: t.id, progress: 0 }) ?? Infinity;
     return turns <= MAX_BUILD_TURNS;
   });
   return maxBy(inTime, (t) => militaryValue(state, rules, me, t)) ?? fastest;
+}
+
+/** Rough benefit per turn of a building for its cost, in a city that will still grow a little. */
+function buildingValue(state: GameState, rules: GameRules, city: City, building: Building): number {
+  const size = Math.min(rules.cities.maxPopulation, city.population + 1);
+  const yields = (kind: Parameters<typeof buildingYield>[1]) => buildingYield(building, kind, size);
+  const threatened = Object.values(state.cities).some(
+    (c) => atWar(state, c.ownerId, city.ownerId) && hexDistance(c.hex, city.hex) <= WALLS_RANGE,
+  );
+  const unstable = cityStability(state, rules, city).level !== rules.stability.levels[0];
+  const benefit =
+    3 * yields("production") +
+    2 * yields("income") +
+    1.5 * yields("research") +
+    (city.population <= rules.cities.maxPopulation - 2 ? 1 * yields("food") : 0) +
+    (unstable ? 0.5 : 0.05) * yields("stability") +
+    0.5 * yields("culture") +
+    (threatened ? 0.12 : 0) * yields("defense") +
+    1.2 * yields("experience") -
+    1.5 * building.upkeep;
+  return benefit / building.cost;
 }
 
 /** Value for money of a unit type against the enemy's army, lower the more of its class the player already has. */
@@ -159,7 +199,7 @@ export function buyAction(state: GameState, rules: GameRules, urgentOnly: boolea
   const supplyLeft = supplyPool(state, rules, me) * SUPPLY_LIMIT - supplyDemand(state, rules, me);
   const useful = payable.filter((c) => {
     if ((turnsToComplete(state, rules, c) ?? Infinity) <= 1) return false;
-    if (getWonder(rules, c.producing!)) return true;
+    if (productionKind(rules, c.producing!) !== "unit") return true;
     return getUnitType(rules.units, c.producing!).supplyCost <= supplyLeft && canFit(state, rules, c.producing!, me, c.hex).ok;
   });
   const best = minBy(useful, (c) => buyCost(rules, c));

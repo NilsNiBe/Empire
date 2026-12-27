@@ -30,8 +30,8 @@ describe("treasury and administration (design doc 10.1)", () => {
     // Redhold (capital, center) and Westford, 7 hexes away: 1 + floor(7 / 4) = 2.
     expect(playerBudget(start, rules, "p1")).toEqual({
       cities: [
-        { cityId: "c1", income: 6, admin: 1, centerDistance: 0, seatUpkeep: 0, net: 5 },
-        { cityId: "c2", income: 3, admin: 2, centerDistance: 7, seatUpkeep: 0, net: 1 },
+        { cityId: "c1", income: 6, admin: 1, centerDistance: 0, seatUpkeep: 0, buildingUpkeep: 0, net: 5 },
+        { cityId: "c2", income: 3, admin: 2, centerDistance: 7, seatUpkeep: 0, buildingUpkeep: 0, net: 1 },
       ],
       net: 6,
     });
@@ -45,6 +45,7 @@ describe("treasury and administration (design doc 10.1)", () => {
       admin: 1,
       centerDistance: 0,
       seatUpkeep: 2,
+      buildingUpkeep: 0,
       net: 0,
     });
     expect(applyAction(start, rules, { type: "setProvinceSeat", cityId: "c1", seat: true })).toMatchObject({

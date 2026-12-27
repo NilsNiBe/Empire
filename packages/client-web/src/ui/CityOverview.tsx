@@ -1,4 +1,4 @@
-import { cityFood, getUnitType, getWonder, productionCost, turnsToComplete, type City, type GameRules, type GameState } from "@empire/engine";
+import { cityFood, getBuilding, getUnitType, getWonder, productionCost, productionKind, turnsToComplete, type City, type GameRules, type GameState } from "@empire/engine";
 import { growthText } from "../game/populationText";
 import { ProductionIcon } from "./UnitIcon";
 
@@ -14,7 +14,7 @@ type Props = {
 /** Name of what a city builds. */
 export function productionName(rules: GameRules, city: City): string {
   if (!city.producing) return "Nothing";
-  return getWonder(rules, city.producing)?.name ?? getUnitType(rules.units, city.producing).name;
+  return (getWonder(rules, city.producing) ?? getBuilding(rules, city.producing))?.name ?? getUnitType(rules.units, city.producing).name;
 }
 
 /** Every own city with its production; a click opens the city to change it. */
@@ -35,7 +35,7 @@ export function CityOverview({ state, rules, playerColors, onSelectCity, onOpenM
               <button type="button" className={city.producing ? "build-row" : "build-row attention"} onClick={() => onSelectCity(city.id)} onContextMenu={(e) => { e.preventDefault(); onOpenMenu(city.id, { x: e.clientX, y: e.clientY }); }} title="Click: open the city. Right click: choose its production">
                 <ProductionIcon
                   producing={city.producing}
-                  isWonder={city.producing !== null && getWonder(rules, city.producing) !== undefined}
+                  kind={city.producing ? productionKind(rules, city.producing) : null}
                   color={playerColors[city.ownerId]}
                 />
                 <span className="build-text">

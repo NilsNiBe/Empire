@@ -1,4 +1,6 @@
+import { buildingBonus, buildingsAfterCapture, getBuilding, type BuildingBuiltEvent } from "./buildings";
 import { effectTotal } from "./effects";
+import { levelFor } from "./experience";
 import { hexDistance, hexEquals, hexKey, hexToOffset, type Hex } from "./hex";
 import { getTile } from "./map";
 import { canFit, placeUnit, type GameRules, type GameState } from "./state";
@@ -68,7 +70,9 @@ export type City = {
   readonly population: number;
   /** Food collected towards the next citizen. */
   readonly food: number;
-  /** Unit type being built, or null when idle. */
+  /** Ids of the buildings standing here (buildings.ts). */
+  readonly buildings: readonly string[];
+  /** Unit type, wonder or building being built, or null when idle. */
   readonly producing: string | null;
   /** Production points collected towards the current unit. */
   readonly progress: number;
@@ -86,6 +90,7 @@ export function newCity(
     crisisTurns: 0,
     governor: false,
     food: 0,
+    buildings: [],
     progress: 0,
     ...values,
     producing: values.producing ?? null,
@@ -211,6 +216,7 @@ export function captureCity(
     progress: 0,
     population: Math.max(1, city.population - rules.cities.populationLostOnCapture),
     food: 0,
+    buildings: buildingsAfterCapture(rules, city),
     loyalty: playerId === city.originalOwnerId ? 100 : rules.stability.loyaltyAfterCapture,
     crisisTurns: 0,
   };
@@ -280,13 +286,20 @@ export function suggestCityName(state: GameState, rules: GameRules): string {
   return rules.cities.cityNames.find((n) => !used.has(n)) ?? `City ${Object.keys(state.cities).length + 1}`;
 }
 
-/** Production cost of a unit type or a wonder. */
+/** Production cost of a unit type, a wonder or a building. */
 export function productionCost(rules: GameRules, id: string): number {
-  return getWonder(rules, id)?.cost ?? getUnitType(rules.units, id).productionCost;
+  return (getWonder(rules, id) ?? getBuilding(rules, id))?.cost ?? getUnitType(rules.units, id).productionCost;
+}
+
+export type ProductionKind = "unit" | "wonder" | "building";
+
+/** What kind of thing the id of something being built stands for. */
+export function productionKind(rules: GameRules, id: string): ProductionKind {
+  return getWonder(rules, id) ? "wonder" : getBuilding(rules, id) ? "building" : "unit";
 }
 
 export type ProductionPart = {
-  readonly source: "base" | "capital" | "terrain" | "effects" | "stability";
+  readonly source: "base" | "capital" | "terrain" | "buildings" | "effects" | "stability";
   readonly amount: number;
 };
 
@@ -300,6 +313,8 @@ export function cityProduction(
   if (city.capital) parts.push({ source: "capital", amount: rules.cities.capitalProduction });
   const terrain = workedFields(state, rules, city).reduce((sum, f) => sum + f.production, 0);
   if (terrain > 0) parts.push({ source: "terrain", amount: terrain });
+  const built = buildingBonus(rules, city, "production");
+  if (built > 0) parts.push({ source: "buildings", amount: built });
   const bonus = effectTotal(state, rules, city.ownerId, "cityProduction");
   if (bonus !== 0) parts.push({ source: "effects", amount: bonus });
   const gross = parts.reduce((sum, p) => sum + p.amount, 0);
@@ -326,7 +341,8 @@ export type ProductionRejection =
   | { readonly ok: false; readonly reason: "unknown-unit-type"; readonly unitTypeId: string }
   | { readonly ok: false; readonly reason: "tech-missing"; readonly unitTypeId: string; readonly techId: string }
   | { readonly ok: false; readonly reason: "resource-missing"; readonly unitTypeId: string; readonly missing: readonly string[] }
-  | { readonly ok: false; readonly reason: "wonder-built"; readonly wonderId: string };
+  | { readonly ok: false; readonly reason: "wonder-built"; readonly wonderId: string }
+  | { readonly ok: false; readonly reason: "building-exists"; readonly buildingId: string };
 
 export function checkSetProduction(
   state: GameState,
@@ -345,6 +361,14 @@ export function checkSetProduction(
     }
     return null;
   }
+  const building = unitTypeId === null ? undefined : getBuilding(rules, unitTypeId);
+  if (building) {
+    if (city.buildings.includes(building.id)) return { ok: false, reason: "building-exists", buildingId: building.id };
+    if (building.requires && !knowsTech(state, city.ownerId, building.requires)) {
+      return { ok: false, reason: "tech-missing", unitTypeId: building.id, techId: building.requires };
+    }
+    return null;
+  }
   if (unitTypeId !== null && !rules.units.unitTypes.some((t) => t.id === unitTypeId)) {
     return { ok: false, reason: "unknown-unit-type", unitTypeId };
   }
@@ -358,13 +382,25 @@ export function checkSetProduction(
   return null;
 }
 
-type GameEventList = (UnitProducedEvent | ProductionBlockedEvent | CivicsEvent)[];
+export type ProductionEvent = UnitProducedEvent | ProductionBlockedEvent | CivicsEvent | BuildingBuiltEvent;
+
+/** A building is finished once; afterwards the city waits for a new order. */
+function buildBuilding(state: GameState, rules: GameRules, city: City, buildingId: string, events: ProductionEvent[]): GameState {
+  const cost = getBuilding(rules, buildingId)!.cost;
+  const progress = city.progress + cityProduction(state, rules, city).total;
+  const updated =
+    progress < cost
+      ? { ...city, progress }
+      : { ...city, producing: null, progress: progress - cost, buildings: [...city.buildings, buildingId] };
+  if (progress >= cost) events.push({ type: "buildingBuilt", buildingId, cityId: city.id });
+  return { ...state, cities: { ...state.cities, [city.id]: updated } };
+}
 
 /**
  * A wonder exists once: finished, it belongs to the city; built elsewhere first,
  * the city stops and keeps its progress for something else.
  */
-function buildWonder(state: GameState, rules: GameRules, city: City, wonderId: string, events: GameEventList): GameState {
+function buildWonder(state: GameState, rules: GameRules, city: City, wonderId: string, events: ProductionEvent[]): GameState {
   if (state.wonders[wonderId]) {
     events.push({ type: "wonderLost", wonderId, cityId: city.id });
     return { ...state, cities: { ...state.cities, [city.id]: { ...city, producing: null } } };
@@ -390,8 +426,8 @@ export function runProduction(
   state: GameState,
   rules: GameRules,
   playerId: string,
-): { readonly state: GameState; readonly events: readonly (UnitProducedEvent | ProductionBlockedEvent | CivicsEvent)[] } {
-  const events: (UnitProducedEvent | ProductionBlockedEvent | CivicsEvent)[] = [];
+): { readonly state: GameState; readonly events: readonly ProductionEvent[] } {
+  const events: ProductionEvent[] = [];
   let next = state;
   const own = Object.values(state.cities)
     .filter((c) => c.ownerId === playerId && c.producing !== null)
@@ -400,6 +436,10 @@ export function runProduction(
     const unitTypeId = city.producing!;
     if (getWonder(rules, unitTypeId)) {
       next = buildWonder(next, rules, city, unitTypeId, events);
+      continue;
+    }
+    if (getBuilding(rules, unitTypeId)) {
+      next = buildBuilding(next, rules, city, unitTypeId, events);
       continue;
     }
     const cost = getUnitType(rules.units, unitTypeId).productionCost;
@@ -416,7 +456,8 @@ export function runProduction(
       const fit = canFit(next, rules, unitTypeId, playerId, city.hex);
       if (fit.ok) {
         const unitId = `u${next.nextUnitId}`;
-        next = placeUnit(next, rules, { ownerId: playerId, typeId: unitTypeId, hex: city.hex });
+        const experience = levelFor(rules, buildingBonus(rules, city, "experience"));
+        next = placeUnit(next, rules, { ownerId: playerId, typeId: unitTypeId, hex: city.hex, experience });
         events.push({ type: "unitProduced", cityId: city.id, unitId, unitTypeId });
         progress -= cost;
         population -= populationCost(rules, unitTypeId);

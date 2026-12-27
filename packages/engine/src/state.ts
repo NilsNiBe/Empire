@@ -1,3 +1,4 @@
+import type { BuildingRules } from "./buildings";
 import type { City, CityRules } from "./cities";
 import { hexEquals, hexKey, type Hex } from "./hex";
 import { getTile, type GameMap } from "./map";
@@ -95,6 +96,7 @@ export type GameRules = {
   readonly units: UnitRules;
   readonly combat: CombatRules;
   readonly cities: CityRules;
+  readonly buildings: BuildingRules;
   readonly technologies: TechnologyRules;
   readonly supply: SupplyRules;
   readonly economy: EconomyRules;

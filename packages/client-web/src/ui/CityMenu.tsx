@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { buyCost, checkBuy, getWonder, turnsToComplete, type Action, type City, type GameRules, type GameState } from "@empire/engine";
+import { buyCost, checkBuy, productionKind, turnsToComplete, type Action, type City, type GameRules, type GameState } from "@empire/engine";
 import { cityChoices, turnsText } from "../game/cityChoices";
 import { productionName } from "./CityOverview";
 import { ProductionIcon } from "./UnitIcon";
@@ -84,7 +84,7 @@ export function CityMenu({ state, rules, city, at, color, onAction, onOpenCity, 
             title={c.detail}
             onClick={pick(() => onAction({ type: "setProduction", cityId: city.id, unitTypeId: c.id }))}
           >
-            <ProductionIcon producing={c.id} isWonder={c.isWonder} color={color} width={24} />
+            <ProductionIcon producing={c.id} kind={c.kind} color={color} width={24} />
             <span className="menu-name">{c.name}</span>
             <span className="build-turns">{turnsText(c.turns)}</span>
           </button>
@@ -98,7 +98,7 @@ export function CityMenu({ state, rules, city, at, color, onAction, onOpenCity, 
             disabled={checkBuy(state, rules, city.id) !== null}
             onClick={pick(() => onAction({ type: "buyUnit", cityId: city.id }))}
           >
-            <span className="menu-name">Buy {getWonder(rules, city.producing) ? "the wonder" : productionName(rules, city)}</span>
+            <span className="menu-name">Buy {productionKind(rules, city.producing) === "wonder" ? "the wonder" : productionName(rules, city)}</span>
             <span className="build-turns">{cost} gold</span>
           </button>
         )}

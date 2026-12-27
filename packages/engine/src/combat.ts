@@ -1,4 +1,5 @@
-import { hexDistance, type Hex } from "./hex";
+import { buildingBonus } from "./buildings";
+import { hexDistance, hexEquals, type Hex } from "./hex";
 import { atWar } from "./diplomacy";
 import type { ExperienceRules } from "./experience";
 import { fortificationPercent, type FortificationRules } from "./fortification";
@@ -28,7 +29,7 @@ export type CombatRules = FortificationRules & {
   readonly classModifiersPercent: Readonly<Record<string, Readonly<Record<string, number>>>>;
 };
 
-export type FactorKind = "strength" | "experience" | "terrain" | "fortification" | "position" | "supply" | "targetClass";
+export type FactorKind = "strength" | "experience" | "terrain" | "fortification" | "walls" | "position" | "supply" | "targetClass";
 export type Factor = { readonly kind: FactorKind; readonly multiplier: number };
 
 /** Base value, the multipliers applied to it, and the result. */
@@ -115,6 +116,12 @@ export function effectiveAttack(
   ]);
 }
 
+/** Defense in percent that the buildings of a city give the owner's units inside. */
+export function wallsPercent(state: GameState, rules: GameRules, unit: Unit): number {
+  const city = Object.values(state.cities).find((c) => c.ownerId === unit.ownerId && hexEquals(c.hex, unit.hex));
+  return city ? buildingBonus(rules, city, "defense") : 0;
+}
+
 export function effectiveDefense(state: GameState, rules: GameRules, unit: Unit, hp = unit.currentHp): CombatValue {
   const tile = getTile(state.map, unit.hex);
   const terrain = rules.terrain.terrains.find((t) => t.id === tile?.terrainId);
@@ -122,6 +129,7 @@ export function effectiveDefense(state: GameState, rules: GameRules, unit: Unit,
     factor("strength", strengthFactor(rules, unit, hp)),
     factor("terrain", 1 + (terrain?.defenseBonusPercent ?? 0) / 100),
     factor("fortification", 1 + fortificationPercent(state, rules, unit.hex) / 100),
+    factor("walls", 1 + wallsPercent(state, rules, unit) / 100),
     factor("position", 1 + (unit.holding ? rules.combat.holdPositionPercent : 0) / 100),
     factor("supply", rules.supply.effects[unit.supply].defensePercent / 100),
     factor("experience", experienceFactor(rules, unit)),

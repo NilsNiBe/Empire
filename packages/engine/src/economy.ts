@@ -1,4 +1,5 @@
 import { productionCost, type City } from "./cities";
+import { buildingBonus, buildingUpkeep } from "./buildings";
 import { effectTotal } from "./effects";
 import { hexDistance } from "./hex";
 import { neededPopulation } from "./population";
@@ -38,6 +39,7 @@ export type CityBudget = {
   /** Distance to the nearest administrative center (0 for centers). */
   readonly centerDistance: number;
   readonly seatUpkeep: number;
+  readonly buildingUpkeep: number;
   readonly net: number;
 };
 
@@ -69,12 +71,13 @@ export function playerBudget(state: GameState, rules: GameRules, playerId: strin
   const step = e.adminDistanceStep + effectTotal(state, rules, playerId, "adminStep");
   const cities = own.map((city) => {
     const centerDistance = centers.length === 0 ? 0 : Math.min(...centers.map((c) => hexDistance(c.hex, city.hex)));
-    const gross = e.cityIncome + (city.capital ? e.capitalIncome : 0) + incomeBonus;
+    const gross = e.cityIncome + (city.capital ? e.capitalIncome : 0) + incomeBonus + buildingBonus(rules, city, "income");
     // Protest and crisis stop a city's income (design doc 10.5).
     const income = Math.floor((gross * cityStability(state, rules, city).level.incomePercent) / 100);
     const admin = e.adminBaseCost + Math.floor(centerDistance / step);
     const seatUpkeep = city.provinceSeat && !city.capital ? e.provinceSeatUpkeep : 0;
-    return { cityId: city.id, income, admin, centerDistance, seatUpkeep, net: income - admin - seatUpkeep };
+    const upkeep = buildingUpkeep(rules, city);
+    return { cityId: city.id, income, admin, centerDistance, seatUpkeep, buildingUpkeep: upkeep, net: income - admin - seatUpkeep - upkeep };
   });
   return { cities, net: cities.reduce((sum, c) => sum + c.net, 0) };
 }

@@ -12,9 +12,9 @@ import {
   type GameState,
   type Technology,
 } from "@empire/engine";
-import { describeEffect, describeTechnology } from "../game/effectText";
+import { describeBuilding, describeEffect, describeTechnology } from "../game/effectText";
 import { layoutTechTree } from "../game/techTree";
-import { UnitIcon } from "./UnitIcon";
+import { ProductionIcon, UnitIcon } from "./UnitIcon";
 import { UnitTable } from "./UnitTable";
 
 const CARD = { width: 214, height: 70 };
@@ -151,6 +151,13 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
                         <UnitIcon typeId={u.id} color={playerColors[me]} width={24} /> {u.name}
                       </span>
                     ))}
+                    {rules.buildings.buildings
+                      .filter((b) => b.requires === tech.id)
+                      .map((b) => (
+                        <span key={b.id} className="tech-unit" title={describeBuilding(b)}>
+                          <ProductionIcon producing={b.id} kind="building" color={undefined} width={24} /> {b.name}
+                        </span>
+                      ))}
                     {(tech.effects ?? []).map(describeEffect).join(", ")}
                     {tech.id === rules.diplomacy.scienceVictoryTech && "Wins the game"}
                   </span>

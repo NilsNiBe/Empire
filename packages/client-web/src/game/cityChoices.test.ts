@@ -11,7 +11,7 @@ const choice = (id: string, state = start) => cityChoices(state, rules, state.ci
 
 describe("city choices", () => {
   it("tell what can be built now and which technology is missing", () => {
-    expect(cityChoices(start, rules, redhold).filter((c) => c.lack === null && !c.isWonder).map((c) => c.id)).toEqual(["infantry", "settlers"]);
+    expect(cityChoices(start, rules, redhold).filter((c) => c.lack === null && c.kind === "unit").map((c) => c.id)).toEqual(["infantry", "settlers"]);
     expect(choice("cavalry")).toMatchObject({ lack: "needs Horsemanship", techId: "horsemanship" });
     // Hussars belong to the other civilization.
     expect(choice("hussars")).toBeUndefined();

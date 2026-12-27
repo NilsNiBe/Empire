@@ -1,4 +1,5 @@
 import {
+  availableBuildings,
   availableWonders,
   canBuildUnit,
   getTechnology,
@@ -9,16 +10,17 @@ import {
   type City,
   type GameRules,
   type GameState,
+  type ProductionKind,
 } from "@empire/engine";
-import { describeEffect } from "./effectText";
+import { describeBuilding, describeEffect } from "./effectText";
 import { resourceName } from "./moveText";
 
 /** Something a city could build, for the city panel and the right-click menu. */
 export type CityChoice = {
-  /** Unit type or wonder id, as used by setProduction. */
+  /** Unit type, building or wonder id, as used by setProduction. */
   readonly id: string;
   readonly name: string;
-  readonly isWonder: boolean;
+  readonly kind: ProductionKind;
   /** Values or effects in a few words. */
   readonly detail: string;
   /** Turns when chosen now, counting the points already collected; null without production. */
@@ -41,10 +43,25 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
       return {
         id: type.id,
         name: type.name,
-        isWonder: false,
+        kind: "unit",
         detail: type.foundsCity ? `founds a city${type.populationCost ? `, costs ${type.populationCost} citizen` : ""}` : `Attack ${attack} · Defense ${type.defense} · Moves ${type.movementPoints}`,
         turns: turnsFor(type.id),
         lack: tech ? `needs ${tech.name}` : missing.length > 0 ? `needs ${missing.join(", ")}` : null,
+        ...(tech ? { techId: tech.id } : {}),
+      };
+    });
+  const possible = new Set(availableBuildings(state, rules, city).map((b) => b.id));
+  const buildings = rules.buildings.buildings
+    .filter((b) => !city.buildings.includes(b.id))
+    .map((b): CityChoice => {
+      const tech = possible.has(b.id) ? undefined : getTechnology(rules, b.requires ?? "");
+      return {
+        id: b.id,
+        name: b.name,
+        kind: "building",
+        detail: describeBuilding(b),
+        turns: turnsFor(b.id),
+        lack: possible.has(b.id) ? null : `needs ${tech?.name ?? "a technology"}`,
         ...(tech ? { techId: tech.id } : {}),
       };
     });
@@ -56,14 +73,14 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
       return {
         id: w.id,
         name: w.name,
-        isWonder: true,
+        kind: "wonder",
         detail: w.effects.map(describeEffect).join(", "),
         turns: turnsFor(w.id),
         lack: locked ? `needs ${getTechnology(rules, w.requires ?? "")?.name ?? "a technology"}` : null,
         ...(locked && w.requires ? { techId: w.requires } : {}),
       };
     });
-  return [...units, ...wonders];
+  return [...units, ...buildings, ...wonders];
 }
 
 export function turnsText(turns: number | null): string {

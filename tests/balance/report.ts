@@ -58,6 +58,7 @@ async function playOut(game: Game) {
     if (!result.ok) throw new Error(`${game.scenario.id} seed ${game.seed}: ${action.type} rejected: ${result.rejection.reason}`);
     for (const e of result.events) {
       if (e.type === "unitProduced") built[e.unitTypeId] = (built[e.unitTypeId] ?? 0) + 1;
+      if (e.type === "buildingBuilt") built[e.buildingId] = (built[e.buildingId] ?? 0) + 1;
       if (e.type === "cityFounded") founded++;
       if (e.type === "cityCaptured") captured++;
       if (e.type === "railSabotaged") rail.cuts++;

@@ -3,6 +3,7 @@
  * index.ts; engine code itself always receives rules as parameters.
  */
 import combatRules from "@empire/data/combat.json";
+import buildingRules from "@empire/data/buildings.json";
 import cityRules from "@empire/data/cities.json";
 import economyRules from "@empire/data/economy.json";
 import stabilityRules from "@empire/data/stability.json";
@@ -25,6 +26,7 @@ export const testRules: GameRules = {
   units: unitRules,
   combat: combatRules,
   cities: cityRules,
+  buildings: buildingRules,
   technologies: technologyRules,
   supply: supplyRules,
   economy: economyRules,

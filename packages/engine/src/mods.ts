@@ -1,3 +1,4 @@
+import { validateBuildingRules } from "./buildings";
 import type { GameRules } from "./state";
 import { validateTechnologyRules } from "./technology";
 import { validateUnitRules } from "./units";
@@ -67,7 +68,7 @@ export function applyMods(base: GameRules, mods: readonly Mod[]): { rules: GameR
   const problems: ModProblem[] = [];
   for (const mod of mods) {
     rules = merge(rules, mod.rules) as GameRules;
-    for (const problem of [...validateUnitRules(rules.units), ...validateTechnologyRules(rules)]) {
+    for (const problem of [...validateUnitRules(rules.units), ...validateTechnologyRules(rules), ...validateBuildingRules(rules)]) {
       problems.push({ modId: mod.id, problem });
     }
   }

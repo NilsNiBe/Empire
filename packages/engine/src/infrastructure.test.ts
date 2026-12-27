@@ -81,10 +81,10 @@ describe("city governors", () => {
     let { state } = play(start, [{ type: "setGovernor", cityId: "c2", on: true }]);
     const first = state.cities.c2!.producing;
     expect(first).not.toBeNull();
-    // Westford makes 6 per turn: the first unit is done within two rounds and the governor picks again.
+    // Westford makes 6 per turn: the first unit or building is done within two rounds and the governor picks again.
     const result = play(state, [...ROUND, ...ROUND]);
     state = result.state;
-    expect(result.events.some((e) => e.type === "unitProduced" && e.cityId === "c2")).toBe(true);
+    expect(result.events.some((e) => (e.type === "unitProduced" || e.type === "buildingBuilt") && e.cityId === "c2")).toBe(true);
     expect(state.cities.c2!.producing).not.toBeNull();
     expect(applyAction(start, rules, { type: "setGovernor", cityId: "c3", on: true })).toMatchObject({
       rejection: { reason: "not-your-city" },

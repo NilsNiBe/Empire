@@ -10,6 +10,7 @@ import {
   type TerrainType,
 } from "@empire/engine";
 import combatRules from "@empire/data/combat.json";
+import buildingRules from "@empire/data/buildings.json";
 import cityRules from "@empire/data/cities.json";
 import economyRules from "@empire/data/economy.json";
 import stabilityRules from "@empire/data/stability.json";
@@ -36,6 +37,7 @@ export const rules: GameRules = {
   units: unitRules,
   combat: combatRules,
   cities: cityRules,
+  buildings: buildingRules,
   technologies: technologyRules,
   supply: supplyRules,
   economy: economyRules,

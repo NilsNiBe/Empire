@@ -9,7 +9,7 @@ import { ENGINE_VERSION } from "./version";
  * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
  * migration from the previous version to MIGRATIONS.
  */
-export const SAVE_FORMAT_VERSION = 21;
+export const SAVE_FORMAT_VERSION = 22;
 
 export type SaveGame = {
   readonly formatVersion: number;
@@ -103,6 +103,8 @@ const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Reco
   // v21 added population. Cities used to work all six hexes around them, so running games keep their production.
   20: (raw) =>
     updateState(raw, (state) => ({ ...state, cities: mapRecord(state.cities, (c) => ({ population: POPULATION_V21, food: 0, ...c })) })),
+  // v22 added buildings.
+  21: (raw) => updateState(raw, (state) => ({ ...state, cities: mapRecord(state.cities, (c) => ({ buildings: [], ...c })) })),
 };
 
 function updateState(raw: Record<string, unknown>, update: (state: Record<string, unknown>) => Record<string, unknown>) {

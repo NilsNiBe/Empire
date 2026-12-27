@@ -9,6 +9,7 @@
 export * from "./actions";
 export * from "./ai";
 export { strength as militaryStrength } from "./aiCommon";
+export * from "./buildings";
 export * from "./cities";
 export * from "./civics";
 export * from "./combat";

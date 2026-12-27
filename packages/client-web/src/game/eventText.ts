@@ -1,4 +1,4 @@
-import { getHistoricalEvent, getResource, getTechnology, getUnitType, getWonder, hexDistance, type CityCapturedEvent, type GameEvent, type GameRules, type GameState, type Hex } from "@empire/engine";
+import { getBuilding, getHistoricalEvent, getResource, getTechnology, getUnitType, getWonder, hexDistance, type CityCapturedEvent, type GameEvent, type GameRules, type GameState, type Hex } from "@empire/engine";
 import { describeCombat } from "./combatText";
 
 /**
@@ -8,7 +8,7 @@ import { describeCombat } from "./combatText";
 export function visibleEvents(events: readonly GameEvent[], before: GameState, after: GameState): GameEvent[] {
   const isAi = (playerId: string | undefined) => after.players.find((p) => p.id === playerId)?.controller === "ai";
   return events.filter((e) => {
-    if (e.type === "unitProduced" || e.type === "productionBlocked" || e.type === "wonderLost" || e.type === "cityGrew") {
+    if (e.type === "unitProduced" || e.type === "buildingBuilt" || e.type === "productionBlocked" || e.type === "wonderLost" || e.type === "cityGrew") {
       return !isAi(after.cities[e.cityId]?.ownerId);
     }
     if (e.type === "moveInterrupted") return !isAi(before.units[e.unitId]?.ownerId);
@@ -45,6 +45,8 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
         ? `${cityName(before, event.cityId)} finished ${unit} but has no room (needs ${event.needed}, ${event.free} free).`
         : `${cityName(before, event.cityId)} finished ${unit} but lacks ${event.missing.map((id) => getResource(rules, id)?.name ?? id).join(", ")}.`;
     }
+    case "buildingBuilt":
+      return `${cityName(before, event.cityId)} completed ${getBuilding(rules, event.buildingId)?.name ?? event.buildingId}. Choose what it builds next.`;
     case "cityGrew":
       return `${cityName(before, event.cityId)} grew to size ${event.population}.`;
     case "fortificationChanged": {

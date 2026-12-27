@@ -138,6 +138,8 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "This government is already in place.";
     case "wonder-built":
       return "This wonder has already been built.";
+    case "building-exists":
+      return "This building already stands in the city.";
     case "at-peace":
       return "You are at peace with this player.";
     case "unknown-player":

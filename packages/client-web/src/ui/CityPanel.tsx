@@ -2,7 +2,9 @@ import { LEVEL_COLORS, STABILITY_SOURCE_LABELS } from "../game/stabilityText";
 import { cityChoices, turnsText, type CityChoice } from "../game/cityChoices";
 import { fieldsText, growthText } from "../game/populationText";
 import {
+  buildingsOf,
   getWonder,
+  productionKind,
   productionCost,
   buyCost,
   checkBuy,
@@ -10,12 +12,13 @@ import {
   cityStability,
   playerBudget,
   cityProduction,
-  getUnitType,
   turnsToComplete,
   type City,
   type GameRules,
   type GameState,
 } from "@empire/engine";
+import { describeBuilding } from "../game/effectText";
+import { productionName } from "./CityOverview";
 import { ProductionIcon } from "./UnitIcon";
 
 type Props = {
@@ -35,6 +38,7 @@ const SOURCE_LABELS = {
   base: "base",
   capital: "capital",
   terrain: "fields",
+  buildings: "buildings",
   effects: "bonuses",
   stability: "stability",
 } as const;
@@ -44,7 +48,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
   const own = city.ownerId === state.currentPlayerId;
   const production = cityProduction(state, rules, city);
   const current = city.producing
-    ? { name: getWonder(rules, city.producing)?.name ?? getUnitType(rules.units, city.producing).name, cost: productionCost(rules, city.producing) }
+    ? { name: productionName(rules, city), cost: productionCost(rules, city.producing) }
     : null;
   const choices = cityChoices(state, rules, city);
   const open = choices.filter((c) => c.lack === null);
@@ -67,7 +71,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
             e.currentTarget.blur();
           }}
         >
-          <ProductionIcon producing={id} isWonder={choice.isWonder} color={lack === null ? playerColors[city.ownerId] : "#59606a"} width={33} />
+          <ProductionIcon producing={id} kind={choice.kind} color={playerColors[city.ownerId]} locked={lack !== null} width={33} />
           <span className="build-text">
             <span>{choice.name}</span>
             <span className="muted">{lack ?? choice.detail}</span>
@@ -130,10 +134,19 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
       )}
       {own && (
         <>
+          {buildingsOf(rules, city).length > 0 && (
+            <div className="city-buildings" aria-label="Buildings">
+              {buildingsOf(rules, city).map((b) => (
+                <span key={b.id} title={`${b.name}: ${describeBuilding(b)}`}>
+                  <ProductionIcon producing={b.id} kind="building" color={undefined} width={27} />
+                </span>
+              ))}
+            </div>
+          )}
           <div className={current ? "building" : "building attention"}>
             <ProductionIcon
               producing={city.producing}
-              isWonder={city.producing !== null && getWonder(rules, city.producing) !== undefined}
+              kind={city.producing ? productionKind(rules, city.producing) : null}
               color={playerColors[city.ownerId]}
               width={48}
             />
@@ -175,12 +188,15 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
           </div>
           <h3>{current ? "Switch to" : "Build"}</h3>
           {current && city.progress > 0 && <p className="muted">The {city.progress} points collected so far carry over.</p>}
-          <ul className="build-list">{open.filter((c) => !c.isWonder).map(row)}</ul>
-          {open.some((c) => c.isWonder) && (
-            <>
-              <h3>Wonders</h3>
-              <ul className="build-list">{open.filter((c) => c.isWonder).map(row)}</ul>
-            </>
+          <ul className="build-list">{open.filter((c) => c.kind === "unit").map(row)}</ul>
+          {(["building", "wonder"] as const).map(
+            (kind) =>
+              open.some((c) => c.kind === kind) && (
+                <div key={kind}>
+                  <h3>{kind === "building" ? "Buildings" : "Wonders"}</h3>
+                  <ul className="build-list">{open.filter((c) => c.kind === kind).map(row)}</ul>
+                </div>
+              ),
           )}
           {locked.length > 0 && (
             <details>
@@ -229,7 +245,8 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
                     <span className="muted">
                       ({budget.income} income − {budget.admin} administration
                       {budget.centerDistance > 0 && `, ${budget.centerDistance} hexes from a center`}
-                      {budget.seatUpkeep > 0 && ` − ${budget.seatUpkeep} seat upkeep`})
+                      {budget.seatUpkeep > 0 && ` − ${budget.seatUpkeep} seat upkeep`}
+                      {budget.buildingUpkeep > 0 && ` − ${budget.buildingUpkeep} buildings`})
                     </span>
                   </dd>
                 </>
@@ -241,7 +258,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
                 {food.surplus >= 0 ? "+" : ""}
                 {food.surplus}/turn{" "}
                 <span className="muted">
-                  ({rules.cities.baseFood} base + {food.gathered - rules.cities.baseFood} fields − {food.eaten} eaten
+                  ({rules.cities.baseFood} base + {food.gathered - rules.cities.baseFood} fields and buildings − {food.eaten} eaten
                   {food.stop !== "full-size" && `; store ${city.food} of ${food.needed}`})
                 </span>
               </dd>

@@ -1,4 +1,8 @@
+import type { ProductionKind } from "@empire/engine";
 import { UnitSymbol } from "./UnitSymbol";
+
+/** Behind buildings, to tell them from units in the player's color. */
+const BUILDING_COLOR = "#4b5a6b";
 
 type Props = { typeId: string; color: string | undefined; width?: number };
 
@@ -13,9 +17,21 @@ export function UnitIcon({ typeId, color, width = 30 }: Props) {
   );
 }
 
-/** What a city builds: a unit symbol, a star for wonders, or an empty frame when idle. */
-export function ProductionIcon({ producing, isWonder, color, width = 30 }: { producing: string | null; isWonder: boolean; color: string | undefined; width?: number }) {
-  if (producing && !isWonder) return <UnitIcon typeId={producing} color={color} width={width} />;
+type ProductionIconProps = {
+  producing: string | null;
+  /** Null when nothing is being built. */
+  kind: ProductionKind | null;
+  color: string | undefined;
+  width?: number;
+  /** Cannot be built yet. */
+  locked?: boolean;
+};
+
+/** What a city builds: a unit or building symbol, a star for wonders, or a warning when idle. */
+export function ProductionIcon({ producing, kind, color, width = 30, locked = false }: ProductionIconProps) {
+  if (producing && kind !== "wonder") {
+    return <UnitIcon typeId={producing} color={locked ? "#59606a" : kind === "building" ? BUILDING_COLOR : color} width={width} />;
+  }
   return (
     <span className={producing ? "production-icon wonder" : "production-icon idle"} style={{ width, height: (width * 2) / 3 }} aria-hidden="true">
       {producing ? "★" : "!"}

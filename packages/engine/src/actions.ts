@@ -7,7 +7,7 @@ import {
   type CityCapturedEvent,
   type CityFoundedEvent,
   type FoundCityRejection,
-  type ProductionBlockedEvent,
+  type ProductionEvent,
   type ProductionRejection,
   type UnitProducedEvent,
 } from "./cities";
@@ -124,7 +124,7 @@ export type GameEvent =
   | CityCapturedEvent
   | CityFoundedEvent
   | UnitProducedEvent
-  | ProductionBlockedEvent
+  | ProductionEvent
   | CityGrewEvent
   | TechResearchedEvent
   | FortificationChangedEvent
