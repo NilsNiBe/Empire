@@ -65,6 +65,7 @@ import { HelpOverlay } from "./HelpOverlay";
 import { HexDetail } from "./HexDetail";
 import { HexPopup } from "./HexPopup";
 import { LogList, type LogEntry } from "./LogList";
+import { StatisticsOverlay } from "./StatisticsOverlay";
 import { MovePanel } from "./MovePanel";
 import { NewGamePanel } from "./NewGamePanel";
 import { OrdersPanel } from "./OrdersPanel";
@@ -151,6 +152,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>("selection");
   const [showHelp, setShowHelp] = useState(false);
   const [showTree, setShowTree] = useState(false);
+  const [showStatistics, setShowStatistics] = useState(false);
+  const closeStatistics = useCallback(() => setShowStatistics(false), []);
   const [cityMenu, setCityMenu] = useState<{ readonly cityId: string; readonly at: { readonly x: number; readonly y: number } } | null>(null);
   const closeCityMenu = useCallback(() => setCityMenu(null), []);
   /** Terrain properties opened with a right click. */
@@ -533,6 +536,23 @@ export function App() {
     [state, rules, commandable, commandableIds, singleUnit, railOptions, runAction, unitName, aiToMove],
   );
 
+  /** Touch screens have no right button: a tap on a hex the selection can reach shows what would happen, a second tap does it. */
+  const tapped = useRef<string | null>(null);
+  const handleTap = useCallback(
+    (click: MapClick) => {
+      const key = click.hex && hexKey(click.hex);
+      const possible = [...moveOverlay.targets, ...moveOverlay.railTargets, ...moveOverlay.attackHexes].some((h) => hexKey(h) === key);
+      if (!click.touch || !key || !possible) {
+        tapped.current = null;
+        handleMapClick(click);
+      } else if (tapped.current === key) {
+        tapped.current = null;
+        handleSecondaryClick(click);
+      } else tapped.current = key;
+    },
+    [moveOverlay, handleMapClick, handleSecondaryClick],
+  );
+
   const detailOwnIds = detailHex ? ownUnitIdsAt(detailHex) : [];
   const detailCity = detailHex ? cityAt(state, detailHex) : undefined;
 
@@ -761,7 +781,7 @@ export function App() {
           selection={selection}
           moveOverlay={moveOverlay}
           onHover={setHover}
-          onClick={handleMapClick}
+          onClick={handleTap}
           onDoubleClick={handleDoubleClick}
           onSecondaryClick={handleSecondaryClick}
         />
@@ -769,8 +789,14 @@ export function App() {
         {attackForecast && hover.pointer && !cityMenu && !hexPopup && (
           <BattleHint report={attackForecast} rules={rules} colors={display.playerColors} at={hover.pointer} />
         )}
-        {state.winnerId !== null && (
-          <VictoryBanner state={state} beaten={beaten} playerColors={display.playerColors} onNewGame={() => startGame(gameOptions)} />
+        {(state.winnerId !== null || beaten) && (
+          <VictoryBanner
+            state={state}
+            beaten={beaten}
+            playerColors={display.playerColors}
+            onNewGame={() => startGame(gameOptions)}
+            onStatistics={() => setShowStatistics(true)}
+          />
         )}
       </div>
       <aside className="sidebar game-sidebar">
@@ -843,6 +869,7 @@ export function App() {
           onClose={() => setShowTree(false)}
         />
       )}
+      {showStatistics && <StatisticsOverlay state={game} playerColors={display.playerColors} onClose={closeStatistics} />}
       {openReport && <BattleOverlay report={openReport} rules={rules} colors={display.playerColors} onClose={closeReport} />}
       {showHelp && <HelpOverlay rules={rules} onClose={() => setShowHelp(false)} />}
     </div>

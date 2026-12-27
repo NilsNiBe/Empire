@@ -13,10 +13,11 @@ type Props = {
   beaten: boolean;
   playerColors: Readonly<Record<string, string>>;
   onNewGame: () => void;
+  onStatistics: () => void;
 };
 
 /** Overlay on the map once the game is decided; can be hidden to look at the final map. */
-export function VictoryBanner({ state, beaten, playerColors, onNewGame }: Props) {
+export function VictoryBanner({ state, beaten, playerColors, onNewGame, onStatistics }: Props) {
   const [hidden, setHidden] = useState(false);
   if (hidden || (state.winnerId === null && !beaten)) return null;
   const winner = state.players.find((p) => p.id === state.winnerId);
@@ -33,6 +34,9 @@ export function VictoryBanner({ state, beaten, playerColors, onNewGame }: Props)
         <div className="victory-actions">
           <button type="button" className="end-turn" onClick={onNewGame}>
             New game
+          </button>
+          <button type="button" className="secondary-button" onClick={onStatistics}>
+            Statistics
           </button>
           <button type="button" className="secondary-button" onClick={() => setHidden(true)}>
             View map

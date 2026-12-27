@@ -29,6 +29,7 @@ import {
 } from "./combat";
 import { gainExperience, type UnitPromotedEvent } from "./experience";
 import { hexKey, type Hex } from "./hex";
+import { recordTurn } from "./history";
 import { learn, seenOnTheWay } from "./knowledge";
 import {
   checkFortify,
@@ -486,7 +487,7 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
   const next = state.players[nextIndex]!;
 
   // Supply and healing are settled once per full round (design doc 8.5); then new historical events may start.
-  const supplied = wrapped ? applySupply(state, rules) : state;
+  const supplied = wrapped ? applySupply(recordTurn(state, rules), rules) : state;
   const world = wrapped ? rollEvents(supplied, rules, state.turn + 1) : { state: supplied, events: [] };
   const settled = world.state;
   const units: Record<string, Unit> = {};

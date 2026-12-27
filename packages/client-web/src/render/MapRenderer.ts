@@ -32,8 +32,15 @@ import { experiencePips, hpColor, PIP_COLOR, unitSymbolShapes } from "./unitSymb
 
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 3;
+/** Below this unit symbols cannot be made out any more. */
+const READABLE_ZOOM = 0.5;
+const START_ZOOM = 0.8;
 /** Pointer travel (px) before a press counts as a drag instead of a click. */
 const DRAG_THRESHOLD = 4;
+/** Fingers are less steady. */
+const TOUCH_DRAG_THRESHOLD = 12;
+/** Holding a finger still this long (ms) counts as a right click. */
+const LONG_PRESS_MS = 450;
 const SELECTION_COLOR = 0xffd54a;
 const ATTACK_COLOR = 0xff5a4f;
 /** Same light blue as reachable hexes: blue means movement. */
@@ -77,6 +84,8 @@ export type MapClick = {
   readonly unitId: string | null;
   /** Shift held: extend the selection instead of replacing it. */
   readonly shiftKey: boolean;
+  /** Made with a finger. */
+  readonly touch?: boolean;
   /** Position in the window, for menus and hints; when hovering, where the hex or unit was entered. */
   readonly pointer?: { readonly x: number; readonly y: number };
 };
@@ -178,7 +187,14 @@ export class MapRenderer {
   }
 
   async mount(host: HTMLElement): Promise<void> {
-    await this.app.init({ resizeTo: host, background: "#1b1f24", antialias: true });
+    await this.app.init({
+      resizeTo: host,
+      background: "#1b1f24",
+      antialias: true,
+      // Sharp on phones, too; more than 2 costs a lot and shows little.
+      resolution: Math.min(2, window.devicePixelRatio || 1),
+      autoDensity: true,
+    });
     if (this.destroyed) {
       this.app.destroy(true);
       return;
@@ -192,6 +208,9 @@ export class MapRenderer {
     this.drawCities();
     this.drawUnits();
     this.fitToView();
+    // On small screens the whole map does not fit: start at home.
+    const home = Object.values(this.state.cities).find((c) => c.capital && c.ownerId === this.viewerId);
+    if (home) this.showHex(home.hex);
     this.attachInput(this.app.canvas);
     this.app.ticker.add(() => {
       this.updateAnimations();
@@ -758,7 +777,9 @@ export class MapRenderer {
       maxY = Math.max(maxY, y + HEX_SIZE);
     }
     const { width, height } = this.app.screen;
-    const scale = clamp(Math.min(width / (maxX - minX), height / (maxY - minY)) * 0.95, MIN_ZOOM, MAX_ZOOM);
+    const whole = Math.min(width / (maxX - minX), height / (maxY - minY)) * 0.95;
+    // Where the whole map would be tiny (phones), show a readable part of it instead.
+    const scale = whole < READABLE_ZOOM ? START_ZOOM : Math.min(whole, MAX_ZOOM);
     this.world.scale.set(scale);
     this.world.position.set(
       (width - (maxX - minX) * scale) / 2 - minX * scale,
@@ -784,28 +805,67 @@ export class MapRenderer {
       { passive: false },
     );
 
+    /** Fingers on the map; two of them zoom. */
+    const fingers = new Map<number, Point>();
+    let longPress = 0;
+    const zoomAt = (x: number, y: number, factor: number) => {
+      const before = this.screenToWorld(x, y);
+      const scale = clamp(this.world.scale.x * factor, MIN_ZOOM, MAX_ZOOM);
+      this.world.scale.set(scale);
+      this.world.position.set(x - before.x * scale, y - before.y * scale);
+    };
+    const release = () => {
+      window.clearTimeout(longPress);
+      this.drag = null;
+      canvas.style.cursor = "";
+    };
+
     canvas.addEventListener("pointerdown", (e) => {
       this.drag = { lastX: e.clientX, lastY: e.clientY, distance: 0 };
       canvas.setPointerCapture(e.pointerId);
+      if (e.pointerType !== "touch") return;
+      fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+      window.clearTimeout(longPress);
+      if (fingers.size > 1) return;
+      this.setHovered(this.hexAt(e.offsetX, e.offsetY), this.unitAt(e.offsetX, e.offsetY), false, { x: e.clientX, y: e.clientY });
+      const click = this.clickAt(e);
+      longPress = window.setTimeout(() => {
+        // The finger is still down; its release must not count as a tap as well.
+        this.drag = null;
+        if (click.hex) this.options.onSecondaryClick?.(click);
+      }, LONG_PRESS_MS);
     });
 
     canvas.addEventListener("pointermove", (e) => {
+      const finger = fingers.get(e.pointerId);
+      if (finger && fingers.size === 2) {
+        const other = [...fingers.entries()].find(([id]) => id !== e.pointerId)![1];
+        const before = Math.hypot(finger.x - other.x, finger.y - other.y);
+        const after = Math.hypot(e.offsetX - other.x, e.offsetY - other.y);
+        fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+        if (before > 0) zoomAt((e.offsetX + other.x) / 2, (e.offsetY + other.y) / 2, after / before);
+        this.world.position.set(this.world.x + (e.offsetX - finger.x) / 2, this.world.y + (e.offsetY - finger.y) / 2);
+        this.drag = null;
+        return;
+      }
       if (this.drag) {
         const dx = e.clientX - this.drag.lastX;
         const dy = e.clientY - this.drag.lastY;
         this.drag = { lastX: e.clientX, lastY: e.clientY, distance: this.drag.distance + Math.hypot(dx, dy) };
-        if (this.drag.distance > DRAG_THRESHOLD) {
+        if (this.drag.distance > (finger ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD)) {
+          window.clearTimeout(longPress);
           this.world.position.set(this.world.x + dx, this.world.y + dy);
           canvas.style.cursor = "grabbing";
         }
       }
+      if (finger) return;
       this.setHovered(this.hexAt(e.offsetX, e.offsetY), this.unitAt(e.offsetX, e.offsetY), e.shiftKey, { x: e.clientX, y: e.clientY });
     });
 
     canvas.addEventListener("pointerup", (e) => {
-      const wasClick = this.drag !== null && this.drag.distance <= DRAG_THRESHOLD;
-      this.drag = null;
-      canvas.style.cursor = "";
+      const touch = fingers.delete(e.pointerId);
+      const wasClick = this.drag !== null && this.drag.distance <= (touch ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD);
+      release();
       if (!wasClick) return;
       const click = this.clickAt(e);
       if (e.button === 0) this.options.onClick?.(click);
@@ -816,15 +876,16 @@ export class MapRenderer {
       if (click.hex) this.options.onDoubleClick?.(click);
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-    canvas.addEventListener("pointercancel", () => {
-      this.drag = null;
-      canvas.style.cursor = "";
+    canvas.addEventListener("pointercancel", (e) => {
+      fingers.delete(e.pointerId);
+      release();
     });
-    canvas.addEventListener("pointerleave", () => this.setHovered(null, null, false));
+    // A lifted finger leaves the preview of the tapped hex on the map.
+    canvas.addEventListener("pointerleave", (e) => e.pointerType !== "touch" && this.setHovered(null, null, false));
   }
 
   private clickAt(e: MouseEvent): MapClick {
-    return { hex: this.hexAt(e.offsetX, e.offsetY), unitId: this.unitAt(e.offsetX, e.offsetY), shiftKey: e.shiftKey, pointer: { x: e.clientX, y: e.clientY } };
+    return { hex: this.hexAt(e.offsetX, e.offsetY), unitId: this.unitAt(e.offsetX, e.offsetY), shiftKey: e.shiftKey, touch: e instanceof PointerEvent && e.pointerType === "touch", pointer: { x: e.clientX, y: e.clientY } };
   }
 
   private hexAt(x: number, y: number): Hex | null {

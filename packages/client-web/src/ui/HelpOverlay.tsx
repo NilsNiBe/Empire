@@ -9,6 +9,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ["Right click elsewhere", "Properties of the terrain, when no selected unit can go there"],
   ["Shift + right click", "City menu or terrain, also with units selected"],
   ["Wheel / drag", "Zoom and pan the map"],
+  ["Touch screen", "Tap to select; tap a marked hex twice to move or attack; hold for the right click; two fingers zoom"],
   ["N", "Next unit waiting for orders"],
   ["Space", "Skip the selected units this turn and go to the next one"],
   ["T", "Technology tree"],

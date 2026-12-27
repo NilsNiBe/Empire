@@ -6,6 +6,7 @@ import type { CombatRules } from "./combat";
 import type { EconomyRules } from "./economy";
 import type { HexKey } from "./hex";
 import type { RailProject } from "./infrastructure";
+import type { TurnRecord } from "./history";
 import type { Knowledge } from "./knowledge";
 import type { CivilizationRules, GovernmentRules, WonderRules } from "./civics";
 import type { DifficultyRules } from "./difficulty";
@@ -77,6 +78,8 @@ export type GameState = {
   readonly pastEventIds: readonly string[];
   /** Explored hexes and enemies seen lately per player id (knowledge.ts); without it everybody knows the whole map. */
   readonly knowledge?: Readonly<Record<string, Knowledge>>;
+  /** How the players stood after every round, for the review at the end (history.ts). */
+  readonly history?: readonly TurnRecord[];
   /** Treaty proposals waiting for an answer. */
   readonly proposals: readonly Proposal[];
   /** Turn in which a treaty was last declined or ignored (diplomacy.ts). */

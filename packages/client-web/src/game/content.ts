@@ -64,11 +64,12 @@ const terrainColors: Readonly<Record<string, string>> = Object.fromEntries(terra
 
 /** Colors to choose from; players are named after them. */
 export const PLAYER_COLORS: readonly { readonly name: string; readonly color: string }[] = [
-  { name: "Red", color: "#c0392b" },
-  { name: "Blue", color: "#2e6fd1" },
-  { name: "Orange", color: "#d9730d" },
-  { name: "Purple", color: "#8e44ad" },
-  { name: "Teal", color: "#0f8f8f" },
+  // Chosen so that people with a color vision deficiency can tell them apart as well.
+  { name: "Red", color: "#d03b2e" },
+  { name: "Blue", color: "#2f6bd8" },
+  { name: "Gold", color: "#c08a00" },
+  { name: "Purple", color: "#b84fae" },
+  { name: "Teal", color: "#0a9d86" },
   { name: "Black", color: "#30343b" },
 ];
 

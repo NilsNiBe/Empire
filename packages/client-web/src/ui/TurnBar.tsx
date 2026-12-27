@@ -48,6 +48,16 @@ export function TurnBar(props: Props) {
     </div>
   );
 
+  const humans = state.players.filter((p) => p.controller !== "ai");
+  if (state.winnerId === null && humans.length > 0 && humans.every((p) => state.defeatedPlayerIds.includes(p.id))) {
+    return (
+      <section className="turn-bar">
+        <div className="turn-label">Game over in turn {state.turn}</div>
+        <div className="turn-player">You are defeated</div>
+      </section>
+    );
+  }
+
   if (state.winnerId !== null || player?.controller === "ai") {
     return (
       <section className="turn-bar" style={{ borderColor: playerColors[shownId] }}>
