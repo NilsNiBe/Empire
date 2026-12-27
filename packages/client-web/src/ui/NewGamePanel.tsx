@@ -106,7 +106,7 @@ export function NewGamePanel({ state, rules, options, onStart }: Props) {
               {i > 0 && (
                 <select value={side.controller} aria-label={`Who plays ${who}`} onChange={(e) => change(i, { controller: e.target.value as Side["controller"] })}>
                   <option value="ai">Computer</option>
-                  <option value="human">Human, same screen</option>
+                  <option value="human">Human</option>
                 </select>
               )}
             </div>
@@ -127,6 +127,9 @@ export function NewGamePanel({ state, rules, options, onStart }: Props) {
           </fieldset>
         );
       })}
+      {sides.some((s, i) => i > 0 && s.controller === "human") && (
+        <p className="muted">Humans take turns at this screen, or you invite them under "Play online" after the start.</p>
+      )}
       {sides.some((s) => s.controller === "ai") && (
         <>
           <label>

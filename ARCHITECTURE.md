@@ -65,9 +65,15 @@ save game stores its mods in full, so it always reloads with the rules it was pl
 ## Multiplayer
 
 Today: hotseat (handover screen) and play by file (export a save game after your turn, the
-other player imports it; fog of war shows each side only its view). Network play would reuse
-the same contract: the server holds the GameState and the rules, clients send Actions as JSON,
-the server runs applyAction and broadcasts each player's viewForPlayer. WEGO (design doc 5.3)
+other player imports it; fog of war shows each side only its view) and online play between
+browsers (client `src/online`): every browser holds the full game and applies the same Actions
+in the same order, which works because the engine is deterministic. The host plays the
+computer's sides, checks that guests act only for their own side, passes actions on, and sends
+the whole game when the fingerprints exchanged at the end of a turn differ. `session.ts` knows
+nothing about the transport; `peer.ts` connects two browsers with WebRTC, whose offer and answer
+the players exchange as texts, so no server is needed. Because every browser knows the full
+game, this is for friends: hiding information from a manipulated client would need a server that
+holds the GameState and sends each player only their viewForPlayer. WEGO (design doc 5.3)
 would collect the Actions of all players first and resolve them in a defined order; that needs
 rules for colliding moves and is not implemented.
 

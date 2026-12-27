@@ -559,7 +559,36 @@ Player {0}|Spieler {0}
 Color of {0}|Farbe von {0}
 Who plays {0}|Wer spielt {0}
 Computer|Computer
-Human, same screen|Mensch, gleicher Bildschirm
+Human|Mensch
+Humans take turns at this screen, or you invite them under "Play online" after the start.|Menschen spielen abwechselnd an diesem Bildschirm, oder du lädst sie nach dem Start unter „Online spielen“ ein.
+Play online|Online spielen
+The browsers connect directly, without a game server. For that you exchange two texts with your friend, for example in a chat.|Die Browser verbinden sich direkt, ohne Spielserver. Dafür tauschst du mit deinem Mitspieler zwei Texte aus, zum Beispiel in einem Chat.
+Over the internet|Über das Internet
+A public server of Google (STUN) tells your browser its internet address; your friend learns that address, too.|Ein öffentlicher Server von Google (STUN) teilt deinem Browser seine Internetadresse mit; auch dein Mitspieler erfährt sie.
+Works only when both are in the same network.|Klappt nur, wenn beide im selben Netzwerk sind.
+Connected with the host.|Mit dem Gastgeber verbunden.
+Not connected. Ask the host for a new invitation.|Nicht verbunden. Bitte den Gastgeber um eine neue Einladung.
+Leave the online game|Online-Spiel verlassen
+End the online game|Online-Spiel beenden
+Invite into this game|In dieses Spiel einladen
+Invite|Einladen
+connected|verbunden
+1. Send this link to your friend:|1. Schick diesen Link deinem Mitspieler:
+2. Enter the reply you get back:|2. Trage die Antwort ein, die du zurückbekommst:
+Connect|Verbinden
+Copy|Kopieren
+Copied|Kopiert
+Join a game|Einem Spiel beitreten
+Send this reply back to the host:|Schick diese Antwort an den Gastgeber zurück:
+Keep this page open. The game appears as soon as the host has entered your reply.|Lass diese Seite offen. Das Spiel erscheint, sobald der Gastgeber deine Antwort eingetragen hat.
+Invitation:|Einladung:
+Answer the invitation|Einladung beantworten
+Joining replaces the game you are playing here; save it first if you need it.|Beitreten ersetzt dein laufendes Spiel hier; speichere es vorher, wenn du es noch brauchst.
+This code cannot be read. Copy it completely, without anything else.|Dieser Code ist nicht lesbar. Kopiere ihn vollständig und ohne anderen Text.
+No connection: the networks do not let the two browsers reach each other, or the code is no longer valid.|Keine Verbindung: Die Netzwerke lassen die beiden Browser nicht zueinander, oder der Code gilt nicht mehr.
+The connection was lost. The host can invite again; the game goes on where it was.|Die Verbindung ist abgebrochen. Der Gastgeber kann neu einladen; das Spiel geht dort weiter, wo es war.
+The other player uses a different version of the game. Reload the page on both sides.|Der andere Spieler benutzt eine andere Version des Spiels. Ladet die Seite auf beiden Seiten neu.
+{0} is playing…|{0} ist am Zug …
 People of {0}|Volk von {0}
 Random people|Zufälliges Volk
 {0}; own unit: {1}|{0}; eigene Einheit: {1}

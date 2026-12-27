@@ -1661,3 +1661,37 @@ textarea.export {
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+.online-code {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.online-code textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 4px 0 6px;
+  padding: 6px;
+  border: 1px solid #3a4048;
+  border-radius: 4px;
+  background: #111418;
+  color: #e6e6e6;
+  font: 11px/1.35 ui-monospace, monospace;
+  word-break: break-all;
+  resize: vertical;
+}
+
+.online-players {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.online-players li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 0;
+  font-size: 13px;
+}

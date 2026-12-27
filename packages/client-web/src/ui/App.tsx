@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   applyAction,
   applyMods,
@@ -65,7 +65,9 @@ import { HelpOverlay } from "./HelpOverlay";
 import { HexDetail } from "./HexDetail";
 import { HexPopup } from "./HexPopup";
 import { setLanguage } from "../i18n";
+import { OnlineSession, type Link, type SessionEvents } from "../online/session";
 import { LogList, type LogEntry } from "./LogList";
+import { OnlinePanel } from "./OnlinePanel";
 import { StatisticsOverlay } from "./StatisticsOverlay";
 import { MovePanel } from "./MovePanel";
 import { NewGamePanel } from "./NewGamePanel";
@@ -106,6 +108,11 @@ function uniqueHexes(hexes: readonly Hex[]): Hex[] {
   return [...new Map(hexes.map((h) => [hexKey(h), h])).values()];
 }
 
+/** Code of an invitation the page was opened with (…#join=code). */
+function invitationFromAddress(): string | null {
+  return window.location.hash.startsWith("#join=") ? window.location.hash.slice("#join=".length) : null;
+}
+
 /** The human whose view is shown: the one to move, or the one waiting while the AI plays. */
 function viewerOf(game: GameState): string | null {
   const humans = game.players.filter((p) => p.controller !== "ai" && !game.defeatedPlayerIds.includes(p.id));
@@ -114,12 +121,36 @@ function viewerOf(game: GameState): string | null {
 
 export function App() {
   /** The full game; only actions, saves and the AI see all of it. */
-  const [game, setGame] = useState(initialState);
+  const [game, showGame] = useState(initialState);
+  /** The newest game, also for messages that arrive before the next drawing. */
+  const latestGame = useRef(game);
+  const setGame = useCallback((next: GameState) => {
+    latestGame.current = next;
+    showGame(next);
+  }, []);
+  /** Connection with other browsers, if this is an online game. */
+  const [session, setSession] = useState<OnlineSession | null>(null);
+  /** Side played here in an online game; set for guests once the host has sent the game. */
+  const [localId, setLocalId] = useState<string | null>(null);
+  const [onlineProblem, setOnlineProblem] = useState<string | null>(null);
+  /** Counts comings and goings, which happen inside the session. */
+  const [, countOnlineChange] = useReducer((n: number) => n + 1, 0);
+  const [invitation, setInvitation] = useState(invitationFromAddress);
+  const leaveOnline = useCallback(() => {
+    session?.close();
+    setSession(null);
+    setLocalId(null);
+    setOnlineProblem(null);
+  }, [session]);
   /** Mods of the running game and the rules they produce. */
   const [mods, setMods] = useState<readonly Mod[]>([]);
   const rules = useMemo(() => applyMods(baseRules, mods).rules, [mods]);
   /** Whose eyes the screen shows (fog of war); null when no human plays. */
-  const viewerId = viewerOf(game);
+  const seer = useCallback(
+    (of: GameState) => (localId === null ? viewerOf(of) : of.defeatedPlayerIds.includes(localId) ? null : localId),
+    [localId],
+  );
+  const viewerId = seer(game);
   /** What the viewer knows: enemy units outside their vision are left out. Everything on screen uses this. */
   const state = useMemo(() => (viewerId ? viewForPlayer(game, rules, viewerId) : game), [game, viewerId]);
   const display = useMemo(() => displayFor(game.players), [game.players]);
@@ -199,22 +230,27 @@ export function App() {
 
   const startGame = useCallback(
     (options: NewGameOptions, nextMods: readonly Mod[] = mods) => {
+      leaveOnline();
       const { seed: _once, ...lasting } = options;
       setGameOptions(lasting);
       replaceGame(newGame(options, applyMods(baseRules, nextMods).rules), nextMods);
       setTab("selection");
     },
-    [mods, replaceGame],
+    [mods, replaceGame, leaveOnline],
   );
 
   /** All humans are out; what the computer players do among themselves is not played on. */
   const beaten = game.winnerId === null && viewerId === null && game.players.some((p) => p.controller !== "ai");
-  const aiToMove = game.winnerId === null && !beaten && isAiPlayer(game, game.currentPlayerId);
+  const computerToMove = game.winnerId === null && !beaten && isAiPlayer(game, game.currentPlayerId);
+  /** It is the turn of somebody at another screen. */
+  const friendToMove = game.winnerId === null && localId !== null && !computerToMove && game.currentPlayerId !== localId;
+  /** Nothing to do here but watch. */
+  const aiToMove = computerToMove || friendToMove;
 
   /** Shows what an action did: log, sound, animations; `append` keeps earlier news (used during AI turns). */
   const showEvents = useCallback(
     (events: readonly GameEvent[], before: GameState, after: GameState, append: boolean, fallback?: "move") => {
-      const viewer = viewerOf(before);
+      const viewer = seer(before);
       const seenBefore = viewer ? viewForPlayer(before, rules, viewer) : before;
       const seenAfter = viewer ? viewForPlayer(after, rules, viewer) : after;
       const shown = visibleEvents(events, before, after, seenAfter);
@@ -239,7 +275,7 @@ export function App() {
       if (!isWorthWatching(seenBefore, seenAfter, events)) aiPause.current = AI_HIDDEN_MS;
       else aiPause.current = !settings.animations ? AI_FAST_MS : fights ? AI_FIGHT_MS : AI_MOVE_MS;
     },
-    [rules, settings.sound, settings.animations],
+    [rules, seer, settings.sound, settings.animations],
   );
 
   /** Autosave whenever a human player is about to move. */
@@ -271,16 +307,17 @@ export function App() {
       const result = applyAction(game, rules, { type: "endTurn" });
       if (!result.ok) return;
       setGame(result.state);
+      session?.share({ type: "endTurn" }, result.state);
       setSelection(null);
       setNews([]);
       setLastFights([]);
       showEvents(result.events, game, result.state, false);
       autosave(result.state);
-      if (result.state.winnerId === null && !isAiPlayer(result.state, result.state.currentPlayerId)) {
+      if (localId === null && result.state.winnerId === null && !isAiPlayer(result.state, result.state.currentPlayerId)) {
         setHandoverTo(result.state.currentPlayerId);
       }
     },
-    [game, rules, aiToMove, handoverTo, decisions, untouched, showEvents, autosave],
+    [game, rules, aiToMove, handoverTo, decisions, untouched, showEvents, autosave, session, localId],
   );
 
   const selectCity = useCallback(
@@ -311,18 +348,80 @@ export function App() {
 
   // The AI plays one action per tick until its turn ends.
   useEffect(() => {
-    if (!aiToMove) return;
+    // In an online game only the host plays the computer's sides.
+    if (!computerToMove || session?.role === "guest") return;
     const timer = window.setTimeout(() => {
-      let result = applyAction(game, rules, nextAiAction(game, rules));
+      let action = nextAiAction(game, rules);
+      let result = applyAction(game, rules, action);
       // A rejected AI action would be an engine bug; end the turn rather than stall the game.
-      if (!result.ok) result = applyAction(game, rules, { type: "endTurn" });
+      if (!result.ok) result = applyAction(game, rules, (action = { type: "endTurn" }));
       if (!result.ok) return;
       setGame(result.state);
+      session?.share(action, result.state);
       showEvents(result.events, game, result.state, true);
       if (result.state.currentPlayerId !== game.currentPlayerId) autosave(result.state);
     }, aiPause.current);
     return () => window.clearTimeout(timer);
-  }, [game, rules, aiToMove, showEvents, autosave]);
+  }, [game, rules, computerToMove, showEvents, autosave, session]);
+
+  /** What the session needs from the app; always the newest version, as it outlives single drawings. */
+  const online = useRef<SessionEvents | null>(null);
+  online.current = {
+    current: () => ({ state: latestGame.current, mods }),
+    onGame: (next, nextMods, playerId) => {
+      setMods(nextMods);
+      setGame(next);
+      setLocalId(playerId);
+      setSelection(null);
+      setHandoverTo(null);
+    },
+    onAction: (action) => {
+      const before = latestGame.current;
+      const result = applyAction(before, rules, action);
+      if (!result.ok) return null;
+      setGame(result.state);
+      showEvents(result.events, before, result.state, true);
+      if (result.state.currentPlayerId !== before.currentPlayerId) autosave(result.state);
+      return result.state;
+    },
+    onChange: (problem) => {
+      setOnlineProblem(problem ?? null);
+      countOnlineChange();
+    },
+  };
+  const openSession = (role: "host" | "guest", playerId: string) => {
+    const created = new OnlineSession(role, playerId, {
+      current: () => online.current!.current(),
+      onGame: (...args) => online.current!.onGame(...args),
+      onAction: (action) => online.current!.onAction(action),
+      onChange: (problem) => online.current!.onChange(problem),
+    });
+    setSession(created);
+    return created;
+  };
+  const welcomeGuest = (link: Link, playerId: string) => {
+    const host = session ?? openSession("host", viewerId ?? game.currentPlayerId);
+    setLocalId(host.playerId);
+    setHandoverTo(null);
+    // The computer hands its side over to the guest.
+    if (isAiPlayer(latestGame.current, playerId)) {
+      setGame(setController(latestGame.current, playerId, "human"));
+      host.sendGameToAll();
+    }
+    host.connect(link, playerId);
+  };
+  const joinHost = (link: Link) => {
+    session?.close();
+    setEventLog([]);
+    setNews([]);
+    openSession("guest", "").connect(link);
+    setInvitation(null);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  };
+  // Whoever follows an invitation finds it entered already.
+  useEffect(() => {
+    if (invitation) setTab("game");
+  }, [invitation]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -452,6 +551,7 @@ export function App() {
       const result = applyAction(game, rules, action);
       if (result.ok) {
         setGame(result.state);
+        session?.share(action, result.state);
         setLastError(null);
         const moved = action.type === "moveUnit" || action.type === "moveGroup" || action.type === "railMove";
         showEvents(result.events, game, result.state, false, moved ? "move" : undefined);
@@ -460,7 +560,7 @@ export function App() {
       }
       return result;
     },
-    [game, rules, unitName, showEvents],
+    [game, rules, unitName, showEvents, session],
   );
 
   /** Every selected unit holds its position for good; if all do already, they are released. */
@@ -468,11 +568,14 @@ export function App() {
     let next = game;
     const release = commandable.every((u) => u.guard || u.holding);
     for (const id of commandableIds) {
-      const result = applyAction(next, rules, { type: release ? "releaseHold" : "holdPosition", unitId: id });
-      if (result.ok) next = result.state;
+      const action = { type: release ? "releaseHold" : "holdPosition", unitId: id } as const;
+      const result = applyAction(next, rules, action);
+      if (!result.ok) continue;
+      next = result.state;
+      session?.share(action, next);
     }
     if (next !== game) setGame(next);
-  }, [game, rules, commandable, commandableIds]);
+  }, [game, rules, commandable, commandableIds, session]);
 
   /** The selected units do nothing this turn; on to the next one. */
   const skipSelected = useCallback(() => {
@@ -737,6 +840,16 @@ export function App() {
 
   const gameTab = (
     <>
+      <OnlinePanel
+        state={game}
+        localId={localId ?? viewerId}
+        session={session}
+        problem={onlineProblem}
+        invitation={invitation}
+        onGuest={welcomeGuest}
+        onHost={joinHost}
+        onLeave={leaveOnline}
+      />
       <NewGamePanel state={game} rules={rules} options={gameOptions} onStart={startGame} />
       <SavePanel
         platform={platform}
@@ -745,9 +858,12 @@ export function App() {
         savesVersion={savesVersion}
         mods={mods}
         baseRules={baseRules}
-        onLoad={replaceGame}
+        onLoad={(next, nextMods) => {
+          leaveOnline();
+          replaceGame(next, nextMods);
+        }}
         onStartWithMods={(nextMods) => startGame(gameOptions, nextMods)}
-        onSetAi={(playerId, ai) => setGame((g) => setController(g, playerId, ai ? "ai" : "human"))}
+        onSetAi={(playerId, ai) => setGame(setController(game, playerId, ai ? "ai" : "human"))}
       />
       <SettingsPanel settings={settings} onChange={changeSettings} onHelp={() => setShowHelp(true)} />
       <details className="panel">
@@ -805,6 +921,7 @@ export function App() {
       <aside className="sidebar game-sidebar">
         <TurnBar
           state={state}
+          friendToMove={friendToMove}
           rules={rules}
           playerColors={display.playerColors}
           decisions={decisions}

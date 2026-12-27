@@ -20,6 +20,8 @@ import { readyUnits, type OpenDecision, type SkippedUnits } from "../game/turnHe
 
 type Props = {
   state: GameState;
+  /** In an online game: somebody at another screen has the turn. */
+  friendToMove: boolean;
   rules: GameRules;
   playerColors: Readonly<Record<string, string>>;
   /** What still needs a decision this turn. */
@@ -38,7 +40,7 @@ type Props = {
 
 /** Always visible head of the sidebar: whose turn, the budget at a glance, open decisions, next unit, end turn. */
 export function TurnBar(props: Props) {
-  const { state, rules, playerColors, decisions, skipped, untouched, confirming, onDecide, onSelectCity, onOpenTree, onNextUnit, onEndTurn } = props;
+  const { state, friendToMove, rules, playerColors, decisions, skipped, untouched, confirming, onDecide, onSelectCity, onOpenTree, onNextUnit, onEndTurn } = props;
   const shownId = state.winnerId ?? state.currentPlayerId;
   const player = state.players.find((p) => p.id === shownId);
   const head = (text: string) => (
@@ -58,11 +60,11 @@ export function TurnBar(props: Props) {
     );
   }
 
-  if (state.winnerId !== null || player?.controller === "ai") {
+  if (state.winnerId !== null || friendToMove || player?.controller === "ai") {
     return (
       <section className="turn-bar" style={{ borderColor: playerColors[shownId] }}>
         <div className="turn-label">{state.winnerId !== null ? `Game over after turn ${state.turn}` : `Turn ${state.turn}`}</div>
-        {head(state.winnerId !== null ? `${player?.name} wins` : `${player?.name} (AI) is playing…`)}
+        {head(state.winnerId !== null ? `${player?.name} wins` : friendToMove ? `${player?.name} is playing…` : `${player?.name} (AI) is playing…`)}
       </section>
     );
   }
