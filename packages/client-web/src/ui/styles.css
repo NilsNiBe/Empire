@@ -1655,3 +1655,9 @@ textarea.export {
   background: #1b2026;
 }
 
+
+.tech-step,
+.tech-cost {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

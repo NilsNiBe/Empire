@@ -1,5 +1,8 @@
+import type { Language } from "../i18n";
+
 /** Player preferences, kept on this device. */
 export type Settings = {
+  readonly language: Language;
   readonly sound: boolean;
   readonly animations: boolean;
   /** Ask before ending the turn while units have not moved. */
@@ -18,7 +21,8 @@ const KEY = "empire-settings";
 /** Browser: localStorage; when it is blocked, settings last until the page is closed. */
 export function createBrowserSettings(): SettingsStorage {
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const defaults: Settings = { sound: true, animations: !calm, warnUnits: true, introDone: false };
+  const german = typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("de");
+  const defaults: Settings = { language: german ? "de" : "en", sound: true, animations: !calm, warnUnits: true, introDone: false };
   return {
     load: () => {
       try {

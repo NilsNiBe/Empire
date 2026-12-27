@@ -64,6 +64,7 @@ import { HandoverScreen } from "./HandoverScreen";
 import { HelpOverlay } from "./HelpOverlay";
 import { HexDetail } from "./HexDetail";
 import { HexPopup } from "./HexPopup";
+import { setLanguage } from "../i18n";
 import { LogList, type LogEntry } from "./LogList";
 import { StatisticsOverlay } from "./StatisticsOverlay";
 import { MovePanel } from "./MovePanel";
@@ -147,6 +148,8 @@ export function App() {
   const [openReport, setOpenReport] = useState<BattleReport | null>(null);
   const closeReport = useCallback(() => setOpenReport(null), []);
   const [settings, setSettings] = useState(platform.settings.load);
+  // Every element created from here on is in this language.
+  setLanguage(settings.language);
   /** Choices for the last new game, offered again for the next one. */
   const [gameOptions, setGameOptions] = useState<NewGameOptions>(DEFAULT_GAME);
   const [tab, setTab] = useState<Tab>("selection");
