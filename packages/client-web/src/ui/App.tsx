@@ -63,6 +63,7 @@ import { GroupPanel } from "./GroupPanel";
 import { HandoverScreen } from "./HandoverScreen";
 import { HelpOverlay } from "./HelpOverlay";
 import { HexDetail } from "./HexDetail";
+import { HexPopup } from "./HexPopup";
 import { LogList, type LogEntry } from "./LogList";
 import { MovePanel } from "./MovePanel";
 import { NewGamePanel } from "./NewGamePanel";
@@ -151,6 +152,13 @@ export function App() {
   const [showTree, setShowTree] = useState(false);
   const [cityMenu, setCityMenu] = useState<{ readonly cityId: string; readonly at: { readonly x: number; readonly y: number } } | null>(null);
   const closeCityMenu = useCallback(() => setCityMenu(null), []);
+  /** Terrain properties opened with a right click. */
+  const [hexPopup, setHexPopup] = useState<{
+    readonly hex: Hex;
+    readonly at: { readonly x: number; readonly y: number };
+    readonly problem: string | null;
+  } | null>(null);
+  const closeHexPopup = useCallback(() => setHexPopup(null), []);
   /** Units told to do nothing this turn. */
   const [skipped, setSkipped] = useState(NONE_SKIPPED);
   /** End Turn was pressed with something left to do and waits for a second press. */
@@ -446,15 +454,16 @@ export function App() {
     [game, rules, unitName, showEvents],
   );
 
-  /** Every selected unit that can holds its position. */
+  /** Every selected unit holds its position for good; if all do already, they are released. */
   const holdAll = useCallback(() => {
     let next = game;
+    const release = commandable.every((u) => u.guard || u.holding);
     for (const id of commandableIds) {
-      const result = applyAction(next, rules, { type: "holdPosition", unitId: id });
+      const result = applyAction(next, rules, { type: release ? "releaseHold" : "holdPosition", unitId: id });
       if (result.ok) next = result.state;
     }
     if (next !== game) setGame(next);
-  }, [game, rules, commandableIds]);
+  }, [game, rules, commandable, commandableIds]);
 
   /** The selected units do nothing this turn; on to the next one. */
   const skipSelected = useCallback(() => {
@@ -495,21 +504,30 @@ export function App() {
           return;
         }
       }
-      if (commandable.length === 0) return;
-      const hasEnemy = unitsAt(state, hex).some((u) => u.ownerId !== state.currentPlayerId);
-      if (!hasEnemy) {
+      /** Terrain at the pointer, with the reason if an order was impossible. */
+      const showHex = (problem: string | null) => pointer && setHexPopup({ hex, at: pointer, problem });
+      if (commandable.length === 0 || shiftKey) return showHex(null);
+      if (!unitsAt(state, hex).some((u) => u.ownerId !== state.currentPlayerId)) {
         const byRail = singleUnit !== undefined && railOptions.some((h) => hexKey(h) === hexKey(hex));
-        runAction(byRail ? { type: "railMove", unitId: singleUnit.id, to: hex } : { type: "moveGroup", unitIds: commandableIds, to: hex });
+        const plan = planGroupMove(state, rules, commandableIds, hex);
+        if (byRail) runAction({ type: "railMove", unitId: singleUnit.id, to: hex });
+        else if (plan.ok) runAction({ type: "moveGroup", unitIds: commandableIds, to: hex });
+        // Units standing here already: nothing to explain.
+        else showHex(plan.reason === "same-hex" ? null : describeRejection(plan, unitName));
         return;
       }
       if (!singleUnit) {
-        runAction({ type: "groupAttack", unitIds: commandableIds, hex });
+        const plan = planGroupAttack(state, rules, commandableIds, hex);
+        if (plan.ok) runAction({ type: "groupAttack", unitIds: commandableIds, hex });
+        else showHex(describeRejection(plan));
         return;
       }
       const clicked = strikeFor(state, rules, singleUnit, hex, unitId);
-      if (clicked) runAction(strikeAction(singleUnit, clicked));
+      const preview = clicked && previewStrike(state, rules, singleUnit, clicked);
+      if (clicked && preview && "attack" in preview) runAction(strikeAction(singleUnit, clicked));
+      else showHex(preview && !("attack" in preview) ? `Cannot attack: ${describeRejection(preview)}` : null);
     },
-    [state, commandable, commandableIds, singleUnit, railOptions, runAction, aiToMove],
+    [state, rules, commandable, commandableIds, singleUnit, railOptions, runAction, unitName, aiToMove],
   );
 
   const detailOwnIds = detailHex ? ownUnitIdsAt(detailHex) : [];
@@ -625,7 +643,7 @@ export function App() {
         <OrdersPanel state={state} rules={rules} unit={singleUnit} hoveredHex={hoveredHex} onAction={runAction} />
       )}
       {commandable.some((u) => u.movesLeft > 0) && playing && (
-        <StayPanel state={state} rules={rules} units={commandable} onHold={holdAll} onSkip={skipSelected} />
+        <StayPanel state={state} units={commandable} onHold={holdAll} onSkip={skipSelected} />
       )}
       {singleUnit && railOptions.length > 0 && (
         <section className="panel">
@@ -745,7 +763,7 @@ export function App() {
           onSecondaryClick={handleSecondaryClick}
         />
         {news.length > 0 && <LogList entries={news} className="news" onOpen={setOpenReport} />}
-        {attackForecast && hover.pointer && !cityMenu && (
+        {attackForecast && hover.pointer && !cityMenu && !hexPopup && (
           <BattleHint report={attackForecast} rules={rules} colors={mapDisplay.playerColors} at={hover.pointer} />
         )}
         {state.winnerId !== null && (
@@ -798,7 +816,19 @@ export function App() {
           onAction={runAction}
           onOpenCity={selectCity}
           onOpenTree={() => setShowTree(true)}
+          onOpenTerrain={() => setHexPopup({ hex: state.cities[cityMenu.cityId]!.hex, at: cityMenu.at, problem: null })}
           onClose={closeCityMenu}
+        />
+      )}
+      {hexPopup && (
+        <HexPopup
+          state={state}
+          rules={rules}
+          playerColors={mapDisplay.playerColors}
+          hex={hexPopup.hex}
+          at={hexPopup.at}
+          problem={hexPopup.problem}
+          onClose={closeHexPopup}
         />
       )}
       {showTree && playing && (

@@ -42,7 +42,7 @@ export function skipUnits(state: GameState, skipped: SkippedUnits, unitIds: read
 export function readyUnits(state: GameState, skipped: SkippedUnits = NONE_SKIPPED): Unit[] {
   const ignored = skipped.turn === turnKey(state) ? skipped.ids : NONE_SKIPPED.ids;
   return Object.values(state.units)
-    .filter((u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0 && !u.holding && !ignored.has(u.id))
+    .filter((u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0 && !u.holding && !u.guard && !ignored.has(u.id))
     .sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
 }
 

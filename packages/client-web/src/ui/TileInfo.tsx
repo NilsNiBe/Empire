@@ -25,9 +25,11 @@ type Props = {
   rules: GameRules;
   playerColors: Readonly<Record<string, string>>;
   hex: Hex | null;
+  /** Adds sight, production and which units cannot enter. */
+  detailed?: boolean;
 };
 
-export function TileInfo({ state, rules, playerColors, hex }: Props) {
+export function TileInfo({ state, rules, playerColors, hex, detailed = false }: Props) {
   const tile = hex ? getTile(state.map, hex) : undefined;
   if (!hex || !tile) {
     return <p className="muted">Hover a tile to see details.</p>;
@@ -42,6 +44,9 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
   const resource = resourceId ? getResource(rules, resourceId) : undefined;
   const hasTrack = hexNeighbors(hex).some((n) => state.map.railEdges[edgeKey(hex, n)]);
   const railOwner = state.players.find((p) => railNetwork(state, p.id).has(hexKey(hex)));
+  const type = rules.terrain.terrains.find((t) => t.id === tile.terrainId);
+  const tooSlow = rules.units.unitTypes.filter((t) => t.movementPoints < (type?.moveCost ?? 0)).map((t) => t.name);
+  const neededFor = rules.units.unitTypes.filter((t) => resourceId && t.requiresResources?.includes(resourceId)).map((t) => t.name);
   const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? id;
 
   return (
@@ -62,11 +67,37 @@ export function TileInfo({ state, rules, playerColors, hex }: Props) {
         <dd>{terrain?.moveCost}</dd>
         <dt>Defense bonus</dt>
         <dd>+{terrain?.defenseBonusPercent}%</dd>
+        {detailed && tooSlow.length > 0 && (
+          <>
+            <dt>Cannot enter</dt>
+            <dd>
+              {tooSlow.join(", ")} <span className="muted">(too few movement points)</span>
+            </dd>
+          </>
+        )}
+        {detailed && (
+          <>
+            <dt>Sight</dt>
+            <dd>
+              {type?.sightBonus ? `+${type.sightBonus} for units standing here` : "normal"}
+              {type?.blocksSight && "; blocks the view and artillery fire behind it"}
+            </dd>
+            <dt>City beside it</dt>
+            <dd>{type?.productionYield ? `+${type.productionYield} production per turn` : "no extra production"}</dd>
+          </>
+        )}
         {resource && (
           <>
             <dt>Resource</dt>
             <dd>
               {resource.name} <span className="muted">({resource.kind})</span>
+              {detailed && (
+                <div className="muted">
+                  {neededFor.length > 0
+                    ? `needed for ${neededFor.join(", ")}`
+                    : `+${rules.resources.luxuryStabilityBonus} stability in all cities`}
+                </div>
+              )}
             </dd>
           </>
         )}

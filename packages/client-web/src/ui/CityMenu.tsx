@@ -14,6 +14,7 @@ type Props = {
   onAction: (action: Action) => void;
   onOpenCity: (cityId: string) => void;
   onOpenTree: () => void;
+  onOpenTerrain: () => void;
   onClose: () => void;
 };
 
@@ -21,7 +22,7 @@ type Props = {
 const MARGIN = 8;
 
 /** Right-click menu of an own city: choose the production without leaving the map. */
-export function CityMenu({ state, rules, city, at, color, onAction, onOpenCity, onOpenTree, onClose }: Props) {
+export function CityMenu({ state, rules, city, at, color, onAction, onOpenCity, onOpenTree, onOpenTerrain, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState({ left: at.x, top: at.y });
   const choices = cityChoices(state, rules, city);
@@ -106,6 +107,9 @@ export function CityMenu({ state, rules, city, at, color, onAction, onOpenCity, 
         )}
         <button type="button" role="menuitem" className="menu-item" onClick={pick(() => onOpenCity(city.id))}>
           <span className="menu-name">Open city</span>
+        </button>
+        <button type="button" role="menuitem" className="menu-item" onClick={pick(onOpenTerrain)}>
+          <span className="menu-name">Terrain</span>
         </button>
         {lockedCount > 0 && (
           <button type="button" role="menuitem" className="menu-item" onClick={pick(onOpenTree)}>

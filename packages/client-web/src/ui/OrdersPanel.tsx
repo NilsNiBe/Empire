@@ -37,11 +37,13 @@ type Order = { key: string; label: string; action: Action; problem: string | nul
 export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props) {
   const type = getUnitType(rules.units, unit.typeId);
   const orders: Order[] = [];
-  if (type.attack > 0) {
-    const problem = checkHold(state, rules, unit.id);
+  if (unit.guard || unit.holding) {
+    orders.push({ key: "h", label: "Stop holding position", action: { type: "releaseHold", unitId: unit.id }, problem: null });
+  } else if (type.attack > 0) {
+    const problem = checkHold(state, unit.id);
     orders.push({
       key: "h",
-      label: "Hold position",
+      label: "Hold position for good",
       action: { type: "holdPosition", unitId: unit.id },
       problem: problem && describeRejection(problem),
     });
@@ -127,8 +129,8 @@ export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props)
         ))}
       </ul>
       <p className="muted">
-        Holding gives +{rules.combat.holdPositionPercent}% defense until the unit moves or attacks. Fortifications help
-        whoever defends the hex.
+        Holding gives +{rules.combat.holdPositionPercent}% defense and lasts over all turns until you move the unit; after an attack
+        it is back next turn. Fortifications help whoever defends the hex.
       </p>
     </section>
   );

@@ -1028,6 +1028,29 @@ span.progress-fill {
   overflow-y: auto;
 }
 
+.hex-popup {
+  position: absolute;
+  box-sizing: border-box;
+  width: 310px;
+  max-height: calc(100vh - 16px);
+  padding: 2px;
+  border: 1px solid #3a4048;
+  border-radius: 6px;
+  background: #1b2026;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  overflow-y: auto;
+}
+
+.hex-popup .panel {
+  margin: 0;
+  border: none;
+}
+
+.hex-popup .move-blocked {
+  margin: 10px 12px 0;
+  font-size: 13px;
+}
+
 .menu-head {
   display: flex;
   flex-direction: column;

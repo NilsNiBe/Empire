@@ -78,6 +78,8 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "Only pioneers can build fortifications.";
     case "max-fortification":
       return "This hex is fully fortified.";
+    case "not-holding":
+      return "The unit is not holding its position.";
     case "already-holding":
       return "The unit is already holding position.";
     case "not-fortified":

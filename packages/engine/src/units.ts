@@ -60,6 +60,8 @@ export type Unit = {
   readonly xp: number;
   /** Holding position (design doc 5.2): defense bonus until the unit moves or attacks. */
   readonly holding: boolean;
+  /** Standing order to hold: the unit takes up its position again every turn until it is moved or released. */
+  readonly guard?: boolean;
   /** Supply status for this round (supply.ts), updated at the end of every round. */
   readonly supply: SupplyStatus;
 };

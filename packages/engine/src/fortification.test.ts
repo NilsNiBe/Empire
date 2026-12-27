@@ -4,7 +4,7 @@ import testScenario from "@empire/data/scenarios/test-scenario.json";
 import { applyAction, type Action } from "./actions";
 import { effectiveDefense } from "./combat";
 import { fortificationLevel } from "./fortification";
-import { offsetToHex } from "./hex";
+import { hexNeighbors, offsetToHex } from "./hex";
 import { loadMap, type MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import { createGameState, placeUnit, type GameState } from "./state";
@@ -72,11 +72,35 @@ describe("holding position (design doc 5.2)", () => {
     expect(factor(moved, "u15", "position")).toBe(1);
   });
 
-  it("is only possible before moving", () => {
-    const moved = play(start, [{ type: "moveUnit", unitId: "u15", to: at(7, 4) }]);
-    expect(applyAction(moved, rules, { type: "holdPosition", unitId: "u15" })).toMatchObject({
-      rejection: { reason: "moved-this-turn" },
-    });
+  it("can be ordered after moving and then takes effect from the next turn", () => {
+    const moved = play(start, [
+      { type: "moveUnit", unitId: "u15", to: at(7, 4) },
+      { type: "holdPosition", unitId: "u15" },
+    ]);
+    expect(moved.units.u15).toMatchObject({ guard: true, holding: false, movesLeft: 0 });
+    expect(play(moved, ROUND).units.u15).toMatchObject({ guard: true, holding: true });
+  });
+
+  it("stays in force for good: over many turns and after an attack", () => {
+    let state = play(start, [{ type: "holdPosition", unitId: "u15" }, ...ROUND, ...ROUND, ...ROUND]);
+    expect(state.units.u15!.holding).toBe(true);
+    // An enemy next to it: attacking costs the bonus only until the next turn.
+    state = placeUnit({ ...state, units: { u15: state.units.u15! } }, rules, { ownerId: "p2", typeId: "infantry", hex: hexNeighbors(state.units.u15!.hex)[0]! });
+    const foe = Object.values(state.units).find((u) => u.ownerId === "p2")!;
+    state = play(state, [{ type: "attack", attackerId: "u15", targetId: foe.id }]);
+    expect(state.units.u15).toMatchObject({ holding: false, guard: true });
+    expect(play(state, ROUND).units.u15!.holding).toBe(true);
+  });
+
+  it("ends when released or moved", () => {
+    const held = play(start, [{ type: "holdPosition", unitId: "u15" }, ...ROUND]);
+    const released = play(held, [{ type: "releaseHold", unitId: "u15" }]);
+    expect(released.units.u15).toMatchObject({ holding: false, movesLeft: 5 });
+    expect(released.units.u15!.guard).toBeUndefined();
+    expect(play(released, ROUND).units.u15!.holding).toBe(false);
+    expect(play(held, [{ type: "moveUnit", unitId: "u15", to: at(7, 4) }]).units.u15!.guard).toBeUndefined();
+    expect(applyAction(start, rules, { type: "releaseHold", unitId: "u15" })).toMatchObject({ rejection: { reason: "not-holding" } });
+    expect(applyAction(held, rules, { type: "holdPosition", unitId: "u15" })).toMatchObject({ rejection: { reason: "already-holding" } });
   });
 });
 

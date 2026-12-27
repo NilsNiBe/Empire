@@ -2,7 +2,7 @@ import { hexDistance, hexKey, type Hex } from "./hex";
 import { atWar } from "./diplomacy";
 import { getTile } from "./map";
 import { unitsAt, type GameRules, type GameState } from "./state";
-import { getUnitType } from "./units";
+import { getUnitType, type Unit } from "./units";
 import { canSee, lineOfSightBlocker } from "./vision";
 
 /**
@@ -23,8 +23,7 @@ export type FortificationRejection =
   | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number };
 
 export type HoldRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "already-holding" }
-  | { readonly ok: false; readonly reason: "moved-this-turn" };
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "already-holding" | "not-holding" };
 
 export type ShellRejection =
   | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-bombard" | "not-fortified" | "at-peace" }
@@ -80,19 +79,41 @@ export function fortify(state: GameState, unitId: string): { state: GameState; e
   };
 }
 
-/** Any unit that has not moved this turn may hold position until it moves or attacks. */
-export function checkHold(state: GameState, rules: GameRules, unitId: string): HoldRejection | null {
+/** Any own unit without that standing order may be told to hold its position. */
+export function checkHold(state: GameState, unitId: string): HoldRejection | null {
   const unit = state.units[unitId];
   if (!unit) return { ok: false, reason: "unknown-unit" };
   if (unit.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-unit" };
-  if (unit.holding) return { ok: false, reason: "already-holding" };
-  if (unit.movesLeft < getUnitType(rules.units, unit.typeId).movementPoints) return { ok: false, reason: "moved-this-turn" };
-  return null;
+  return unit.guard ? { ok: false, reason: "already-holding" } : null;
 }
 
-export function hold(state: GameState, unitId: string): GameState {
+/**
+ * Standing order to hold the position. A unit that has not moved gets the bonus at once, one that
+ * has moved from its next turn on. The rest of its movement is used up.
+ */
+export function hold(state: GameState, rules: GameRules, unitId: string): GameState {
   const unit = state.units[unitId]!;
-  return { ...state, units: { ...state.units, [unitId]: { ...unit, holding: true, movesLeft: 0 } } };
+  const unmoved = unit.movesLeft >= getUnitType(rules.units, unit.typeId).movementPoints;
+  const holding = unit.holding || unmoved;
+  return { ...state, units: { ...state.units, [unitId]: { ...unit, holding, guard: true, movesLeft: 0 } } };
+}
+
+export function checkRelease(state: GameState, unitId: string): HoldRejection | null {
+  const unit = state.units[unitId];
+  if (!unit) return { ok: false, reason: "unknown-unit" };
+  if (unit.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-unit" };
+  return unit.guard || unit.holding ? null : { ok: false, reason: "not-holding" };
+}
+
+/** Ends the standing order; the unit waits for orders again. */
+export function release(state: GameState, unitId: string): GameState {
+  return { ...state, units: { ...state.units, [unitId]: withoutGuard({ ...state.units[unitId]!, holding: false }) } };
+}
+
+/** The unit without its standing order, as after any move. */
+export function withoutGuard(unit: Unit): Unit {
+  const { guard: _ended, ...rest } = unit;
+  return rest;
 }
 
 /** Artillery shells the fortification of a hex (design doc 7.2): same conditions as bombardment. */

@@ -26,10 +26,13 @@ export function UnitInfo({ state, rules, unit, playerColor, next }: Props) {
         <dd>
           {unit.currentHp} / {type.maxHp}
         </dd>
-        {unit.holding && (
+        {(unit.holding || unit.guard) && (
           <>
             <dt>Order</dt>
-            <dd>Holding position</dd>
+            <dd>
+              Holding position until moved or released
+              {!unit.holding && <span className="muted"> (bonus from next turn)</span>}
+            </dd>
           </>
         )}
         <dt>Supply</dt>

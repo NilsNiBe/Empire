@@ -1,23 +1,23 @@
-import { checkHold, type GameRules, type GameState, type Unit } from "@empire/engine";
+import { checkHold, type GameState, type Unit } from "@empire/engine";
 
 type Props = {
   state: GameState;
-  rules: GameRules;
   units: readonly Unit[];
   onHold: () => void;
   onSkip: () => void;
 };
 
 /** For units that stay on purpose, so that they are not taken for forgotten ones. */
-export function StayPanel({ state, rules, units, onHold, onSkip }: Props) {
-  const canHold = units.some((u) => checkHold(state, rules, u.id) === null);
+export function StayPanel({ state, units, onHold, onSkip }: Props) {
+  const canHold = units.some((u) => checkHold(state, u.id) === null);
+  const allHold = units.every((u) => u.guard || u.holding);
   return (
     <section className="panel">
       <h2>Stay here</h2>
       <div className="new-game-row">
         {units.length > 1 && (
-          <button type="button" className="secondary-button" disabled={!canHold} onClick={onHold} title="Defense bonus until they move (H)">
-            All hold position (H)
+          <button type="button" className="secondary-button" disabled={!canHold && !allHold} onClick={onHold} title="Defense bonus, every turn until they are moved (H)">
+            {allHold ? "All stop holding (H)" : "All hold position (H)"}
           </button>
         )}
         <button type="button" className="secondary-button" onClick={onSkip} title="No orders this turn, on to the next unit (Space)">

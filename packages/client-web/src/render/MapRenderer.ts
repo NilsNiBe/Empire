@@ -39,6 +39,7 @@ const CITY_BAR_WIDTH = 22;
 const IDLE_COLOR = 0xe67e22;
 const BADGE_COLOR = 0x222831;
 const ATTENTION_COLOR = 0xff9800;
+const SHIELD_COLOR = 0xffffff;
 const FOG_COLOR = 0x0b0e12;
 const STABILITY_LABEL_COLORS: Readonly<Record<string, number>> = { unrest: 0xffd54a, protest: 0xffb74d, crisis: 0xff6b5f };
 const FORT_COLOR = 0x6b5434;
@@ -116,9 +117,8 @@ export class MapRenderer {
   private readonly networkLayer = new Graphics();
   private readonly projectLayer = new Graphics();
   private readonly targetLayer = new Graphics();
-  /** Ring and number showing how much room is left on occupied hexes. */
+  /** Ring showing how much room is left on occupied hexes. */
   private readonly spaceLayer = new Graphics();
-  private readonly spaceLabels = new Container<Text>();
   private readonly unitLayer = new Graphics();
   private readonly selectionLayer = new Graphics();
   private readonly attentionLayer = new Graphics();
@@ -154,7 +154,6 @@ export class MapRenderer {
       this.targetLayer,
       this.spaceLayer,
       this.unitLayer,
-      this.spaceLabels,
       this.attentionLayer,
       this.selectionLayer,
       this.pathLayer,
@@ -560,14 +559,14 @@ export class MapRenderer {
     }
   }
 
-  /** Space gauge and free points of every occupied hex. */
+  /** Space gauge of every occupied hex. */
   private drawSpace(hexes: readonly Hex[]): void {
     const g = this.spaceLayer;
     g.clear();
     const segments = gaugeSegments(this.rules.units.hexCapacity);
-    hexes.forEach((h, i) => {
+    for (const h of hexes) {
       const center = hexToPixel(h);
-      const { used, free, full } = spaceUse(this.state, this.rules, h);
+      const { used, full } = spaceUse(this.state, this.rules, h);
       const color = full ? SPACE_FULL_COLOR : SPACE_USED_COLOR;
       segments.forEach((points, point) => {
         const line = points.flatMap((p) => [center.x + p.x, center.y + p.y]);
@@ -575,14 +574,7 @@ export class MapRenderer {
         g.poly(line, false).stroke({ width: 4, color: 0x111111, alpha: point < used ? 0.85 : 0.4 });
         if (point < used) g.poly(line, false).stroke({ width: 2.4, color });
       });
-      // Labels are reused: creating text is slow and units move often.
-      const label = this.spaceLabels.children[i] ?? this.spaceLabels.addChild(createSpaceLabel());
-      label.visible = true;
-      label.text = `${free}`;
-      label.style.fill = color;
-      label.position.set(center.x + HEX_SIZE * 0.56, center.y + HEX_SIZE * 0.42);
-    });
-    for (const label of this.spaceLabels.children.slice(hexes.length)) label.visible = false;
+    }
   }
 
   private drawUnitBox(g: Graphics, box: UnitBox, center: Point): void {
@@ -609,6 +601,15 @@ export class MapRenderer {
     const barY = y + box.height + bar.gap;
     g.rect(x, barY, box.width, bar.height).fill(0x222222);
     g.rect(x, barY, box.width * hpRatio, bar.height).fill(hpColor(hpRatio));
+
+    // Shield: holds its position; hollow while the bonus only starts next turn.
+    if (unit.holding || unit.guard) {
+      const [cx, top] = [x + box.width, y - 3.4];
+      g.poly([cx - 3, top, cx + 3, top, cx + 3, top + 3.6, cx, top + 7, cx - 3, top + 3.6])
+        .fill(unit.holding ? SHIELD_COLOR : 0x111111)
+        .stroke({ width: 1, color: unit.holding ? 0x111111 : SHIELD_COLOR });
+      return;
+    }
 
     // Movement marker for the current player's units, encoded by shape (not color, which HP bars and
     // selection already use): filled dot = full MP, ring = partly used, none = no MP left.
@@ -809,16 +810,6 @@ function drawSymbol(g: Graphics, typeId: string, x: number, y: number, width: nu
     if (s.kind === "line") g.poly(points, false).stroke({ width: s.width, color });
     else g.poly(points).fill(color);
   }
-}
-
-function createSpaceLabel(): Text {
-  const label = new Text({
-    text: "",
-    style: { fontFamily: "system-ui, sans-serif", fontSize: 11.5, fontWeight: "800", stroke: { color: 0x111111, width: 3 } },
-    resolution: 4,
-  });
-  label.anchor.set(0.5, 0.5);
-  return label;
 }
 
 function clamp(value: number, min: number, max: number): number {

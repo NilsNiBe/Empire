@@ -1,4 +1,5 @@
 import { effectTotal } from "./effects";
+import { withoutGuard } from "./fortification";
 import { hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { edgeKey } from "./map";
 import { isPeaceCity } from "./movement";
@@ -125,7 +126,7 @@ export function railMove(state: GameState, rules: GameRules, unitId: string, to:
   const unit = state.units[unitId]!;
   return {
     ...state,
-    units: { ...state.units, [unitId]: { ...unit, hex: to, movesLeft: 0, holding: false } },
+    units: { ...state.units, [unitId]: withoutGuard({ ...unit, hex: to, movesLeft: 0, holding: false }) },
     railCapacityUsed: state.railCapacityUsed + getUnitType(rules.units, unit.typeId).spaceCost,
   };
 }

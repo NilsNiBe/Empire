@@ -6,14 +6,15 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ["Shift + click", "Add a unit to the group or remove it"],
   ["Double click", "Select all your units on a hex"],
   ["Right click", "Move the selection there, or attack; on your city: choose its production"],
-  ["Shift + right click", "Production menu of a city, also with units selected"],
+  ["Right click elsewhere", "Properties of the terrain, when no selected unit can go there"],
+  ["Shift + right click", "City menu or terrain, also with units selected"],
   ["Wheel / drag", "Zoom and pan the map"],
   ["N", "Next unit waiting for orders"],
   ["Space", "Skip the selected units this turn and go to the next one"],
   ["T", "Technology tree"],
   ["Enter", "End the turn"],
   ["Esc", "Clear the selection"],
-  ["H", "Hold position until the next order (defense bonus, no reminder)"],
+  ["H", "Hold position for good (defense bonus, no reminder); again to stop"],
   ["B", "Settlers: found a city"],
   ["F / D / R", "Pioneers: fortify / build a supply depot / repair track"],
   ["X", "Fighting unit on a railway: destroy the track"],
@@ -64,9 +65,9 @@ export function HelpOverlay({ rules, onClose }: Props) {
         </p>
         <h3>On the map</h3>
         <ul>
-          <li>Blue dot on a unit: full movement. Ring: partly used. None: done for this turn.</li>
+          <li>Blue dot on a unit: full movement. Ring: partly used. None: done for this turn. Shield: holds its position.</li>
           <li>
-            Ring and number on an occupied hex: space used, and points still free. Orange means no unit fits any more.
+            Ring on an occupied hex: every bright segment is one space point in use. Orange means no unit fits any more.
           </li>
           <li>Below your cities: what they build and the turns left. An orange ! means the city builds nothing.</li>
           <li>Gold pips: experience, up to three for elite units.</li>

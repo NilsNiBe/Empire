@@ -253,8 +253,8 @@ function pioneerAction(state: GameState, rules: GameRules, unit: Unit, truth: Ga
 }
 
 /** Holding position when possible, otherwise leaving the unit where it is. */
-function holdOrStay(state: GameState, rules: GameRules, unit: Unit): Action | null {
-  return checkHold(state, rules, unit.id) ? null : { type: "holdPosition", unitId: unit.id };
+function holdOrStay(state: GameState, unit: Unit): Action | null {
+  return checkHold(state, unit.id) ? null : { type: "holdPosition", unitId: unit.id };
 }
 
 function militaryAction(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
@@ -273,11 +273,11 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit, truth: G
 
   // Artillery that has enemies within reach stays put so it can fire next turn.
   const type = getUnitType(rules.units, unit.typeId);
-  if (type.rangedAttack && enemyWithin(state, unit.hex, me, type.range + 1)) return holdOrStay(state, rules, unit);
+  if (type.rangedAttack && enemyWithin(state, unit.hex, me, type.range + 1)) return holdOrStay(state, unit);
 
   const home = cityAt(state, unit.hex);
   if (home?.ownerId === me && needsGarrison(state, rules, home) && militaryAt(state, rules, home.hex, me).length <= 1) {
-    return holdOrStay(state, rules, unit);
+    return holdOrStay(state, unit);
   }
 
   const unguarded = ownCities(state, me).filter((c) => needsGarrison(state, rules, c) && militaryAt(state, rules, c.hex, me).length === 0);
@@ -301,7 +301,7 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit, truth: G
     ? strengthNear(state, rules, target.ownerId, target.hex, 2)
     : strength(truth, rules, target.ownerId) / ownCities(state, target.ownerId).length;
   if (hexDistance(unit.hex, target.hex) <= STAGING_DISTANCE && gathered < defenders * ATTACK_SUPERIORITY) {
-    return holdOrStay(state, rules, unit);
+    return holdOrStay(state, unit);
   }
   return moveTowards(state, rules, unit, target.hex, truth);
 }

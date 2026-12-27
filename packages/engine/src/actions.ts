@@ -32,10 +32,13 @@ import { hexKey, type Hex } from "./hex";
 import {
   checkFortify,
   checkHold,
+  checkRelease,
   checkShell,
   fortify,
   hold,
+  release,
   shell,
+  withoutGuard,
   type FortificationChangedEvent,
   type FortificationRejection,
   type HoldRejection,
@@ -96,6 +99,7 @@ export type Action =
   | { readonly type: "sabotageRail"; readonly unitId: string }
   | { readonly type: "repairRail"; readonly unitId: string }
   | { readonly type: "holdPosition"; readonly unitId: string }
+  | { readonly type: "releaseHold"; readonly unitId: string }
   | { readonly type: "shellFortification"; readonly unitId: string; readonly hex: Hex }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
   | { readonly type: "buyUnit"; readonly cityId: string }
@@ -270,9 +274,14 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       return { ok: true, ...repairRail(state, action.unitId) };
     }
     case "holdPosition": {
-      const rejection = checkHold(state, rules, action.unitId);
+      const rejection = checkHold(state, action.unitId);
       if (rejection) return reject(rejection);
-      return { ok: true, state: hold(state, action.unitId), events: [] };
+      return { ok: true, state: hold(state, rules, action.unitId), events: [] };
+    }
+    case "releaseHold": {
+      const rejection = checkRelease(state, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: release(state, action.unitId), events: [] };
     }
     case "shellFortification": {
       const rejection = checkShell(state, rules, action.unitId, action.hex);
@@ -366,7 +375,7 @@ function march(state: GameState, rules: GameRules, moves: readonly UnitMove[]): 
       movesLeft = 0;
       events.push({ type: "moveInterrupted", unitId, hex, enemyHex: path[ambush]! });
     }
-    next = { ...next, units: { ...next.units, [unitId]: { ...unit, hex, movesLeft, holding: false } } };
+    next = { ...next, units: { ...next.units, [unitId]: withoutGuard({ ...unit, hex, movesLeft, holding: false }) } };
     stops.set(hexKey(hex), hex);
   }
   for (const hex of stops.values()) {
@@ -461,8 +470,12 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
   const settled = world.state;
   const units: Record<string, Unit> = {};
   for (const unit of Object.values(settled.units)) {
-    const movesLeft = unit.ownerId === next.id ? getUnitType(rules.units, unit.typeId).movementPoints : unit.movesLeft;
-    units[unit.id] = { ...unit, movesLeft };
+    if (unit.ownerId !== next.id) {
+      units[unit.id] = unit;
+      continue;
+    }
+    // Units with a standing order take up their position again, e.g. after an attack.
+    units[unit.id] = { ...unit, movesLeft: getUnitType(rules.units, unit.typeId).movementPoints, holding: unit.holding || unit.guard === true };
   }
 
   const passed: GameState = {
