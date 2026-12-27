@@ -32,6 +32,7 @@ for (const id of new Set(games.map((g) => g.scenario))) {
   for (const g of own) for (const [type, n] of Object.entries(g.built)) built[type] = (built[type] ?? 0) + n;
   console.log(`\n${id}: ${own.length} games`);
   console.log(`  winners: ${count(own, (g) => g.winner)}`);
+  if (new Set(own.map((g) => g.people)).size > 2) console.log(`  winning civilizations: ${count(own, (g) => g.people)}`);
   console.log(`  conditions: ${count(own, (g) => g.condition)}`);
   console.log(`  turns: ${turns[0]} to ${turns.at(-1)}, median ${turns[Math.floor(turns.length / 2)]}`);
   const perGame = (key) => (own.reduce((sum, g) => sum + g.rail[key], 0) / own.length).toFixed(1);

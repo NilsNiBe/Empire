@@ -31,14 +31,27 @@ const OUT_DIR = join(import.meta.dirname, "../../node_modules/.cache/balance");
 
 const def = (scenario: unknown, map: unknown) => ({ scenario: scenario as ScenarioDefinition, map: map as MapDefinition });
 const { players } = twinRiversScenario as unknown as ScenarioDefinition;
-const random = (width: number, height: number, seed: number) => ({ ...generateScenario({ width, height, seed }, players), seed, label: `random-${width}x${height}` });
-const GAMES = [
+const random = (width: number, height: number, seed: number, sides = players, label = `random-${width}x${height}`) => ({
+  ...generateScenario({ width, height, seed }, sides),
+  seed,
+  label,
+});
+const CIVILIZATIONS = rules.civilizations.civilizations.map((c) => c.id);
+const sidesOf = (civilizationIds: readonly string[]) => civilizationIds.map((civilizationId, i) => ({ id: `p${i + 1}`, name: `P${i + 1}`, civilizationId }));
+/** Every civilization against every other, once on each side. */
+const DUELS = CIVILIZATIONS.flatMap((a) => CIVILIZATIONS.filter((b) => b !== a).map((b) => [a, b]));
+/** BALANCE_ONLY=<label> plays one group, the duels of the civilizations then with more seeds. */
+const ONLY = process.env.BALANCE_ONLY;
+const ALL_GAMES = [
   ...range(1, 40).map((seed) => ({ ...def(twinRiversScenario, twinRiversMap), seed, label: "twin-rivers" })),
   ...range(1, 10).map((seed) => ({ ...def(testScenario, testMap), seed, label: "test-scenario" })),
   ...range(1, 24).map((seed) => random(18, 12, seed)),
-  ...range(1, 24).map((seed) => random(22, 14, seed)),
+  ...range(1, 24).map((seed) => random(24, 16, seed)),
   ...range(1, 10).map((seed) => random(30, 18, seed)),
+  ...DUELS.flatMap((duel, i) => range(1, ONLY ? 5 : 2).map((n) => random(18, 12, 100 * n + i, sidesOf(duel), "civilizations"))),
+  ...range(1, 8).map((seed) => random(30, 18, seed, sidesOf(range(0, 3).map((i) => CIVILIZATIONS[(seed + i) % CIVILIZATIONS.length]!)), "four-players")),
 ];
+const GAMES = ALL_GAMES.filter((g) => !ONLY || g.label === ONLY);
 
 function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -48,7 +61,7 @@ type Game = (typeof GAMES)[number];
 
 async function playOut(game: Game) {
   let state: GameState = loadScenario({ ...game.scenario, seed: game.seed }, game.map, rules);
-  state = startExploration(setController(setController(state, "p1", "ai"), "p2", "ai"), rules);
+  state = startExploration(state.players.reduce((s, p) => setController(s, p.id, "ai"), state), rules);
   const built: Record<string, number> = {};
   let founded = 0;
   let captured = 0;
@@ -76,14 +89,15 @@ async function playOut(game: Game) {
     scenario: game.label,
     seed: game.seed,
     winner: state.winnerId ?? "none",
+    people: state.players.find((p) => p.id === state.winnerId)?.civilizationId ?? "none",
     condition: state.victoryCondition ?? "-",
     turn: state.turn,
-    cities: `${cities("p1")}:${cities("p2")}`,
+    cities: state.players.map((p) => cities(p.id)).join(":"),
     founded,
     captured,
     wonders: Object.keys(state.wonders).length,
     citizens: Object.values(state.cities).reduce((sum, c) => sum + c.population, 0) / Object.keys(state.cities).length,
-    gold: `${state.treasury.p1}:${state.treasury.p2}`,
+    gold: state.players.map((p) => state.treasury[p.id]).join(":"),
     built,
     rail,
   };

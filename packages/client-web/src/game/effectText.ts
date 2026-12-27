@@ -7,6 +7,7 @@ const EFFECT_TEXT: Readonly<Record<string, (amount: number) => string>> = {
   supplyRange: (n) => `${signed(n)} supply range`,
   cityIncome: (n) => `${signed(n)} gold per city`,
   cityProduction: (n) => `${signed(n)} production per city`,
+  cityFood: (n) => `${signed(n)} food per city`,
   cityResearch: (n) => `${signed(n)} research per city`,
   stability: (n) => `${signed(n)} stability in every city`,
   adminStep: (n) => `${signed(n)} hexes administration range`,

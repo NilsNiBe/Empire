@@ -151,7 +151,7 @@ export function EditorView({ rules, display, start, onClose, onPlay }: Props) {
               type="button"
               className="secondary-button"
               disabled={problem !== null}
-              onClick={() => onPlay(setController(loadScenario(draft.scenario, draft.map, rules), "p2", "ai"))}
+              onClick={() => onPlay(draft.scenario.players.slice(1).reduce((s, p) => setController(s, p.id, "ai"), loadScenario(draft.scenario, draft.map, rules)))}
             >
               Play against the AI
             </button>

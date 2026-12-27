@@ -1,9 +1,10 @@
 import { applyAction, type Action, type GameState } from "@empire/engine";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GAME, newGame, rules } from "./content";
+import { rules } from "./content";
+import { gameWithArmies } from "./testGame";
 import { firstStepsDone, NONE_SKIPPED, nextReadyUnit, openDecisions, readyUnits, skipUnits, untouchedUnits } from "./turnHelp";
 
-const start = newGame({ ...DEFAULT_GAME, map: "small", seed: 1 });
+const start = gameWithArmies();
 
 function act(state: GameState, action: Action): GameState {
   const result = applyAction(state, rules, action);

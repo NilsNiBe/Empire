@@ -1346,6 +1346,49 @@ span.progress-fill {
   font-size: 13px;
 }
 
+.new-game label.map-option {
+  display: flex;
+  gap: 6px;
+}
+
+.side-choice {
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 6px 10px 10px;
+  border: 1px solid #2a2f36;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.side-choice > select {
+  width: 100%;
+}
+
+.color-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.color-choice select {
+  flex: 1;
+  width: 0;
+}
+
+.color-dot {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid #111418;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.color-dot.chosen {
+  border-color: #ffffff;
+}
+
 .new-game input,
 .sidebar select {
   box-sizing: border-box;

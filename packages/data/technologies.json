@@ -3,7 +3,7 @@
   "technologies": [
     { "id": "engineering", "name": "Engineering", "epoch": 1, "cost": 10, "requires": [], "unlocks": ["pioneers"] },
     { "id": "horsemanship", "name": "Horsemanship", "epoch": 1, "cost": 12, "requires": [], "unlocks": ["cavalry"] },
-    { "id": "elite_regiments", "name": "Elite Regiments", "epoch": 1, "cost": 16, "requires": [], "unlocks": ["grenadiers", "hussars"] },
+    { "id": "elite_regiments", "name": "Elite Regiments", "epoch": 1, "cost": 16, "requires": [], "unlocks": ["grenadiers", "hussars", "rangers", "guards", "lancers", "yeomen"] },
     { "id": "ballistics", "name": "Ballistics", "epoch": 1, "cost": 16, "requires": ["engineering"], "unlocks": ["artillery", "anti_tank"] },
     { "id": "railway_engineering", "name": "Railway Engineering", "epoch": 1, "cost": 18, "requires": [], "unlocks": [], "effects": [{ "kind": "railCapacity", "amount": 6 }] },
     { "id": "banking", "name": "Banking", "epoch": 1, "cost": 20, "requires": [], "unlocks": [], "effects": [{ "kind": "cityIncome", "amount": 1 }] },

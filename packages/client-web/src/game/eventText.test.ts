@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { initialState, rules } from "./content";
+import { newGame, rules } from "./content";
 import { describeEvent } from "./eventText";
+import { DUEL } from "./testGame";
+
+const initialState = newGame(DUEL);
 
 describe("describeEvent", () => {
   it("names the captured city and the new owner", () => {

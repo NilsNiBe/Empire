@@ -1,11 +1,12 @@
 import { hexDistance, hexesInRange, hexLine, hexNeighbors, hexToOffset, offsetToHex, type Hex } from "./hex";
 import type { MapDefinition } from "./map";
+import { generateHomes } from "./mapgenHomes";
 import { nextRandom } from "./rng";
 import type { ScenarioDefinition } from "./scenario";
 import { RuleError } from "./units";
 
 /**
- * Random maps for two players. Like the Twin Rivers scenario every map is
+ * Random maps. For more than two players see mapgenHomes.ts; for two, like the Twin Rivers scenario, every map is
  * point-symmetric: the top half is generated and rotated by 180°, so both sides
  * get the same land. The result is an ordinary map and scenario definition;
  * the same options always give the same map.
@@ -19,6 +20,8 @@ export type MapOptions = {
 };
 
 type Cell = readonly [number, number];
+
+export const MAX_PLAYERS = 4;
 
 export const MIN_MAP_WIDTH = 14;
 export const MIN_MAP_HEIGHT = 8;
@@ -43,7 +46,8 @@ export function generateScenario(
     throw new RuleError(`Random maps need at least ${MIN_MAP_WIDTH} columns, ${MIN_MAP_HEIGHT} rows and an even number of rows`);
   }
   const [red, blue] = players;
-  if (!red || !blue || players.length !== 2) throw new RuleError("Random maps need exactly two players");
+  if (players.length > 2 && players.length <= MAX_PLAYERS) return generateHomes(options, players, PATCHES, TILES_PER_EXTRA_RESOURCE);
+  if (!red || !blue || players.length !== 2) throw new RuleError(`Random maps need two to ${MAX_PLAYERS} players`);
 
   let rng = seed >>> 0;
   const random = () => {
@@ -92,7 +96,7 @@ export function generateScenario(
   );
   if (!second) throw new RuleError(`No room for two cities per side on a ${width}×${height} map`);
 
-  // Open ground around the capital and between the cities for the starting army.
+  // Open ground around the capital and between the cities.
   const around = hexNeighbors(hexOf(capital)).map(cellOf).filter(inside);
   const towards = [...around].sort((a, b) => distance(a, second) - distance(b, second));
   const [front, flank] = [towards[0]!, towards[1]!];
@@ -139,20 +143,6 @@ export function generateScenario(
 
   const id = `random-${width}x${height}-${seed}`;
   const name = `Random map ${width}×${height}`;
-  const army: readonly (readonly [string, Cell])[] = [
-    ["infantry", capital],
-    ["infantry", capital],
-    ["tank", front],
-    ["artillery", front],
-    ["cavalry", flank],
-    ["cavalry", flank],
-    ["infantry", outpost],
-    ["infantry", outpost],
-    ["pioneers", outpost],
-    ["infantry", second],
-    ["infantry", second],
-    ["settlers", rear],
-  ];
   return {
     map: {
       id,
@@ -173,18 +163,19 @@ export function generateScenario(
       cities: [
         { id: "c1", name: "Redhold", ownerId: red.id, at: capital, capital: true },
         { id: "c2", name: "Westford", ownerId: red.id, at: second },
+        // Moving second is made up for by a small head start in production.
         { id: "c3", name: "Bluecrest", ownerId: blue.id, at: mirror(capital), capital: true },
-        { id: "c4", name: "Eastmere", ownerId: blue.id, at: mirror(second) },
+        { id: "c4", name: "Eastmere", ownerId: blue.id, at: mirror(second), producing: "infantry" },
       ],
       fortifications: [
         { at: capital, level: 1 },
         { at: mirror(capital), level: 1 },
       ],
-      // Interleaved so that unit ids alternate between the sides.
-      units: army.flatMap(([typeId, at]) => [
-        { ownerId: red.id, typeId, at },
-        { ownerId: blue.id, typeId, at: mirror(at) },
-      ]),
+      // Armies are built in the cities, as on Twin Rivers.
+      units: [
+        { ownerId: red.id, typeId: "settlers", at: rear },
+        { ownerId: blue.id, typeId: "settlers", at: mirror(rear) },
+      ],
     },
   };
 }

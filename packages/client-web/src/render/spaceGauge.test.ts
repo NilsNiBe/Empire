@@ -1,10 +1,11 @@
 import { unitsAt } from "@empire/engine";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GAME, newGame, rules } from "../game/content";
+import { rules } from "../game/content";
+import { gameWithArmies } from "../game/testGame";
 import { HEX_SIZE } from "./layout";
 import { gaugeSegments, spaceNeeded, spaceUse } from "./spaceGauge";
 
-const start = newGame({ ...DEFAULT_GAME, map: "small", seed: 1 });
+const start = gameWithArmies();
 const capital = Object.values(start.cities).find((c) => c.capital && c.ownerId === "p1")!;
 
 describe("space gauge", () => {

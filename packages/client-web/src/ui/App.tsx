@@ -33,7 +33,7 @@ import {
   DEFAULT_GAME,
   defaultDefinitions,
   initialState,
-  mapDisplay,
+  displayFor,
   newGame,
   rules as baseRules,
   type NewGameOptions,
@@ -120,6 +120,7 @@ export function App() {
   const viewerId = viewerOf(game);
   /** What the viewer knows: enemy units outside their vision are left out. Everything on screen uses this. */
   const state = useMemo(() => (viewerId ? viewForPlayer(game, rules, viewerId) : game), [game, viewerId]);
+  const display = useMemo(() => displayFor(game.players), [game.players]);
   const visible = useMemo(() => (viewerId ? visibleHexes(game, rules, viewerId) : null), [game, viewerId]);
   /** Hotseat: the next human must confirm before their side of the map is shown. */
   const [handoverTo, setHandoverTo] = useState<string | null>(null);
@@ -200,7 +201,9 @@ export function App() {
     [mods, replaceGame],
   );
 
-  const aiToMove = game.winnerId === null && isAiPlayer(game, game.currentPlayerId);
+  /** All humans are out; what the computer players do among themselves is not played on. */
+  const beaten = game.winnerId === null && viewerId === null && game.players.some((p) => p.controller !== "ai");
+  const aiToMove = game.winnerId === null && !beaten && isAiPlayer(game, game.currentPlayerId);
 
   /** Shows what an action did: log, sound, animations; `append` keeps earlier news (used during AI turns). */
   const showEvents = useCallback(
@@ -537,7 +540,7 @@ export function App() {
     return (
       <EditorView
         rules={rules}
-        display={mapDisplay}
+        display={display}
         start={defaultDefinitions}
         onClose={() => setEditing(false)}
         onPlay={(next) => {
@@ -553,7 +556,7 @@ export function App() {
       state={state}
       rules={rules}
       city={detailCity}
-      playerColors={mapDisplay.playerColors}
+      playerColors={display.playerColors}
       onSetProduction={(cityId, unitTypeId) => runAction({ type: "setProduction", cityId, unitTypeId })}
       onBuy={(cityId) => runAction({ type: "buyUnit", cityId })}
       onSetSeat={(cityId, seat) => runAction({ type: "setProvinceSeat", cityId, seat })}
@@ -590,12 +593,12 @@ export function App() {
         </button>
       )}
       {groupAttackPlan?.ok && hoveredHex && (
-        <GroupAttackPanel state={state} rules={rules} hex={hoveredHex} strikes={groupAttackPlan.strikes} colors={mapDisplay.playerColors} />
+        <GroupAttackPanel state={state} rules={rules} hex={hoveredHex} strikes={groupAttackPlan.strikes} colors={display.playerColors} />
       )}
       {attackForecast ? (
         <section className="panel attack-panel">
           <h2>Attack forecast</h2>
-          <BattleView report={attackForecast} rules={rules} colors={mapDisplay.playerColors} />
+          <BattleView report={attackForecast} rules={rules} colors={display.playerColors} />
         </section>
       ) : (
         lastFights.length > 0 &&
@@ -605,7 +608,7 @@ export function App() {
               key={lastFights[0]!.strike.striker.id + state.rngState}
               reports={lastFights}
               rules={rules}
-              colors={mapDisplay.playerColors}
+              colors={display.playerColors}
               title="What happened"
               onClose={() => setLastFights([])}
             />
@@ -659,7 +662,7 @@ export function App() {
         <HexDetail
           state={state}
           rules={rules}
-          display={mapDisplay}
+          display={display}
           hex={detailHex}
           selectedUnitIds={groupUnits.map((u) => u.id)}
           onSelectUnit={pickUnit}
@@ -680,12 +683,12 @@ export function App() {
           state={state}
           rules={rules}
           unit={focusUnit}
-          playerColor={mapDisplay.playerColors[focusUnit.ownerId]}
+          playerColor={display.playerColors[focusUnit.ownerId]}
           next={focusUnit.ownerId === viewerId ? supplyReport(state, rules, focusUnit.ownerId).units[focusUnit.id] : undefined}
         />
       )}
       {selection?.kind !== "hex" && detailCity?.ownerId !== state.currentPlayerId && cityPanel}
-      <TileInfo state={state} rules={rules} playerColors={mapDisplay.playerColors} hex={hoveredHex ?? detailHex} />
+      <TileInfo state={state} rules={rules} playerColors={display.playerColors} hex={hoveredHex ?? detailHex} />
     </>
   );
 
@@ -697,9 +700,9 @@ export function App() {
       </label>
       {playing ? (
         <>
-          <CityOverview state={state} rules={rules} playerColors={mapDisplay.playerColors} onSelectCity={selectCity} onOpenMenu={(cityId, at) => setCityMenu({ cityId, at })} />
+          <CityOverview state={state} rules={rules} playerColors={display.playerColors} onSelectCity={selectCity} onOpenMenu={(cityId, at) => setCityMenu({ cityId, at })} />
           <ResearchPanel state={state} rules={rules} onOpenTree={() => setShowTree(true)} />
-          <DiplomacyPanel state={state} game={game} rules={rules} playerColors={mapDisplay.playerColors} onAction={runAction} />
+          <DiplomacyPanel state={state} game={game} rules={rules} playerColors={display.playerColors} onAction={runAction} />
           <GovernmentPanel state={state} rules={rules} onAdopt={(governmentId) => runAction({ type: "setGovernment", governmentId })} />
           <ProjectsPanel state={state} rules={rules} onAction={runAction} />
         </>
@@ -751,7 +754,7 @@ export function App() {
           animate={settings.animations}
           focus={focus}
           rules={rules}
-          display={mapDisplay}
+          display={display}
           fog={visible}
           supplyOverlay={supplyOverlay}
           projectRoutes={projectRoutes}
@@ -764,17 +767,17 @@ export function App() {
         />
         {news.length > 0 && <LogList entries={news} className="news" onOpen={setOpenReport} />}
         {attackForecast && hover.pointer && !cityMenu && !hexPopup && (
-          <BattleHint report={attackForecast} rules={rules} colors={mapDisplay.playerColors} at={hover.pointer} />
+          <BattleHint report={attackForecast} rules={rules} colors={display.playerColors} at={hover.pointer} />
         )}
         {state.winnerId !== null && (
-          <VictoryBanner state={state} playerColors={mapDisplay.playerColors} onNewGame={() => startGame(gameOptions)} />
+          <VictoryBanner state={state} beaten={beaten} playerColors={display.playerColors} onNewGame={() => startGame(gameOptions)} />
         )}
       </div>
       <aside className="sidebar game-sidebar">
         <TurnBar
           state={state}
           rules={rules}
-          playerColors={mapDisplay.playerColors}
+          playerColors={display.playerColors}
           decisions={decisions}
           skipped={skipped}
           untouched={untouched.length}
@@ -801,7 +804,7 @@ export function App() {
       {handoverTo && game.winnerId === null && (
         <HandoverScreen
           playerName={game.players.find((p) => p.id === handoverTo)?.name ?? handoverTo}
-          color={mapDisplay.playerColors[handoverTo]}
+          color={display.playerColors[handoverTo]}
           onStart={() => setHandoverTo(null)}
         />
       )}
@@ -812,7 +815,7 @@ export function App() {
           rules={rules}
           city={state.cities[cityMenu.cityId]!}
           at={cityMenu.at}
-          color={mapDisplay.playerColors[state.currentPlayerId]}
+          color={display.playerColors[state.currentPlayerId]}
           onAction={runAction}
           onOpenCity={selectCity}
           onOpenTree={() => setShowTree(true)}
@@ -824,7 +827,7 @@ export function App() {
         <HexPopup
           state={state}
           rules={rules}
-          playerColors={mapDisplay.playerColors}
+          playerColors={display.playerColors}
           hex={hexPopup.hex}
           at={hexPopup.at}
           problem={hexPopup.problem}
@@ -835,12 +838,12 @@ export function App() {
         <TechTreeOverlay
           state={state}
           rules={rules}
-          playerColors={mapDisplay.playerColors}
+          playerColors={display.playerColors}
           onAction={runAction}
           onClose={() => setShowTree(false)}
         />
       )}
-      {openReport && <BattleOverlay report={openReport} rules={rules} colors={mapDisplay.playerColors} onClose={closeReport} />}
+      {openReport && <BattleOverlay report={openReport} rules={rules} colors={display.playerColors} onClose={closeReport} />}
       {showHelp && <HelpOverlay rules={rules} onClose={() => setShowHelp(false)} />}
     </div>
   );

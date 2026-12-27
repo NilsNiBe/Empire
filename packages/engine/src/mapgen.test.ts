@@ -48,6 +48,36 @@ describe("random maps", () => {
     expect(generateScenario({ ...options, seed: 8 }, players).map.rows).not.toEqual(generateScenario(options, players).map.rows);
   });
 
+  it("give three or four players the same home, facing the middle", () => {
+    const names = ["p1", "p2", "p3", "p4"].map((id) => ({ id, name: id }));
+    for (const count of [3, 4]) {
+      for (const [width, height] of [[24, 16], [30, 18], [36, 22]] as const) {
+        if (count === 4 && width < 30) continue;
+        for (let seed = 0; seed < 25; seed++) {
+          const { map, scenario } = generateScenario({ width, height, seed }, names.slice(0, count));
+          const state = loadScenario(scenario, map, rules);
+          const homes = names.slice(0, count).map(({ id }) => {
+            for (const r of ["horses", "iron", "oil"]) expect(accessibleResources(state, rules, id).has(r), `${map.id} ${id} ${r}`).toBe(true);
+            const capital = Object.values(state.cities).find((c) => c.ownerId === id && c.capital)!;
+            const land = [1, 2, 3].map((radius) =>
+              state.map.tiles
+                .filter((t) => hexDistance(t.hex, capital.hex) === radius)
+                .map((t) => t.terrainId)
+                .sort()
+                .join(),
+            );
+            return land;
+          });
+          expect(new Set(homes.map((h) => JSON.stringify(h))).size, map.id).toBe(1);
+          const capitals = Object.values(state.cities).filter((c) => c.capital);
+          for (const a of capitals) for (const b of capitals) if (a !== b) expect(hexDistance(a.hex, b.hex)).toBeGreaterThanOrEqual(7);
+          for (const a of Object.values(state.cities)) for (const b of Object.values(state.cities)) if (a !== b) expect(hexDistance(a.hex, b.hex)).toBeGreaterThanOrEqual(rules.cities.minCityDistance);
+        }
+      }
+    }
+    expect(() => generateScenario({ width: 18, height: 12, seed: 1 }, names.slice(0, 3))).toThrow(/at least/);
+  });
+
   it("reject sizes that cannot be mirrored", () => {
     expect(() => generateScenario({ width: 22, height: 13, seed: 1 }, players)).toThrow(/even/);
   });

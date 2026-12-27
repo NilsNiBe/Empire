@@ -24,6 +24,8 @@ export type Player = {
   readonly name: string;
   /** Civilization with its trait and unique units (civics.ts). */
   readonly civilizationId?: string;
+  /** Color for clients to draw the player in; no rule looks at it. */
+  readonly color?: string;
   /** Who plays this side; missing means human (hotseat). The engine itself does not care. */
   readonly controller?: "human" | "ai";
 };

@@ -1,6 +1,7 @@
 import { buildingBonus } from "./buildings";
 import type { City } from "./cities";
 import { atWar } from "./diplomacy";
+import { effectTotal } from "./effects";
 import { hexDistance, hexNeighbors, type Hex } from "./hex";
 import { getTile } from "./map";
 import type { GameRules, GameState } from "./state";
@@ -57,7 +58,7 @@ export function isBesieged(state: GameState, rules: GameRules, city: City): bool
 
 export function cityFood(state: GameState, rules: GameRules, city: City): CityFood {
   const c = rules.cities;
-  const gathered = workedFields(state, rules, city).reduce((sum, f) => sum + f.food, c.baseFood + buildingBonus(rules, city, "food"));
+  const gathered = workedFields(state, rules, city).reduce((sum, f) => sum + f.food, c.baseFood + effectTotal(state, rules, city.ownerId, "cityFood") + buildingBonus(rules, city, "food"));
   const eaten = city.population * c.foodPerCitizen;
   const surplus = gathered - eaten;
   const needed = c.growthBaseFood + city.population * c.growthFoodPerCitizen;

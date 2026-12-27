@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GAME, MAP_CHOICES, newGame } from "./content";
+import { DEFAULT_GAME, displayFor, MAP_CHOICES, newGame, RANDOM_CIVILIZATION } from "./content";
 
 describe("new games", () => {
   it("start on every map, for the same seed always the same", () => {
@@ -11,10 +11,27 @@ describe("new games", () => {
   });
 
   it("set opponent and difficulty", () => {
-    const hard = newGame({ map: "small", opponent: "ai", unexplored: true, difficulty: "hard" });
+    const hard = newGame({ ...DEFAULT_GAME, map: "small", difficulty: "hard" });
     expect(hard.difficulty).toBe("hard");
     expect(hard.players.map((p) => p.controller ?? "human")).toEqual(["human", "ai"]);
-    expect(newGame({ ...DEFAULT_GAME, opponent: "human" }).players[1]!.controller).toBe("human");
+    const sides = DEFAULT_GAME.sides.map((s) => ({ ...s, controller: "human" as const }));
+    expect(newGame({ ...DEFAULT_GAME, sides }).players[1]!.controller).toBe("human");
+  });
+
+  it("let every player choose a color and a civilization, or draw one nobody has", () => {
+    const sides = [
+      { controller: "human", civilizationId: "norvalders", color: "Teal" },
+      ...["Red", "Black", "Purple"].map((color) => ({ controller: "ai" as const, civilizationId: RANDOM_CIVILIZATION, color })),
+    ] as const;
+    for (let seed = 0; seed < 20; seed++) {
+      const game = newGame({ ...DEFAULT_GAME, map: "huge", sides, seed });
+      expect(game.players.map((p) => p.name)).toEqual(["Teal", "Red", "Black", "Purple"]);
+      expect(new Set(game.players.map((p) => p.civilizationId)).size).toBe(4);
+      expect(game.cities.c1).toMatchObject({ name: "Norvald", ownerId: "p1", capital: true });
+      expect(Object.values(displayFor(game.players).playerColors)).toHaveLength(4);
+    }
+    // Maps have room for a limited number of players.
+    expect(newGame({ ...DEFAULT_GAME, sides }).players).toHaveLength(2);
   });
 
   it("roll different seeds when none is given", () => {

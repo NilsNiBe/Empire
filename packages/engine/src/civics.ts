@@ -42,6 +42,8 @@ export type Civilization = {
   readonly id: string;
   readonly name: string;
   readonly trait: string;
+  /** Names of its first two cities. */
+  readonly cityNames?: readonly string[];
   readonly effects: readonly Effect[];
 };
 

@@ -16,6 +16,7 @@ export type EffectKind =
   | "cityIncome"
   | "cityProduction"
   | "cityResearch"
+  | "cityFood"
   | "stability"
   | "adminStep"
   | "sight"

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GAME, newGame, rules } from "./content";
+import { rules } from "./content";
+import { gameWithArmies } from "./testGame";
 import { describeCombat, formatRange } from "./combatText";
 
 describe("describeCombat", () => {
@@ -15,7 +16,7 @@ describe("describeCombat", () => {
         targetDestroyed: true,
         attackerDestroyed: false,
       },
-      newGame({ ...DEFAULT_GAME, map: "small", seed: 1 }),
+      gameWithArmies(),
       rules,
     );
     expect(text).toBe("Red Infantry attacked Red Tank for 4 damage, target destroyed, no counterattack.");
