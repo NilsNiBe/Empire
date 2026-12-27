@@ -61,6 +61,10 @@ export function HelpOverlay({ rules, onClose }: Props) {
           Buildings stand once per city and help only there. Library, market and factory pay per citizen, so build them where the city is
           large; walls protect a city at the front and fall with it.
         </p>
+        <p>
+          Every city claims the land around it, and its borders widen as it collects culture. Resources on your land are yours, you see
+          everything on it, and others cannot found cities there. Land nobody owns can be used wherever your supply reaches.
+        </p>
         <h3>Fights</h3>
         <p>
           Attack and defense start from the unit's values; wounds, terrain, fortifications, supply, experience and the kind of enemy
@@ -84,7 +88,7 @@ export function HelpOverlay({ rules, onClose }: Props) {
           <li>Below your cities: what they build and the turns left. An orange ! means the city builds nothing.</li>
           <li>Gold pips: experience, up to three for elite units.</li>
           <li>Corner mark: supply is limited (amber) or cut off (red); the unit fights worse and does not heal.</li>
-          <li>Diamonds: resources, with their first letter. Next to a city or inside your supply network they are yours.</li>
+          <li>Diamonds: resources, with their first letter. Colored lines: borders.</li>
           <li>Black hexes are unexplored: send units there to find land, resources and the enemy.</li>
           <li>Dark hexes are out of sight. Units that march into hidden enemies stop and lose their movement.</li>
         </ul>

@@ -10,6 +10,7 @@ import { cityStability } from "./stability";
 import { getWonder, type CivicsEvent } from "./civics";
 import { atWar } from "./diplomacy";
 import { canBuildUnit, knowsTech, requiredTech } from "./technology";
+import { landOwner } from "./territory";
 import { getUnitType, RuleError } from "./units";
 
 /** Terrain id of city tiles; movement and defense of a city come from this terrain (design doc 3.2). */
@@ -40,6 +41,8 @@ export type CityRules = {
   readonly capitalResearch: number;
   /** Minimum hex distance between two cities when founding one. */
   readonly minCityDistance: number;
+  /** Culture a city needs for each hex its border reaches out (territory.ts). */
+  readonly borderCulture: readonly number[];
   /** On unexplored maps players know the land this far around their first cities. */
   readonly exploredAtStart: number;
   /** Hexes a city sees around itself. */
@@ -229,6 +232,7 @@ export type FoundCityRejection =
   | { readonly ok: false; readonly reason: "unknown-unit" | "not-your-unit" | "cannot-found" | "invalid-name" }
   | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number }
   | { readonly ok: false; readonly reason: "already-city" }
+  | { readonly ok: false; readonly reason: "foreign-land"; readonly ownerId: string }
   | { readonly ok: false; readonly reason: "too-close-to-city"; readonly cityId: string; readonly minDistance: number };
 
 /** Whether settlers `unitId` may found a city where it stands (design doc 13, phase 1). */
@@ -242,6 +246,8 @@ export function checkFoundCity(state: GameState, rules: GameRules, unitId: strin
   const minDistance = rules.cities.minCityDistance;
   const near = Object.values(state.cities).find((c) => hexDistance(c.hex, unit.hex) < minDistance);
   if (near) return { ok: false, reason: "too-close-to-city", cityId: near.id, minDistance };
+  const owner = landOwner(state, rules, unit.hex);
+  if (owner !== null && owner !== unit.ownerId) return { ok: false, reason: "foreign-land", ownerId: owner };
   if (name.trim() === "") return { ok: false, reason: "invalid-name" };
   return null;
 }

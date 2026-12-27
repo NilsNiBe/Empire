@@ -4,6 +4,7 @@ import { hexDistance, type Hex } from "./hex";
 import { rememberedUnits, UNKNOWN_TERRAIN_ID } from "./knowledge";
 import { getTile } from "./map";
 import { unitsAt, type GameRules, type GameState } from "./state";
+import { landOwner } from "./territory";
 import { getUnitType, type Unit, type UnitType } from "./units";
 
 /** Helpers shared by the parts of the computer opponent (ai.ts, aiProduction.ts). Not part of the public API. */
@@ -67,6 +68,8 @@ export function isCitySite(state: GameState, rules: GameRules, h: Hex, playerId:
   if (!tile || tile.terrainId === CITY_TERRAIN_ID || tile.terrainId === UNKNOWN_TERRAIN_ID) return false;
   if (unitsAt(state, h).some((u) => u.ownerId !== playerId)) return false;
   if (enemyWithin(state, h, playerId, SITE_DANGER_RANGE)) return false;
+  const owner = landOwner(state, rules, h);
+  if (owner !== null && owner !== playerId) return false;
   return Object.values(state.cities).every((c) => hexDistance(c.hex, h) >= rules.cities.minCityDistance);
 }
 

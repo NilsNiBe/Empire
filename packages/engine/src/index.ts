@@ -38,6 +38,7 @@ export * from "./state";
 export * from "./supply";
 export * from "./technology";
 export * from "./terrain";
+export * from "./territory";
 export * from "./units";
 export * from "./version";
 export * from "./victory";

@@ -13,6 +13,7 @@
   "baseResearch": 2,
   "capitalResearch": 2,
   "minCityDistance": 3,
+  "borderCulture": [0, 15, 60],
   "citySight": 2,
   "exploredAtStart": 4,
   "cityNames": [

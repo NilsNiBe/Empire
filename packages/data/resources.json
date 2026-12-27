@@ -6,6 +6,6 @@
     { "id": "wine", "name": "Wine", "kind": "luxury", "color": "#8e2f6b" },
     { "id": "spices", "name": "Spices", "kind": "luxury", "color": "#d98b1e" }
   ],
-  "cityRadius": 1,
+
   "luxuryStabilityBonus": 5
 }

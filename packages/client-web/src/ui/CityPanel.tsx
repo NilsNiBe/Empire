@@ -2,7 +2,9 @@ import { LEVEL_COLORS, STABILITY_SOURCE_LABELS } from "../game/stabilityText";
 import { cityChoices, turnsText, type CityChoice } from "../game/cityChoices";
 import { fieldsText, growthText } from "../game/populationText";
 import {
+  borderRadius,
   buildingsOf,
+  nextBorderCulture,
   getWonder,
   productionKind,
   productionCost,
@@ -229,7 +231,13 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
                 )}
               </dd>
               <dt>Culture</dt>
-              <dd>{city.culture}</dd>
+              <dd>
+                {city.culture}{" "}
+                <span className="muted">
+                  (borders {borderRadius(rules, city)} {borderRadius(rules, city) === 1 ? "hex" : "hexes"} wide
+                  {nextBorderCulture(rules, city) !== null && `, wider at ${nextBorderCulture(rules, city)}`})
+                </span>
+              </dd>
               {wondersHere.length > 0 && (
                 <>
                   <dt>Wonders</dt>

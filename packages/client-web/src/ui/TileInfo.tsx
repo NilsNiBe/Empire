@@ -13,6 +13,7 @@ import {
   hasRiverBetween,
   hexNeighbors,
   hexToOffset,
+  territory,
   unitsAt,
   usedSpace,
   type GameRules,
@@ -58,6 +59,7 @@ export function TileInfo({ state, rules, playerColors, hex, detailed = false }: 
   const type = rules.terrain.terrains.find((t) => t.id === tile.terrainId);
   const tooSlow = rules.units.unitTypes.filter((t) => t.movementPoints < (type?.moveCost ?? 0)).map((t) => t.name);
   const neededFor = rules.units.unitTypes.filter((t) => resourceId && t.requiresResources?.includes(resourceId)).map((t) => t.name);
+  const land = territory(state, rules).get(hexKey(hex));
   const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? id;
 
   return (
@@ -74,6 +76,15 @@ export function TileInfo({ state, rules, playerColors, hex, detailed = false }: 
             </dd>
             <dt>Size</dt>
             <dd>{city.population}</dd>
+          </>
+        )}
+        {!city && land && (
+          <>
+            <dt>Land of</dt>
+            <dd>
+              <span className="swatch" style={{ background: playerColors[land.ownerId] }} />
+              {playerName(land.ownerId)} <span className="muted">({land.name})</span>
+            </dd>
           </>
         )}
         <dt>Movement cost</dt>

@@ -10,12 +10,15 @@ import {
   getUnitType,
   hexEquals,
   hexKey,
+  hexNeighbors,
   parseEdgeKey,
   parseHexKey,
   type GameMap,
   type GameRules,
   type GameState,
   type Hex,
+  territory,
+  UNKNOWN_TERRAIN_ID,
   workedFields,
 } from "@empire/engine";
 import { selectedHex, selectedUnits, type Selection } from "../game/selection";
@@ -117,6 +120,7 @@ export class MapRenderer {
   private readonly world = new Container();
   private readonly terrainLayer = new Graphics();
   private readonly riverLayer = new Graphics();
+  private readonly borderLayer = new Graphics();
   private readonly cityLayer = new Graphics();
   private readonly fogLayer = new Graphics();
   private readonly networkLayer = new Graphics();
@@ -151,6 +155,7 @@ export class MapRenderer {
   ) {
     this.world.addChild(
       this.terrainLayer,
+      this.borderLayer,
       this.riverLayer,
       this.cityLayer,
       this.fogLayer,
@@ -183,6 +188,7 @@ export class MapRenderer {
     host.appendChild(this.app.canvas);
     this.app.stage.addChild(this.world);
     this.drawMap();
+    this.drawBorders();
     this.drawCities();
     this.drawUnits();
     this.fitToView();
@@ -238,6 +244,7 @@ export class MapRenderer {
   /** Redraws for a new state; terrain only when the map changed (founded cities). The camera is kept. */
   setState(state: GameState): void {
     const mapChanged = state.map !== this.state.map || state.brokenRails !== this.state.brokenRails;
+    const bordersChanged = mapChanged || territory(state, this.rules) !== territory(this.state, this.rules);
     const slides = this.animate && this.initialized ? planSlides(this.state, state) : [];
     this.state = state;
     const sliding = new Set(slides.map((s) => s.unitId));
@@ -253,6 +260,7 @@ export class MapRenderer {
       this.startAnimation({ duration, unitId, view, update });
     }
     if (mapChanged) this.drawMap();
+    if (bordersChanged) this.drawBorders();
     this.drawCities();
     this.drawUnits();
     this.drawSelection();
@@ -438,6 +446,27 @@ export class MapRenderer {
         const x = a!.x + dx * t;
         const y = a!.y + dy * t;
         rivers.moveTo(x - nx, y - ny).lineTo(x + nx, y + ny).stroke({ width: 1.5, color: RAIL_COLOR });
+      }
+    }
+  }
+
+  /** The land of every player: a light tint and a line inside its edge. */
+  private drawBorders(): void {
+    const g = this.borderLayer;
+    g.clear();
+    const land = territory(this.state, this.rules);
+    const explored = (h: Hex) => getTile(this.map, h) !== undefined && getTile(this.map, h)!.terrainId !== UNKNOWN_TERRAIN_ID;
+    for (const [key, city] of land) {
+      const h = parseHexKey(key);
+      if (!explored(h)) continue;
+      const color = this.display.playerColors[city.ownerId] ?? "#888888";
+      const center = hexToPixel(h);
+      g.poly(hexCorners(center)).fill({ color, alpha: 0.1 });
+      for (const n of hexNeighbors(h)) {
+        if (land.get(hexKey(n))?.ownerId === city.ownerId) continue;
+        // Slightly inside the hex, so the lines of two neighbors lie side by side.
+        const [a, b] = sharedEdge(h, n).map((p) => ({ x: center.x + (p.x - center.x) * 0.93, y: center.y + (p.y - center.y) * 0.93 }));
+        g.moveTo(a!.x, a!.y).lineTo(b!.x, b!.y).stroke({ width: 2.5, color, alpha: 0.9, cap: "round" });
       }
     }
   }

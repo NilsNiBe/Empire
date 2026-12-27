@@ -3,6 +3,7 @@ import { hexesInRange, hexKey, hexLine, type Hex, type HexKey } from "./hex";
 import { mapAsKnown } from "./knowledge";
 import { getTile } from "./map";
 import type { GameRules, GameState } from "./state";
+import { territory } from "./territory";
 import { getUnitType, type Unit } from "./units";
 
 /**
@@ -69,6 +70,8 @@ function computeVisible(state: GameState, rules: GameRules, playerId: string): S
   for (const city of Object.values(state.cities)) {
     if (city.ownerId === playerId) look(city.hex, rules.cities.citySight);
   }
+  // People keep an eye on their own land.
+  for (const [key, city] of territory(state, rules)) if (city.ownerId === playerId) seen.add(key);
   return seen;
 }
 
