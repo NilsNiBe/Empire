@@ -1,6 +1,7 @@
 import { productionCost, type City } from "./cities";
 import { effectTotal } from "./effects";
 import { hexDistance } from "./hex";
+import { neededPopulation } from "./population";
 import { cityStability } from "./stability";
 import type { GameRules, GameState } from "./state";
 
@@ -44,6 +45,7 @@ export type Budget = { readonly cities: readonly CityBudget[]; readonly net: num
 
 export type EconomyRejection =
   | { readonly ok: false; readonly reason: "unknown-city" | "not-your-city" | "nothing-to-buy" | "already-seat" | "capital-is-seat" }
+  | { readonly ok: false; readonly reason: "city-too-small"; readonly needed: number }
   | { readonly ok: false; readonly reason: "not-enough-gold"; readonly cost: number; readonly gold: number };
 
 export type GoldChangedEvent = { readonly type: "budget"; readonly playerId: string; readonly net: number; readonly gold: number };
@@ -97,6 +99,8 @@ export function checkBuy(state: GameState, rules: GameRules, cityId: string): Ec
   if (city.ownerId !== state.currentPlayerId) return { ok: false, reason: "not-your-city" };
   const cost = buyCost(rules, city);
   if (!city.producing || cost === 0) return { ok: false, reason: "nothing-to-buy" };
+  const needed = neededPopulation(rules, city.producing);
+  if (city.population < needed) return { ok: false, reason: "city-too-small", needed };
   const gold = treasury(state, city.ownerId);
   if (cost > gold) return { ok: false, reason: "not-enough-gold", cost, gold };
   return null;

@@ -80,6 +80,7 @@ async function playOut(game: Game) {
     founded,
     captured,
     wonders: Object.keys(state.wonders).length,
+    citizens: Object.values(state.cities).reduce((sum, c) => sum + c.population, 0) / Object.keys(state.cities).length,
     gold: `${state.treasury.p1}:${state.treasury.p2}`,
     built,
     rail,

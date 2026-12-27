@@ -24,6 +24,7 @@ export * from "./map";
 export * from "./mapgen";
 export * from "./mods";
 export * from "./movement";
+export * from "./population";
 export * from "./rail";
 export * from "./resources";
 export * from "./rng";

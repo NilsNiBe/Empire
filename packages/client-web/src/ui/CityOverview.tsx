@@ -1,4 +1,5 @@
-import { getUnitType, getWonder, productionCost, turnsToComplete, type City, type GameRules, type GameState } from "@empire/engine";
+import { cityFood, getUnitType, getWonder, productionCost, turnsToComplete, type City, type GameRules, type GameState } from "@empire/engine";
+import { growthText } from "../game/populationText";
 import { ProductionIcon } from "./UnitIcon";
 
 type Props = {
@@ -41,9 +42,12 @@ export function CityOverview({ state, rules, playerColors, onSelectCity, onOpenM
                   <span>
                     {city.name}
                     {city.capital && <span className="capital-star"> ★</span>}
+                    <span className="muted"> · size {city.population}</span>
                   </span>
                   <span className="muted">
                     {productionName(rules, city)}
+                    {" · "}
+                    {growthText(cityFood(state, rules, city))}
                     {city.governor && " · governor"}
                   </span>
                 </span>

@@ -5,7 +5,7 @@ import { firstStepsDone, type FirstStep } from "../game/turnHelp";
 const STEPS: readonly { readonly id: FirstStep; readonly title: string; readonly text: string }[] = [
   { id: "research", title: "Choose research", text: "Press T for the technology tree and pick one. Most units have to be researched: Horsemanship unlocks cavalry, Engineering leads to artillery and tanks." },
   { id: "production", title: "Give every city something to build", text: "Right-click a city and choose. At first only infantry and settlers are available; research unlocks the rest." },
-  { id: "found", title: "Found a city", text: "Select the settlers (covered wagon), move them 3 or more hexes away from other cities, and press B." },
+  { id: "found", title: "Found a city", text: "Select the settlers (covered wagon), move them 3 or more hexes away from other cities, and press B. Forest and plains around it let a city grow." },
   { id: "move", title: "Move your units", text: "Press N for the next unit, then right-click a blue hex. A red hex is an enemy you can attack." },
   { id: "endTurn", title: "End the turn", text: "Press Enter. Cities produce and units heal at the start of your next turn." },
 ];

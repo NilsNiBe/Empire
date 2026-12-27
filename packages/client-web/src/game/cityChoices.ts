@@ -1,11 +1,11 @@
 import {
   availableWonders,
   canBuildUnit,
-  cityProduction,
   getTechnology,
   isUnitForCivilization,
   missingResources,
   requiredTech,
+  turnsToComplete,
   type City,
   type GameRules,
   type GameState,
@@ -31,8 +31,7 @@ export type CityChoice = {
 
 /** Everything the city's owner could ever build there, in the order of the rules; other civilizations' units left out. */
 export function cityChoices(state: GameState, rules: GameRules, city: City): CityChoice[] {
-  const perTurn = cityProduction(state, rules, city).total;
-  const turnsFor = (cost: number) => (perTurn > 0 ? Math.max(1, Math.ceil(Math.max(0, cost - city.progress) / perTurn)) : null);
+  const turnsFor = (id: string) => turnsToComplete(state, rules, { ...city, producing: id });
   const units = rules.units.unitTypes
     .filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo))
     .map((type): CityChoice => {
@@ -43,8 +42,8 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
         id: type.id,
         name: type.name,
         isWonder: false,
-        detail: type.foundsCity ? "founds a city" : `Attack ${attack} · Defense ${type.defense} · Moves ${type.movementPoints}`,
-        turns: turnsFor(type.productionCost),
+        detail: type.foundsCity ? `founds a city${type.populationCost ? `, costs ${type.populationCost} citizen` : ""}` : `Attack ${attack} · Defense ${type.defense} · Moves ${type.movementPoints}`,
+        turns: turnsFor(type.id),
         lack: tech ? `needs ${tech.name}` : missing.length > 0 ? `needs ${missing.join(", ")}` : null,
         ...(tech ? { techId: tech.id } : {}),
       };
@@ -59,7 +58,7 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
         name: w.name,
         isWonder: true,
         detail: w.effects.map(describeEffect).join(", "),
-        turns: turnsFor(w.cost),
+        turns: turnsFor(w.id),
         lack: locked ? `needs ${getTechnology(rules, w.requires ?? "")?.name ?? "a technology"}` : null,
         ...(locked && w.requires ? { techId: w.requires } : {}),
       };

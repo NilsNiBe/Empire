@@ -3,8 +3,10 @@ import {
   createGameState,
   loadMap,
   loadScenario,
+  newCity,
   offsetToHex,
   placeUnit,
+  startPopulation,
   type GameRules,
   type GameState,
   type MapDefinition,
@@ -91,21 +93,10 @@ export function draftToState(draft: Draft, rules: GameRules): GameState {
   let state = createGameState(loadMap(draft.map, rules.terrain), draft.scenario.players);
   for (const c of draft.scenario.cities) {
     try {
-      state = addCity(state, rules, {
-        id: c.id,
-        name: c.name,
-        ownerId: c.ownerId,
-        hex: offsetToHex({ col: c.at[0], row: c.at[1] }),
-        capital: c.capital ?? false,
-        provinceSeat: false,
-        originalOwnerId: c.ownerId,
-        loyalty: 100,
-        culture: 0,
-        crisisTurns: 0,
-        governor: false,
-        producing: null,
-        progress: 0,
-      });
+      const capital = c.capital ?? false;
+      const hex = offsetToHex({ col: c.at[0], row: c.at[1] });
+      const population = c.population ?? startPopulation(rules, capital);
+      state = addCity(state, rules, newCity({ id: c.id, name: c.name, ownerId: c.ownerId, hex, capital, population }));
     } catch {
       // Invalid placements are reported by validateDraft.
     }

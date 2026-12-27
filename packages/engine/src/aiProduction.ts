@@ -17,6 +17,7 @@ import { atWar } from "./diplomacy";
 import { buyCost, checkBuy, treasury } from "./economy";
 import { fortificationLevel, maxFortificationLevel } from "./fortification";
 import { hexDistance } from "./hex";
+import { neededPopulation } from "./population";
 import { missingResources } from "./resources";
 import { canFit, type GameRules, type GameState } from "./state";
 import { supplyDemand, supplyPool } from "./supply";
@@ -95,7 +96,7 @@ export function chooseProduction(
   /** Whether a unit of the type exists or is on its way in another city. */
   const provided = (type: UnitType) => elsewhere.has(type.id) || ownUnits.some((u) => u.typeId === type.id);
 
-  const settlers = buildable.find((t) => t.foundsCity);
+  const settlers = buildable.find((t) => t.foundsCity && city.population >= neededPopulation(rules, t.id));
   if (safe && settlers && !provided(settlers) && others.length + 1 < cityGoal(state) && hasCitySite(state, rules, city)) return settlers;
 
   const pioneers = buildable.find((t) => t.canFortify);

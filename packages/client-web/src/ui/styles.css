@@ -749,6 +749,41 @@ summary:focus-visible {
   color: #ffd54a;
 }
 
+/* City size and growth */
+.citizens {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.citizens .progress {
+  flex: 0 0 48px;
+  margin: 0;
+}
+
+.citizen-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.citizen {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #9ccc65;
+  border: 1px solid #9ccc65;
+}
+
+.citizen.missing {
+  background: transparent;
+  opacity: 0.45;
+}
+
+.progress-fill.food-fill {
+  background: #9ccc65;
+}
+
 .progress {
   height: 6px;
   border-radius: 3px;

@@ -25,6 +25,7 @@ export function unitAbilities(type: UnitType): string[] {
   const abilities: string[] = [];
   if (type.rangedAttack) abilities.push(`fires over ${type.range} hexes`);
   if (type.foundsCity) abilities.push("founds a city");
+  if (type.populationCost) abilities.push(`costs the city ${type.populationCost} ${type.populationCost === 1 ? "citizen" : "citizens"}`);
   if (type.canFortify) abilities.push("builds fortifications");
   if (type.canBuildDepot) abilities.push("builds supply depots");
   if (type.requiresResources?.length) abilities.push(`needs ${type.requiresResources.map(resourceName).join(" and ")}`);

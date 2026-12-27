@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Text } from "pixi.js";
 import {
+  cityAt,
   cityStability,
   getTile,
   getWonder,
@@ -15,6 +16,7 @@ import {
   type GameRules,
   type GameState,
   type Hex,
+  workedFields,
 } from "@empire/engine";
 import { selectedHex, selectedUnits, type Selection } from "../game/selection";
 import { combatEffects, ease, planSlides, type MapEffects } from "./animations";
@@ -47,6 +49,9 @@ const SPACE_USED_COLOR = 0xffffff;
 const SPACE_FULL_COLOR = 0xffa726;
 const SUPPLY_COLORS = { limited: 0xffb74d, none: 0xe74c3c } as const;
 const NETWORK_COLOR = 0xfff3b0;
+/** Dots on the hexes a selected city works: what a citizen gets there. */
+const FOOD_COLOR = 0xffee58;
+const PRODUCTION_COLOR = 0xff5722;
 const RAIL_COLOR = 0x2b2b2b;
 const BROKEN_RAIL_COLOR = 0xd32f2f;
 /** Violet: destinations reachable by rail (blue is marching). */
@@ -496,7 +501,7 @@ export class MapRenderer {
         marks.star(center.x, center.y - HEX_SIZE + 9, 5, 5, 2.2).fill(CAPITAL_STAR_COLOR).stroke({ width: 1, color: 0x111111 });
       }
       const label = new Text({
-        text: city.name,
+        text: `${city.population} ${city.name}`,
         style: {
           fontFamily: "system-ui, sans-serif",
           fontSize: 9,
@@ -629,6 +634,9 @@ export class MapRenderer {
     const focusHex = selectedHex(this.state, this.selection);
     if (focusHex) g.poly(hexCorners(hexToPixel(focusHex))).stroke({ width: 2, color: SELECTION_COLOR });
 
+    const city = focusHex && cityAt(this.state, focusHex);
+    if (city && city.ownerId === this.viewerId) this.drawFields(g, city);
+
     // Every member of the selection or command group gets its own frame.
     const units = selectedUnits(this.state, this.selection);
     const hexes = new Map(units.map((u) => [hexKey(u.hex), u.hex]));
@@ -646,6 +654,18 @@ export class MapRenderer {
           color: SELECTION_COLOR,
         });
       }
+    }
+  }
+
+  /** The hexes a city's citizens work, one dot per point of food (yellow) and production (orange). */
+  private drawFields(g: Graphics, city: City): void {
+    for (const field of workedFields(this.state, this.rules, city)) {
+      const center = hexToPixel(field.hex);
+      g.poly(hexCorners(center, HEX_SIZE - 4)).stroke({ width: 1.5, color: 0xffffff, alpha: 0.7 });
+      const dots = [...Array<number>(field.food).fill(FOOD_COLOR), ...Array<number>(field.production).fill(PRODUCTION_COLOR)];
+      dots.forEach((color, i) => {
+        g.circle(center.x + (i - (dots.length - 1) / 2) * 9, center.y + HEX_SIZE - 13, 4).fill(color).stroke({ width: 1, color: 0x111111 });
+      });
     }
   }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import testMap from "@empire/data/maps/test-map.json";
 import testScenario from "@empire/data/scenarios/test-scenario.json";
 import { applyAction } from "./actions";
+import { newCity } from "./cities";
 import { offsetToHex, type Hex } from "./hex";
 import { loadMap, type MapDefinition } from "./map";
 import { accessibleResources, luxuryCount, missingResources } from "./resources";
@@ -39,21 +40,7 @@ function row(): GameState {
   return {
     ...state,
     cities: {
-      c1: {
-        id: "c1",
-        name: "A",
-        ownerId: "p1",
-        hex: col(0),
-        capital: true,
-        provinceSeat: false,
-        originalOwnerId: "p1",
-        loyalty: 100,
-        culture: 0,
-        crisisTurns: 0,
-        governor: false,
-        producing: null,
-        progress: 0,
-      },
+      c1: newCity({ id: "c1", name: "A", ownerId: "p1", hex: col(0), capital: true, population: 1 }),
     },
     research: { p1: { known: ["motorization", "heavy_armor"], current: null, progress: 0 } },
   };

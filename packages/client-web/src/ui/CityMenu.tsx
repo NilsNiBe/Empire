@@ -66,7 +66,9 @@ export function CityMenu({ state, rules, city, at, color, onAction, onOpenCity, 
     <div className="menu-backdrop" onPointerDown={onClose} onContextMenu={(e) => e.preventDefault()}>
       <div ref={ref} className="city-menu" role="menu" aria-label={`Production of ${city.name}`} style={place} onPointerDown={(e) => e.stopPropagation()}>
         <div className="menu-head">
-          <strong>{city.name}</strong>
+          <strong>
+            {city.name} <span className="muted">· size {city.population}</span>
+          </strong>
           <span className="muted">
             {productionName(rules, city)}
             {city.producing && ` · ${turnsText(turnsToComplete(state, rules, city))}`}

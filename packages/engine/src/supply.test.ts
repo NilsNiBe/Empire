@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, type Action } from "./actions";
+import { newCity } from "./cities";
 import { effectiveAttack } from "./combat";
 import { offsetToHex } from "./hex";
 import { loadMap } from "./map";
@@ -19,7 +20,7 @@ function row(units: readonly UnitSpec[], width = 10): GameState {
   ]);
   state = {
     ...state,
-    cities: { c1: { id: "c1", name: "A", ownerId: "p1", hex: col(0), capital: false, provinceSeat: false, governor: false, originalOwnerId: "p1", loyalty: 100, culture: 0, crisisTurns: 0, producing: null, progress: 0 } },
+    cities: { c1: newCity({ id: "c1", name: "A", ownerId: "p1", hex: col(0), capital: false, population: 1 }) },
   };
   for (const spec of units) state = placeUnit(state, rules, spec);
   return state;

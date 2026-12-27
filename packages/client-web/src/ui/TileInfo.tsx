@@ -19,6 +19,7 @@ import {
   type Hex,
 } from "@empire/engine";
 import { riverCrossingExtraCost, terrainById } from "../game/content";
+import { yieldText } from "../game/populationText";
 
 type Props = {
   state: GameState;
@@ -61,6 +62,8 @@ export function TileInfo({ state, rules, playerColors, hex, detailed = false }: 
               {playerName(city.ownerId)}
               {city.capital && " ★ capital"}
             </dd>
+            <dt>Size</dt>
+            <dd>{city.population}</dd>
           </>
         )}
         <dt>Movement cost</dt>
@@ -82,8 +85,14 @@ export function TileInfo({ state, rules, playerColors, hex, detailed = false }: 
               {type?.sightBonus ? `+${type.sightBonus} for units standing here` : "normal"}
               {type?.blocksSight && "; blocks the view and artillery fire behind it"}
             </dd>
-            <dt>City beside it</dt>
-            <dd>{type?.productionYield ? `+${type.productionYield} production per turn` : "no extra production"}</dd>
+            {!city && type && (
+              <>
+                <dt>City beside it</dt>
+                <dd>
+                  {yieldText(type)} <span className="muted">(per turn, when a citizen works here)</span>
+                </dd>
+              </>
+            )}
           </>
         )}
         {resource && (

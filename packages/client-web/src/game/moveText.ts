@@ -112,6 +112,8 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return `Rail capacity exhausted: needs ${rejection.needed}, ${rejection.left} left this turn.`;
     case "nothing-to-buy":
       return "The city is not building anything that could be bought.";
+    case "city-too-small":
+      return `The city needs ${rejection.needed} citizens for this: one leaves with the settlers.`;
     case "already-seat":
       return "This city is already a province seat.";
     case "capital-is-seat":

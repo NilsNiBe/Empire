@@ -58,7 +58,9 @@ describe("AI production", () => {
   });
 
   it("spends gold beyond the reserve on what the cities build", () => {
-    const rich = { ...settle(start), treasury: { p1: 200, p2: 0 } };
+    // Small cities need more than one turn for a unit.
+    const cities = Object.fromEntries(Object.entries(start.cities).map(([id, c]) => [id, { ...c, population: 1 }]));
+    const rich = { ...settle({ ...start, cities }), treasury: { p1: 200, p2: 0 } };
     expect(buyAction(rich, rules, false)).toMatchObject({ type: "buyUnit" });
     expect(buyAction({ ...rich, treasury: { p1: GOLD_RESERVE, p2: 0 } }, rules, false)).toBeNull();
   });

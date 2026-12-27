@@ -1,7 +1,8 @@
 import { effectTotal } from "./effects";
-import { hexDistance, hexEquals, hexKey, hexNeighbors, hexToOffset, type Hex } from "./hex";
+import { hexDistance, hexEquals, hexKey, hexToOffset, type Hex } from "./hex";
 import { getTile } from "./map";
 import { canFit, placeUnit, type GameRules, type GameState } from "./state";
+import { cityFood, neededPopulation, populationCost, workedFields } from "./population";
 import { missingResources } from "./resources";
 import { cityStability } from "./stability";
 import { getWonder, type CivicsEvent } from "./civics";
@@ -14,6 +15,20 @@ export const CITY_TERRAIN_ID = "city";
 
 /** Static city rules (packages/data/cities.json). */
 export type CityRules = {
+  /** Citizens of a newly founded city. */
+  readonly foundedPopulation: number;
+  /** Citizens of the cities a scenario starts with, unless it says otherwise. */
+  readonly startPopulation: number;
+  readonly capitalStartPopulation: number;
+  readonly maxPopulation: number;
+  /** Citizens a city loses when it is captured; one always stays. */
+  readonly populationLostOnCapture: number;
+  /** Food every city has without working any field. */
+  readonly baseFood: number;
+  readonly foodPerCitizen: number;
+  /** Food for the next citizen: the base plus this much per citizen already there. */
+  readonly growthBaseFood: number;
+  readonly growthFoodPerCitizen: number;
   /** Production every city makes per turn, before terrain. */
   readonly baseProduction: number;
   /** Extra production of a capital. */
@@ -49,11 +64,38 @@ export type City = {
   readonly crisisTurns: number;
   /** A governor picks production automatically after every finished unit (design doc 10.1). */
   readonly governor: boolean;
+  /** Citizens; each works one neighboring hex (population.ts). */
+  readonly population: number;
+  /** Food collected towards the next citizen. */
+  readonly food: number;
   /** Unit type being built, or null when idle. */
   readonly producing: string | null;
   /** Production points collected towards the current unit. */
   readonly progress: number;
 };
+
+/** A city as it starts: loyal to its owner, without culture and with nothing built yet. */
+export function newCity(
+  values: Pick<City, "id" | "name" | "ownerId" | "hex" | "capital" | "population"> & { readonly producing?: string | null },
+): City {
+  return {
+    provinceSeat: false,
+    originalOwnerId: values.ownerId,
+    loyalty: 100,
+    culture: 0,
+    crisisTurns: 0,
+    governor: false,
+    food: 0,
+    progress: 0,
+    ...values,
+    producing: values.producing ?? null,
+  };
+}
+
+/** Citizens a city of a scenario starts with. */
+export function startPopulation(rules: GameRules, capital: boolean): number {
+  return capital ? rules.cities.capitalStartPopulation : rules.cities.startPopulation;
+}
 
 export type UnitProducedEvent = {
   readonly type: "unitProduced";
@@ -62,7 +104,7 @@ export type UnitProducedEvent = {
   readonly unitTypeId: string;
 };
 
-/** A finished unit waits because the city hex has no room or a resource is missing; nothing is lost. */
+/** A finished unit waits because the city hex has no room, a resource is missing or the city is too small; nothing is lost. */
 export type ProductionBlockedEvent =
   | {
       readonly type: "productionBlocked";
@@ -78,6 +120,14 @@ export type ProductionBlockedEvent =
       readonly cityId: string;
       readonly unitTypeId: string;
       readonly missing: readonly string[];
+    }
+  | {
+      readonly type: "productionBlocked";
+      readonly cause: "population";
+      readonly cityId: string;
+      readonly unitTypeId: string;
+      /** Size the city needs, so that one citizen stays. */
+      readonly needed: number;
     };
 
 export type CityFoundedEvent = {
@@ -111,6 +161,9 @@ export function addCity(state: GameState, rules: GameRules, city: City): GameSta
     throw new RuleError(`City "${city.id}" at ${hexKey(city.hex)} is not on a city tile`);
   }
   if (cityAt(state, city.hex)) throw new RuleError(`Two cities at ${hexKey(city.hex)}`);
+  if (!Number.isInteger(city.population) || city.population < 1 || city.population > rules.cities.maxPopulation) {
+    throw new RuleError(`City "${city.id}" needs a population from 1 to ${rules.cities.maxPopulation}, got ${city.population}`);
+  }
   if (city.capital && Object.values(state.cities).some((c) => c.capital && c.ownerId === city.ownerId)) {
     throw new RuleError(`Player "${city.ownerId}" already has a capital`);
   }
@@ -147,7 +200,7 @@ export function captureCity(
     newOwnerId: playerId,
   };
   // Work in progress belongs to the old owner and is lost; a captured capital is nobody's capital.
-  // A city taken back by its original owner is loyal again; others start with low loyalty.
+  // A city taken back by its original owner is loyal again; others start with low loyalty. Citizens flee.
   const captured: City = {
     ...city,
     ownerId: playerId,
@@ -156,6 +209,8 @@ export function captureCity(
     governor: false,
     producing: null,
     progress: 0,
+    population: Math.max(1, city.population - rules.cities.populationLostOnCapture),
+    food: 0,
     loyalty: playerId === city.originalOwnerId ? 100 : rules.stability.loyaltyAfterCapture,
     crisisTurns: 0,
   };
@@ -189,6 +244,7 @@ export function checkFoundCity(state: GameState, rules: GameRules, unitId: strin
  */
 export function foundCity(
   state: GameState,
+  rules: GameRules,
   unitId: string,
   name: string,
 ): { readonly state: GameState; readonly events: readonly CityFoundedEvent[] } {
@@ -196,21 +252,14 @@ export function foundCity(
   let number = state.nextCityId;
   while (state.cities[`c${number}`]) number++;
   const hasCapital = Object.values(state.cities).some((c) => c.capital && c.ownerId === unit.ownerId);
-  const city: City = {
+  const city = newCity({
     id: `c${number}`,
     name: name.trim(),
     ownerId: unit.ownerId,
     hex: unit.hex,
     capital: !hasCapital,
-    provinceSeat: false,
-    originalOwnerId: unit.ownerId,
-    loyalty: 100,
-    culture: 0,
-    crisisTurns: 0,
-    governor: false,
-    producing: null,
-    progress: 0,
-  };
+    population: rules.cities.foundedPopulation,
+  });
   const { col, row } = hexToOffset(unit.hex);
   const tiles = state.map.tiles.map((t, i) => (i === row * state.map.width + col ? { ...t, terrainId: CITY_TERRAIN_ID } : t));
   const units = { ...state.units };
@@ -249,10 +298,7 @@ export function cityProduction(
 ): { readonly parts: readonly ProductionPart[]; readonly total: number } {
   const parts: ProductionPart[] = [{ source: "base", amount: rules.cities.baseProduction }];
   if (city.capital) parts.push({ source: "capital", amount: rules.cities.capitalProduction });
-  const terrain = hexNeighbors(city.hex).reduce((sum, n) => {
-    const tile = getTile(state.map, n);
-    return sum + (rules.terrain.terrains.find((t) => t.id === tile?.terrainId)?.productionYield ?? 0);
-  }, 0);
+  const terrain = workedFields(state, rules, city).reduce((sum, f) => sum + f.production, 0);
   if (terrain > 0) parts.push({ source: "terrain", amount: terrain });
   const bonus = effectTotal(state, rules, city.ownerId, "cityProduction");
   if (bonus !== 0) parts.push({ source: "effects", amount: bonus });
@@ -262,12 +308,17 @@ export function cityProduction(
   return { parts, total: gross - lost };
 }
 
-/** Turns until the current unit is done, counting this turn's production; null when idle. */
+/** Turns until the current unit is done, counting this turn's production; null when idle or when it cannot be finished. */
 export function turnsToComplete(state: GameState, rules: GameRules, city: City): number | null {
   if (!city.producing) return null;
   const missing = productionCost(rules, city.producing) - city.progress;
   const perTurn = cityProduction(state, rules, city).total;
-  return perTurn > 0 ? Math.max(1, Math.ceil(missing / perTurn)) : null;
+  if (perTurn <= 0) return null;
+  const built = Math.max(1, Math.ceil(missing / perTurn));
+  if (city.population >= neededPopulation(rules, city.producing)) return built;
+  // Settlers of a small city wait for the next citizen, who arrives after that turn's production.
+  const growth = cityFood(state, rules, city).turns;
+  return growth === null ? null : Math.max(built, growth + 1);
 }
 
 export type ProductionRejection =
@@ -332,7 +383,8 @@ function buildWonder(state: GameState, rules: GameRules, city: City, wonderId: s
 /**
  * Production at the start of a player's turn: every city of that player adds its
  * production and delivers the unit when complete. Progress beyond the cost carries
- * over and the city keeps building the same type. If the hex is full, the unit waits.
+ * over and the city keeps building the same type. If the hex is full, the unit waits;
+ * settlers also wait until the city can spare a citizen.
  */
 export function runProduction(
   state: GameState,
@@ -352,10 +404,14 @@ export function runProduction(
     }
     const cost = getUnitType(rules.units, unitTypeId).productionCost;
     let progress = city.progress + cityProduction(next, rules, city).total;
+    let population = city.population;
     const missing = progress >= cost ? missingResources(next, rules, playerId, unitTypeId) : [];
     if (missing.length > 0) {
       progress = cost;
       events.push({ type: "productionBlocked", cause: "resources", cityId: city.id, unitTypeId, missing });
+    } else if (progress >= cost && city.population < neededPopulation(rules, unitTypeId)) {
+      progress = cost;
+      events.push({ type: "productionBlocked", cause: "population", cityId: city.id, unitTypeId, needed: neededPopulation(rules, unitTypeId) });
     } else if (progress >= cost) {
       const fit = canFit(next, rules, unitTypeId, playerId, city.hex);
       if (fit.ok) {
@@ -363,13 +419,14 @@ export function runProduction(
         next = placeUnit(next, rules, { ownerId: playerId, typeId: unitTypeId, hex: city.hex });
         events.push({ type: "unitProduced", cityId: city.id, unitId, unitTypeId });
         progress -= cost;
+        population -= populationCost(rules, unitTypeId);
       } else {
         progress = cost;
         const { needed, free } = fit.reason === "no-space" ? fit : { needed: 0, free: 0 };
         events.push({ type: "productionBlocked", cause: "no-space", cityId: city.id, unitTypeId, needed, free });
       }
     }
-    next = { ...next, cities: { ...next.cities, [city.id]: { ...city, progress } } };
+    next = { ...next, cities: { ...next.cities, [city.id]: { ...city, progress, population } } };
   }
   return { state: next, events };
 }

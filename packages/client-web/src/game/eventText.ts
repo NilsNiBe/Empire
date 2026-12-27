@@ -8,7 +8,7 @@ import { describeCombat } from "./combatText";
 export function visibleEvents(events: readonly GameEvent[], before: GameState, after: GameState): GameEvent[] {
   const isAi = (playerId: string | undefined) => after.players.find((p) => p.id === playerId)?.controller === "ai";
   return events.filter((e) => {
-    if (e.type === "unitProduced" || e.type === "productionBlocked" || e.type === "wonderLost") {
+    if (e.type === "unitProduced" || e.type === "productionBlocked" || e.type === "wonderLost" || e.type === "cityGrew") {
       return !isAi(after.cities[e.cityId]?.ownerId);
     }
     if (e.type === "moveInterrupted") return !isAi(before.units[e.unitId]?.ownerId);
@@ -40,10 +40,13 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${cityName(before, event.cityId)} built ${getUnitType(rules.units, event.unitTypeId).name}.`;
     case "productionBlocked": {
       const unit = getUnitType(rules.units, event.unitTypeId).name;
+      if (event.cause === "population") return `${cityName(before, event.cityId)} finished ${unit}, but they wait until it has ${event.needed} citizens.`;
       return event.cause === "no-space"
         ? `${cityName(before, event.cityId)} finished ${unit} but has no room (needs ${event.needed}, ${event.free} free).`
         : `${cityName(before, event.cityId)} finished ${unit} but lacks ${event.missing.map((id) => getResource(rules, id)?.name ?? id).join(", ")}.`;
     }
+    case "cityGrew":
+      return `${cityName(before, event.cityId)} grew to size ${event.population}.`;
     case "fortificationChanged": {
       const unit = before.units[event.unitId];
       const built = unit !== undefined && getUnitType(rules.units, unit.typeId).canFortify === true;

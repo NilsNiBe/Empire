@@ -50,6 +50,13 @@ export function HelpOverlay({ rules, onClose }: Props) {
             </div>
           ))}
         </dl>
+        <h3>Cities</h3>
+        <p>
+          A new city has one citizen and grows to {rules.cities.maxPopulation}. Every citizen works one hex beside the city, the best
+          first: forest gives production and food, hills and mountains only production, plains the most food. Citizens eat, and what is
+          left over brings the next one. Settlers take a citizen with them. A city does not grow while enemies stand beside it, and it
+          loses a citizen when it is captured. Select a city to see the hexes it works.
+        </p>
         <h3>Fights</h3>
         <p>
           Attack and defense start from the unit's values; wounds, terrain, fortifications, supply, experience and the kind of enemy
@@ -69,6 +76,7 @@ export function HelpOverlay({ rules, onClose }: Props) {
           <li>
             Ring on an occupied hex: every bright segment is one space point in use. Orange means no unit fits any more.
           </li>
+          <li>Number before a city's name: its citizens. Dots around the selected city: food (yellow) and production (orange) of the hexes they work.</li>
           <li>Below your cities: what they build and the turns left. An orange ! means the city builds nothing.</li>
           <li>Gold pips: experience, up to three for elite units.</li>
           <li>Corner mark: supply is limited (amber) or cut off (red); the unit fights worse and does not heal.</li>

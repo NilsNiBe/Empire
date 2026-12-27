@@ -1,4 +1,4 @@
-import { addCity, checkCityTiles } from "./cities";
+import { addCity, checkCityTiles, newCity, startPopulation } from "./cities";
 import { hexKey, offsetToHex } from "./hex";
 import { getTechnology } from "./technology";
 import { loadMap, type MapDefinition } from "./map";
@@ -34,6 +34,8 @@ export type ScenarioDefinition = {
     /** Offset coordinates [col, row]. */
     readonly at: readonly [number, number];
     readonly capital?: boolean;
+    /** Citizens at the start; without it the usual size (cities.json). */
+    readonly population?: number;
     /** Unit type the city starts building. */
     readonly producing?: string;
   }[];
@@ -62,21 +64,16 @@ export function loadScenario(def: ScenarioDefinition, mapDef: MapDefinition, rul
   }));
   let state = createGameState(loadMap(mapDef, rules.terrain), players, def.seed);
   for (const c of def.cities) {
-    state = addCity(state, rules, {
+    const city = newCity({
       id: c.id,
       name: c.name,
       ownerId: c.ownerId,
       hex: offsetToHex({ col: c.at[0], row: c.at[1] }),
       capital: c.capital ?? false,
-      provinceSeat: false,
-      originalOwnerId: c.ownerId,
-      loyalty: 100,
-      culture: 0,
-      crisisTurns: 0,
-      governor: false,
+      population: c.population ?? startPopulation(rules, c.capital ?? false),
       producing: c.producing ?? null,
-      progress: 0,
     });
+    state = addCity(state, rules, city);
   }
   checkCityTiles(state);
   for (const id of Object.values(state.map.resources)) {

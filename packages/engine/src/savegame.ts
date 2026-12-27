@@ -9,7 +9,7 @@ import { ENGINE_VERSION } from "./version";
  * When GameState changes incompatibly: increase SAVE_FORMAT_VERSION and add a
  * migration from the previous version to MIGRATIONS.
  */
-export const SAVE_FORMAT_VERSION = 20;
+export const SAVE_FORMAT_VERSION = 21;
 
 export type SaveGame = {
   readonly formatVersion: number;
@@ -30,6 +30,9 @@ export type LoadResult =
 
 /** Points per level when v18 introduced them; fixed, so later balancing does not change old migrations. */
 const XP_V18: Readonly<Record<string, number>> = { recruit: 0, regular: 2, veteran: 5, elite: 9 };
+
+/** Size of cities from before v21; fixed for the same reason. */
+const POPULATION_V21 = 6;
 
 /** Upgrades raw save data from version N to N + 1, keyed by N. */
 const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {
@@ -97,6 +100,9 @@ const MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Reco
   18: (raw) => updateState(raw, (state) => ({ difficulty: "normal", ...state })),
   // v20 added torn-up railways.
   19: (raw) => updateState(raw, (state) => ({ brokenRails: {}, ...state })),
+  // v21 added population. Cities used to work all six hexes around them, so running games keep their production.
+  20: (raw) =>
+    updateState(raw, (state) => ({ ...state, cities: mapRecord(state.cities, (c) => ({ population: POPULATION_V21, food: 0, ...c })) })),
 };
 
 function updateState(raw: Record<string, unknown>, update: (state: Record<string, unknown>) => Record<string, unknown>) {

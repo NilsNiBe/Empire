@@ -36,5 +36,6 @@ for (const id of new Set(games.map((g) => g.scenario))) {
   console.log(`  turns: ${turns[0]} to ${turns.at(-1)}, median ${turns[Math.floor(turns.length / 2)]}`);
   const perGame = (key) => (own.reduce((sum, g) => sum + g.rail[key], 0) / own.length).toFixed(1);
   console.log(`  rail per game: rides ${perGame("rides")}, lines finished ${perGame("lines")}, cut ${perGame("cuts")}, repaired ${perGame("repairs")}`);
+  console.log(`  citizens per city at the end: ${(own.reduce((sum, g) => sum + g.citizens, 0) / own.length).toFixed(1)}`);
   console.log(`  units built per game: ${Object.entries(built).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${(n / own.length).toFixed(1)}`).join(", ")}`);
 }

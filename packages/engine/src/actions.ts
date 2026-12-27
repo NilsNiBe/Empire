@@ -65,6 +65,7 @@ import {
 } from "./diplomacy";
 import { checkSetGovernment, setGovernment, type CivicsEvent, type GovernmentRejection } from "./civics";
 import { cancelProject, runProjects, startRailProject, type ProjectEvent, type ProjectRejection } from "./infrastructure";
+import { runGrowth, type CityGrewEvent } from "./population";
 import { nextRandom } from "./rng";
 import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
 import { canFit, unitsAt, type GameRules, type GameState } from "./state";
@@ -124,6 +125,7 @@ export type GameEvent =
   | CityFoundedEvent
   | UnitProducedEvent
   | ProductionBlockedEvent
+  | CityGrewEvent
   | TechResearchedEvent
   | FortificationChangedEvent
   | DepotEvent
@@ -251,7 +253,7 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
     case "foundCity": {
       const rejection = checkFoundCity(state, rules, action.unitId, action.name);
       if (rejection) return reject(rejection);
-      return { ok: true, ...foundCity(state, action.unitId, action.name) };
+      return { ok: true, ...foundCity(state, rules, action.unitId, action.name) };
     }
     case "fortify": {
       const rejection = checkFortify(state, rules, action.unitId);
@@ -489,11 +491,12 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
   const income = collectIncome(life.state, rules, next.id);
   const projects = runProjects(income.state, rules, next.id);
   const production = runProduction(projects.state, rules, next.id);
-  const governed = runGovernors(production.state, rules, next.id, production.events);
+  const growth = runGrowth(production.state, rules, next.id);
+  const governed = runGovernors(growth.state, rules, next.id, production.events);
   const research = runResearch(governed, rules, next.id);
   return {
     state: research.state,
-    events: [...world.events, ...life.events, ...income.events, ...projects.events, ...production.events, ...research.events],
+    events: [...world.events, ...life.events, ...income.events, ...projects.events, ...production.events, ...growth.events, ...research.events],
   };
 }
 

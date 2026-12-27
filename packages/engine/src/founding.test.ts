@@ -37,6 +37,8 @@ describe("founding cities", () => {
       culture: 0,
       crisisTurns: 0,
       governor: false,
+      population: 1,
+      food: 0,
       producing: null,
       progress: 0,
     });

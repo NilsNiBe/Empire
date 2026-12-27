@@ -1,10 +1,12 @@
 import { LEVEL_COLORS, STABILITY_SOURCE_LABELS } from "../game/stabilityText";
 import { cityChoices, turnsText, type CityChoice } from "../game/cityChoices";
+import { fieldsText, growthText } from "../game/populationText";
 import {
   getWonder,
   productionCost,
   buyCost,
   checkBuy,
+  cityFood,
   cityStability,
   playerBudget,
   cityProduction,
@@ -32,7 +34,7 @@ type Props = {
 const SOURCE_LABELS = {
   base: "base",
   capital: "capital",
-  terrain: "terrain",
+  terrain: "fields",
   effects: "bonuses",
   stability: "stability",
 } as const;
@@ -81,6 +83,8 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
   const turns = turnsToComplete(state, rules, city);
   const stability = cityStability(state, rules, city);
   const budget = own ? playerBudget(state, rules, city.ownerId).cities.find((c) => c.cityId === city.id) : undefined;
+  const food = cityFood(state, rules, city);
+  const fields = fieldsText(state, rules, city);
   const cost = buyCost(rules, city);
   const buyProblem = own ? checkBuy(state, rules, city.id) : null;
 
@@ -89,6 +93,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
       <h2>
         {city.name}
         {city.capital && <span className="capital-star"> ★</span>}
+        <span className="muted"> · size {city.population}</span>
       </h2>
       {own ? (
         <p className="muted">
@@ -102,6 +107,21 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
         </p>
       )}
 
+      {own && (
+        <div className="citizens" title={`Each citizen works one hex beside the city (${fields || "none"}) and eats ${rules.cities.foodPerCitizen} food`}>
+          <span className="citizen-pips" aria-label={`${city.population} of ${rules.cities.maxPopulation} citizens`}>
+            {Array.from({ length: rules.cities.maxPopulation }, (_, i) => (
+              <span key={i} className={i < city.population ? "citizen" : "citizen missing"} />
+            ))}
+          </span>
+          {food.stop !== "full-size" && (
+            <div className="progress">
+              <div className="progress-fill food-fill" style={{ width: `${Math.min(100, (100 * city.food) / food.needed)}%` }} />
+            </div>
+          )}
+          <span className={food.stop === "besieged" ? "move-blocked" : "muted"}>{growthText(food)}</span>
+        </div>
+      )}
       {own && city.crisisTurns > 0 && city.loyalty < rules.stability.revoltBelowLoyalty && (
         <p className="move-blocked">
           Separatists: crisis for {city.crisisTurns} of {rules.stability.revoltAfterCrisisTurns} turns. A garrison prevents
@@ -214,6 +234,17 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
                   </dd>
                 </>
               )}
+              <dt>Fields</dt>
+              <dd>{fields || "none"}</dd>
+              <dt>Food</dt>
+              <dd>
+                {food.surplus >= 0 ? "+" : ""}
+                {food.surplus}/turn{" "}
+                <span className="muted">
+                  ({rules.cities.baseFood} base + {food.gathered - rules.cities.baseFood} fields − {food.eaten} eaten
+                  {food.stop !== "full-size" && `; store ${city.food} of ${food.needed}`})
+                </span>
+              </dd>
               <dt>Production</dt>
               <dd>
                 {production.total}/turn{" "}

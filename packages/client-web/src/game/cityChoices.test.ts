@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { cityChoices, turnsText } from "./cityChoices";
+import { cityFood } from "@empire/engine";
 import { DEFAULT_GAME, newGame, rules } from "./content";
+import { fieldsText, growthText, yieldText } from "./populationText";
 import { unitAbilities, unitMatchups } from "./unitFacts";
 
 const start = newGame({ ...DEFAULT_GAME, seed: 1 });
@@ -22,10 +24,32 @@ describe("city choices", () => {
   });
 
   it("count the points already collected", () => {
-    // Redhold makes 5 points per turn; infantry costs 6.
-    expect(choice("infantry")?.turns).toBe(2);
-    expect(choice("infantry", { ...start, cities: { ...start.cities, c1: { ...redhold, progress: 3 } } })?.turns).toBe(1);
+    // Redhold makes 6 points per turn; settlers cost 10.
+    expect(choice("settlers")?.turns).toBe(2);
+    expect(choice("settlers", { ...start, cities: { ...start.cities, c1: { ...redhold, progress: 4 } } })?.turns).toBe(1);
     expect([turnsText(null), turnsText(1), turnsText(2)]).toEqual(["–", "1 turn", "2 turns"]);
+  });
+});
+
+describe("population in words", () => {
+  const city = { ...redhold, population: 2 };
+  const besieger = { ...Object.values(start.units)[0]!, id: "x", ownerId: "p2", typeId: "infantry", hex: { q: redhold.hex.q + 1, r: redhold.hex.r } };
+
+  it("tells when a city grows or why it does not", () => {
+    expect(growthText(cityFood(start, rules, city))).toMatch(/^grows in \d+ turns?$/);
+    expect(growthText(cityFood(start, rules, { ...city, population: 6 }))).toBe("full size");
+    expect(growthText(cityFood({ ...start, units: { x: besieger } }, rules, city))).toBe("besieged, does not grow");
+  });
+
+  it("names the fields and what they give", () => {
+    expect(fieldsText(start, rules, city)).toMatch(/^\d \w+/);
+    const terrain = (id: string) => rules.terrain.terrains.find((t) => t.id === id)!;
+    expect(["plains", "forest", "hills", "desert"].map((id) => yieldText(terrain(id)))).toEqual([
+      "+2 food",
+      "+1 production, +1 food",
+      "+1 production",
+      "nothing",
+    ]);
   });
 });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import testMap from "@empire/data/maps/test-map.json";
 import testScenario from "@empire/data/scenarios/test-scenario.json";
 import { applyAction, type GameEvent } from "./actions";
+import { newCity } from "./cities";
 import { nextAiAction } from "./ai";
 import { offsetToHex, type Hex } from "./hex";
 import { loadMap, type MapDefinition } from "./map";
@@ -63,8 +64,8 @@ describe("AI opponent", () => {
     state = {
       ...state,
       cities: {
-        c1: { id: "c1", name: "A", ownerId: "p1", hex: at(2, 0), capital: false, provinceSeat: false, governor: false, originalOwnerId: "p1", loyalty: 100, culture: 0, crisisTurns: 0, producing: "infantry", progress: 5 },
-        c2: { id: "c2", name: "B", ownerId: "p2", hex: at(4, 0), capital: false, provinceSeat: false, governor: false, originalOwnerId: "p2", loyalty: 100, culture: 0, crisisTurns: 0, producing: "infantry", progress: 0 },
+        c1: { ...newCity({ id: "c1", name: "A", ownerId: "p1", hex: at(2, 0), capital: false, population: 1, producing: "infantry" }), progress: 5 },
+        c2: newCity({ id: "c2", name: "B", ownerId: "p2", hex: at(4, 0), capital: false, population: 1, producing: "infantry" }),
       },
       research: { p1: { known: [], current: "ballistics", progress: 0 } },
     };

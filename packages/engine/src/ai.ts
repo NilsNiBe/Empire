@@ -381,10 +381,11 @@ function moveTowards(state: GameState, rules: GameRules, unit: Unit, goal: Hex, 
   return best ? { type: "moveUnit", unitId: unit.id, to: best.hex } : null;
 }
 
+/** What the hexes around a city site give, food counting half: it only makes the city grow. */
 function siteYield(state: GameState, rules: GameRules, h: Hex): number {
   return hexNeighbors(h).reduce((sum, n) => {
-    const terrainId = getTile(state.map, n)?.terrainId;
-    return sum + (rules.terrain.terrains.find((t) => t.id === terrainId)?.productionYield ?? 0);
+    const terrain = rules.terrain.terrains.find((t) => t.id === getTile(state.map, n)?.terrainId);
+    return sum + (terrain ? terrain.productionYield + (terrain.foodYield ?? 0) / 2 : 0);
   }, 0);
 }
 

@@ -5,8 +5,10 @@ export type TerrainType = {
   readonly symbol: string;
   readonly moveCost: number;
   readonly defenseBonusPercent: number;
-  /** Production a city gains per turn for each neighboring tile of this terrain. */
+  /** Production per turn when a citizen of a neighboring city works the tile (population.ts). */
   readonly productionYield: number;
+  /** Food per turn when a citizen works the tile. */
+  readonly foodYield?: number;
   /** Blocks lines of sight passing through the tile (design doc 7.1), e.g. mountains. */
   readonly blocksSight?: boolean;
   /** Extra sight for units standing on this terrain (hills, mountains). */
