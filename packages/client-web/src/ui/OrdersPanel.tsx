@@ -13,6 +13,9 @@ import {
   hasRail,
   hexKey,
   railNetwork,
+  checkUpgrade,
+  successorOf,
+  upgradeCost,
   withoutUnit,
   type Action,
   type GameRules,
@@ -45,6 +48,16 @@ export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props)
       key: "h",
       label: "Hold position for good",
       action: { type: "holdPosition", unitId: unit.id },
+      problem: problem && describeRejection(problem),
+    });
+  }
+  const successor = successorOf(state, rules, unit.ownerId, unit.typeId);
+  if (successor) {
+    const problem = checkUpgrade(state, rules, unit.id);
+    orders.push({
+      key: "u",
+      label: `Upgrade to ${successor.name} (${upgradeCost(rules, type, successor)} gold)`,
+      action: { type: "upgradeUnit", unitId: unit.id },
       problem: problem && describeRejection(problem),
     });
   }
@@ -122,7 +135,10 @@ export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props)
                 e.currentTarget.blur();
               }}
             >
-              <span>{order.label}</span>
+              <span>
+                {order.label}
+                {order.key === "u" && order.problem && <span className="build-note">{order.problem}</span>}
+              </span>
               <span className="muted">{order.problem ? "–" : order.key.toUpperCase()}</span>
             </button>
           </li>

@@ -12,14 +12,20 @@ const choice = (id: string, state = start) => cityChoices(state, rules, state.ci
 
 describe("city choices", () => {
   it("tell what can be built now and which technology is missing", () => {
-    expect(cityChoices(start, rules, redhold).filter((c) => c.lack === null && c.kind === "unit").map((c) => c.id)).toEqual(["infantry", "settlers"]);
-    expect(choice("cavalry")).toMatchObject({ lack: "needs Horsemanship", techId: "horsemanship" });
+    expect(cityChoices(start, rules, redhold).filter((c) => c.lack === null && c.kind === "unit").map((c) => c.id)).toEqual(["settlers", "infantry"]);
+    expect(choice("cavalry")).toMatchObject({ lack: "needs Cavalry Tactics", techId: "cavalry_tactics" });
+    // Neither what is outdated nor what lies more than one age ahead.
+    expect(choice("warriors")).toBeUndefined();
+    expect(choice("bomber")).toBeUndefined();
+    const beginner = { ...start, research: {} };
+    expect(choice("spearmen", beginner)).toMatchObject({ lack: "needs Bronze Working" });
+    expect(choice("knights", beginner)).toBeUndefined();
     // Hussars belong to the other civilization.
     expect(choice("hussars")).toBeUndefined();
   });
 
   it("name missing resources without offering research", () => {
-    const state = { ...start, map: { ...start.map, resources: {} }, research: { ...start.research, p1: { known: ["horsemanship"], current: null, progress: 0 } } };
+    const state = { ...start, map: { ...start.map, resources: {} }, research: { ...start.research, p1: { known: ["cavalry_tactics"], current: null, progress: 0 } } };
     expect(choice("cavalry", state)).toMatchObject({ lack: "needs Horses" });
     expect(choice("cavalry", state)?.techId).toBeUndefined();
   });
@@ -67,7 +73,7 @@ describe("unit facts", () => {
 
   it("list strengths and weaknesses by enemy class", () => {
     expect(unitMatchups(rules, type("anti_tank"))).toEqual({ strong: ["armor +60%"], weak: [] });
-    expect(unitMatchups(rules, type("cavalry"))).toEqual({ strong: ["artillery +25%"], weak: ["armor −40%"] });
+    expect(unitMatchups(rules, type("cavalry"))).toEqual({ strong: ["archers +25%", "artillery +25%"], weak: ["spears and pikes −25%", "armor −40%"] });
   });
 
   it("list special abilities and needed resources", () => {

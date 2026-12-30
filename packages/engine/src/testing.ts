@@ -46,6 +46,12 @@ export const testRules: GameRules = {
 };
 
 /**
+ * What both players of the test games know: infantry, simple buildings and railways as in an early
+ * industrial age, without the technologies that change numbers.
+ */
+export const TEST_TECHNOLOGIES = ["pottery", "bronze_working", "writing", "rifling", "railway_engineering"] as const;
+
+/**
  * Twin Rivers some turns later: Redhold (2,1) and Westford (5,4) for red, Bluecrest (17,8) and
  * Eastmere (14,5) for blue, each pair joined by a railway, and settlers beside both capitals.
  */
@@ -64,6 +70,7 @@ export function settledTwinRivers(): GameState {
   return loadScenario(
     {
       ...scenario,
+      players: scenario.players.map((p) => ({ ...p, technologies: TEST_TECHNOLOGIES })),
       cities: places,
       fortifications: places.filter((c) => c.capital).map(({ at }) => ({ at, level: 1 })),
       units: [

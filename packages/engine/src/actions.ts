@@ -81,10 +81,12 @@ import {
   setResearch,
   setResearchGoal,
   type ResearchRejection,
+  type EpochReachedEvent,
   type TechResearchedEvent,
 } from "./technology";
 import { getUnitType, type Unit } from "./units";
-import { applyVictoryRules, isDefeated, type GameWonEvent, type PlayerDefeatedEvent } from "./victory";
+import { checkUpgrade, modernizeProduction, upgradeUnit, type UnitUpgradedEvent, type UpgradeRejection } from "./upgrade";
+import { applyVictoryRules, isDefeated, type CapitalMovedEvent, type GameWonEvent, type PlayerDefeatedEvent } from "./victory";
 import { viewForPlayer } from "./vision";
 
 /**
@@ -106,6 +108,7 @@ export type Action =
   | { readonly type: "repairRail"; readonly unitId: string }
   | { readonly type: "holdPosition"; readonly unitId: string }
   | { readonly type: "releaseHold"; readonly unitId: string }
+  | { readonly type: "upgradeUnit"; readonly unitId: string }
   | { readonly type: "shellFortification"; readonly unitId: string; readonly hex: Hex }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
   | { readonly type: "buyUnit"; readonly cityId: string }
@@ -133,6 +136,8 @@ export type GameEvent =
   | ProductionEvent
   | CityGrewEvent
   | TechResearchedEvent
+  | EpochReachedEvent
+  | UnitUpgradedEvent
   | FortificationChangedEvent
   | DepotEvent
   | GoldChangedEvent
@@ -143,6 +148,7 @@ export type GameEvent =
   | DiplomacyEvent
   | CityLifeEvent
   | PlayerDefeatedEvent
+  | CapitalMovedEvent
   | GameWonEvent;
 
 /** A march through unexplored land ended early: the terrain was harder than hoped, or a city of a player at peace lay there. */
@@ -183,6 +189,7 @@ export type ActionRejection =
   | FortificationRejection
   | HoldRejection
   | ShellRejection
+  | UpgradeRejection
   | DepotRejection
   | RailRejection
   | RailWorkRejection
@@ -297,6 +304,11 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       const rejection = checkRelease(state, action.unitId);
       if (rejection) return reject(rejection);
       return { ok: true, state: release(state, action.unitId), events: [] };
+    }
+    case "upgradeUnit": {
+      const rejection = checkUpgrade(state, rules, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, ...upgradeUnit(state, rules, action.unitId) };
     }
     case "shellFortification": {
       const rejection = checkShell(state, rules, action.unitId, action.hex);
@@ -527,7 +539,7 @@ function endTurn(state: GameState, rules: GameRules): { state: GameState; events
   const governed = runGovernors(growth.state, rules, next.id, production.events);
   const research = runResearch(governed, rules, next.id);
   return {
-    state: research.state,
+    state: research.events.length > 0 ? modernizeProduction(research.state, rules, next.id) : research.state,
     events: [...world.events, ...life.events, ...income.events, ...projects.events, ...production.events, ...growth.events, ...research.events],
   };
 }

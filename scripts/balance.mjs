@@ -35,6 +35,8 @@ for (const id of new Set(games.map((g) => g.scenario))) {
   if (new Set(own.map((g) => g.people)).size > 2) console.log(`  winning civilizations: ${count(own, (g) => g.people)}`);
   console.log(`  conditions: ${count(own, (g) => g.condition)}`);
   console.log(`  turns: ${turns[0]} to ${turns.at(-1)}, median ${turns[Math.floor(turns.length / 2)]}`);
+  const reached = [2, 3, 4, 5, 6, 7].map((age) => own.flatMap((g) => g.ages[age] ?? []).sort((a, b) => a - b));
+  console.log(`  ages (games, median turn): ${reached.map((t, i) => `${i + 2}: ${t.length} in ${t[Math.floor(t.length / 2)] ?? "-"}`).join(", ")}`);
   const perGame = (key) => (own.reduce((sum, g) => sum + g.rail[key], 0) / own.length).toFixed(1);
   console.log(`  rail per game: rides ${perGame("rides")}, lines finished ${perGame("lines")}, cut ${perGame("cuts")}, repaired ${perGame("repairs")}`);
   console.log(`  citizens per city at the end: ${(own.reduce((sum, g) => sum + g.citizens, 0) / own.length).toFixed(1)}`);

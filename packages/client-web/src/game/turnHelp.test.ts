@@ -15,7 +15,7 @@ function act(state: GameState, action: Action): GameState {
 describe("open decisions", () => {
   it("lists missing research and idle cities until they are settled", () => {
     expect(openDecisions(start, rules).map((d) => (d.kind === "city" ? d.city.name : d.kind))).toEqual(["research", "Redhold", "Westford"]);
-    let state = act(start, { type: "setResearch", techId: "banking" });
+    let state = act(start, { type: "setResearch", techId: "masonry" });
     state = act(state, { type: "setProduction", cityId: "c1", unitTypeId: "infantry" });
     expect(openDecisions(state, rules).map((d) => (d.kind === "city" ? d.city.name : d.kind))).toEqual(["Westford"]);
   });
@@ -62,7 +62,7 @@ describe("first steps", () => {
     const settlers = Object.values(start.units).find((u) => u.ownerId === "p1" && u.typeId === "settlers")!;
     const { [settlers.id]: _used, ...others } = start.units;
     expect(firstStepsDone({ ...start, units: others }, rules, "p1")).toEqual(["found"]);
-    const chosen = act(start, { type: "setResearch", techId: "banking" });
+    const chosen = act(start, { type: "setResearch", techId: "masonry" });
     expect(firstStepsDone(chosen, rules, "p1")).toEqual(["research"]);
   });
 });

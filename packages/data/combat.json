@@ -17,10 +17,12 @@
   "fortificationLevelsPercent": [0, 15, 30, 45],
   "holdPositionPercent": 20,
   "classModifiersPercent": {
-    "infantry": { "armor": 70 },
-    "mounted": { "armor": 60, "artillery": 125 },
-    "artillery": { "infantry": 120, "armor": 75 },
-    "armor": { "infantry": 110, "artillery": 120, "antitank": 80 },
+    "infantry": { "spears": 115, "armor": 70 },
+    "spears": { "mounted": 150, "armor": 50 },
+    "ranged": { "infantry": 110, "armor": 40 },
+    "mounted": { "spears": 75, "ranged": 125, "artillery": 125, "armor": 60 },
+    "artillery": { "infantry": 120, "spears": 120, "armor": 75 },
+    "armor": { "infantry": 110, "spears": 125, "ranged": 125, "artillery": 120, "antitank": 80 },
     "antitank": { "armor": 160 },
     "naval": { "air": 50 },
     "air": { "armor": 85, "antitank": 120, "artillery": 120 }

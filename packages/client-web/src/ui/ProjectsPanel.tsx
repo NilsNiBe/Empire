@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { citiesLinkedToCapital, hexToOffset, parseHexKey, planRailProject, railNetwork, type Action, type GameRules, type GameState } from "@empire/engine";
+import { canBuildRail, citiesLinkedToCapital, getTechnology, hexToOffset, parseHexKey, planRailProject, railNetwork, type Action, type GameRules, type GameState } from "@empire/engine";
 import { describeRejection } from "../game/moveText";
 
 type Props = {
@@ -52,7 +52,9 @@ export function ProjectsPanel({ state, rules, onAction }: Props) {
         Your railway carries supply along its whole length ({railNetwork(state, state.currentPlayerId).size} hexes).
         {torn > 0 && " Torn-up track is red on the map: pioneers repair it for free (R), a new project for gold."}
       </p>
-      {ends.length >= 2 ? (
+      {!canBuildRail(state, rules, state.currentPlayerId) ? (
+        <p className="muted">New railways need the technology {getTechnology(rules, rules.economy.railTechnology)?.name}.</p>
+      ) : ends.length >= 2 ? (
         <>
           <div className="save-row">
             <select value={fromId} onChange={(e) => setFrom(e.target.value)} aria-label="From city">

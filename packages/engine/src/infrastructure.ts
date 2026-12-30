@@ -4,6 +4,7 @@ import { edgeKey } from "./map";
 import { stepCost } from "./movement";
 import { isIntact } from "./rail";
 import type { GameRules, GameState } from "./state";
+import { getTechnology, knowsTech } from "./technology";
 
 /**
  * Infrastructure projects (design doc 10.2): instead of moving workers around,
@@ -33,6 +34,7 @@ export type ProjectPlan = {
 
 export type ProjectRejection =
   | { readonly ok: false; readonly reason: "unknown-city" | "not-your-city" | "same-city" | "no-route" | "already-connected" }
+  | { readonly ok: false; readonly reason: "tech-missing"; readonly techId: string }
   | { readonly ok: false; readonly reason: "too-many-projects"; readonly max: number }
   | { readonly ok: false; readonly reason: "unknown-project" };
 
@@ -92,6 +94,11 @@ function missingSegments(state: GameState, path: readonly Hex[]): [Hex, Hex][] {
   return missing;
 }
 
+/** Railways need their technology; without one in the rules (mods) everybody can lay them. */
+export function canBuildRail(state: GameState, rules: GameRules, playerId: string): boolean {
+  return !getTechnology(rules, rules.economy.railTechnology) || knowsTech(state, playerId, rules.economy.railTechnology);
+}
+
 export function planRailProject(
   state: GameState,
   rules: GameRules,
@@ -101,6 +108,7 @@ export function planRailProject(
   const exists = (id: string) => state.cities[id] !== undefined || state.depots[id] !== undefined;
   if (!exists(fromCityId) || !exists(toCityId)) return { ok: false, reason: "unknown-city" };
   const playerId = state.currentPlayerId;
+  if (!canBuildRail(state, rules, playerId)) return { ok: false, reason: "tech-missing", techId: rules.economy.railTechnology };
   const from = railEnd(state, playerId, fromCityId);
   const to = railEnd(state, playerId, toCityId);
   if (!from || !to) return { ok: false, reason: "not-your-city" };

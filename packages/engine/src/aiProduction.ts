@@ -27,6 +27,7 @@ import { canFit, type GameRules, type GameState } from "./state";
 import { supplyDemand, supplyPool } from "./supply";
 import { canBuildUnit } from "./technology";
 import { getUnitType, type UnitType } from "./units";
+import { checkUpgrade, successorOf, upgradeCost } from "./upgrade";
 
 /** What the computer opponent (and a city governor) builds and buys. Pure and deterministic, like ai.ts. */
 
@@ -51,6 +52,8 @@ const SPECIAL_SHARE = 0.25;
 const BASE_VALUE = 5;
 /** Gold kept back for emergencies. */
 export const GOLD_RESERVE = 10;
+/** The AI refits units when it gains at least this much fighting value per 10 gold. */
+const MIN_UPGRADE_GAIN = 1;
 /** The AI does not buy units beyond this share of its supply. */
 const SUPPLY_LIMIT = 1.2;
 /** Artillery is worth more than its numbers: most targets cannot strike back. */
@@ -98,7 +101,7 @@ export function chooseProduction(
   const me = city.ownerId;
   const buildable = rules.units.unitTypes.filter(
     (t) =>
-      canBuildUnit(state, rules, me, t.id) &&
+      canBuildUnit(truth, rules, me, t.id) &&
       missingResources(truth, rules, me, t.id).length === 0 &&
       (!t.needsBuilding || city.buildings.includes(t.needsBuilding)),
   );
@@ -135,6 +138,14 @@ export function chooseProduction(
   }
   // Not more than every second city puts up buildings, so the army keeps growing meanwhile.
   const building = others.filter((c) => c.producing !== null && productionKind(rules, c.producing) === "building").length;
+  // More units than supply can feed would only weaken all of them, so everything else comes first then.
+  const overfed = supplyDemand(state, rules, me) > supplyPool(state, rules, me) * SUPPLY_LIMIT;
+  if (safe && overfed) {
+    const useful = maxBy(availableBuildings(state, rules, city), (b) => buildingValue(state, rules, city, b));
+    if (useful && buildingValue(state, rules, city, useful) > 0) return useful;
+    const wonder = minBy(availableWonders(state, rules, me).filter((w) => !elsewhere.has(w.id)), (w) => w.cost);
+    if (wonder) return wonder;
+  }
   if (safe && armyHolds && building <= others.length / 2) {
     const best = maxBy(
       availableBuildings(state, rules, city).filter(
@@ -200,6 +211,23 @@ function militaryValue(state: GameState, rules: GameRules, me: string, type: Uni
   const share = army.length === 0 ? 0 : army.filter((u) => classOf(u.typeId) === type.targetClass).length / army.length;
   const power = unitStrength(type) * (type.maxHp / 10) * matchup * (type.rangedAttack ? RANGED_BONUS : 1);
   return power / Math.sqrt(type.productionCost) / (1 + VARIETY * share);
+}
+
+/** Refits the outdated unit in a city that gains most for its price. Needs the full state: only it knows whether the own deposits deliver. */
+export function upgradeAction(state: GameState, rules: GameRules): Action | null {
+  const me = state.currentPlayerId;
+  const gold = treasury(state, me);
+  const options = Object.values(state.units).flatMap((unit) => {
+    if (unit.ownerId !== me) return [];
+    const to = successorOf(state, rules, me, unit.typeId);
+    if (!to || checkUpgrade(state, rules, unit.id)) return [];
+    const from = getUnitType(rules.units, unit.typeId);
+    const cost = upgradeCost(rules, from, to);
+    const gain = (10 * (unitStrength(to) - unitStrength(from))) / cost;
+    return gold - cost >= GOLD_RESERVE && gain >= MIN_UPGRADE_GAIN ? [{ unit, gain }] : [];
+  });
+  const best = maxBy(options, (o) => o.gain);
+  return best ? { type: "upgradeUnit", unitId: best.unit.id } : null;
 }
 
 function cityGoal(state: GameState): number {

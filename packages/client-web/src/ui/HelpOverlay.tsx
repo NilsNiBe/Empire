@@ -18,6 +18,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ["H", "Hold position for good (defense bonus, no reminder); again to stop"],
   ["B", "Settlers: found a city"],
   ["F / D / R", "Pioneers: fortify / build a supply depot / repair track"],
+  ["U", "Upgrade an outdated unit in one of your cities"],
   ["X", "Fighting unit on a railway: destroy the track"],
   ["S", "Artillery: shell the fortification under the pointer"],
   ["?", "Show or hide this help"],
@@ -39,8 +40,15 @@ export function HelpOverlay({ rules, onClose }: Props) {
         <h2>How to play</h2>
         <h3>Win the game</h3>
         <p>
-          Take the enemy capital (★), be the first to research the Space Program, or collect{" "}
-          {rules.diplomacy.cultureVictoryPoints} culture. A city is captured when a unit ends its move in it.
+          Take every enemy city, be the first to research the Space Program, or collect{" "}
+          {rules.diplomacy.cultureVictoryPoints} culture. A city is captured when a unit ends its move in it. Whoever loses the capital (★)
+          governs from the largest city left, which becomes less loyal.
+        </p>
+        <h3>The ages</h3>
+        <p>
+          Your people begin in the Stone Age. The first technology of a new age opens it: cities change their looks, and new units,
+          buildings and wonders come within reach. Once a better unit is available, cities build it instead of the old one, and your old
+          units can be upgraded for gold in a city (U).
         </p>
         <h3>Controls</h3>
         <dl className="stats">
@@ -75,13 +83,13 @@ export function HelpOverlay({ rules, onClose }: Props) {
         </p>
         <h3>Sea and air</h3>
         <p>
-          With Seafaring land units can cross water, slowly and almost defenseless. Harbors in cities on the coast build ships; artillery and
+          With Sailing land units can cross water, slowly and almost defenseless. Harbors in cities on the coast build ships; artillery and
           aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters
           near the target can hit them. Ships and aircraft cannot take cities.
         </p>
         <h3>Railways</h3>
         <p>
-          Track belongs to whoever holds the cities on it. Your units ride any distance along it, it carries supply over its whole
+          Railways need Railway Engineering. Track belongs to whoever holds the cities on it. Your units ride any distance along it, it carries supply over its whole
           length, and every city joined to your capital brings {rules.supply.railLinkSupply} extra supply. Enemies can tear it up, so
           guard it. New lines lead to cities or supply depots (Empire, Infrastructure).
         </p>

@@ -114,7 +114,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
       ) : (
         <p className="muted">
           <span className="swatch" style={{ background: playerColors[city.ownerId] }} /> Held by {owner?.name ?? city.ownerId}
-          {city.capital && " (capital: taking it wins the war)"}
+          {city.capital && " (capital)"}
         </p>
       )}
 

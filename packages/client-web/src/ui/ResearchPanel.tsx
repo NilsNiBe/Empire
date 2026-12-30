@@ -1,4 +1,5 @@
 import { getTechnology, playerEpoch, researchOf, researchPath, researchPerTurn, turnsToResearch, type GameRules, type GameState } from "@empire/engine";
+import { ageName } from "../game/ages";
 import { describeTechnology } from "../game/effectText";
 
 type Props = { state: GameState; rules: GameRules; onOpenTree: () => void };
@@ -14,7 +15,7 @@ export function ResearchPanel({ state, rules, onOpenTree }: Props) {
     <section className="panel">
       <h2>Research</h2>
       <p className="muted">
-        {rules.technologies.epochs[playerEpoch(state, rules, playerId) - 1]} · {researchPerTurn(state, rules, playerId)} points per turn
+        {ageName(rules, playerEpoch(state, rules, playerId))} · {researchPerTurn(state, rules, playerId)} points per turn
       </p>
       {current ? (
         <>

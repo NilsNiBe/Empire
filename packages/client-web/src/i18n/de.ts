@@ -24,7 +24,6 @@ Fighter|Jagdflugzeug
 Bomber|Bomber
 Harbor|Hafen
 Airfield|Flugplatz
-Seafaring|Seefahrt
 Aviation|Luftfahrt
 Naval Gunnery|Schiffsartillerie
 Strategic Bombing|Strategische Bomber
@@ -52,10 +51,10 @@ Land units cannot fight while they are at sea.|Landeinheiten können auf See nic
 The target is at sea: only ships, artillery and aircraft reach it.|Das Ziel ist auf See: Nur Schiffe, Artillerie und Flugzeuge erreichen es.
 The target is on land: only ships with long-range guns reach it.|Das Ziel ist an Land: Nur Schiffe mit weittragenden Geschützen erreichen es.
 Ships and aircraft do not travel by rail.|Schiffe und Flugzeuge fahren nicht mit der Bahn.
-(ships; land units need Seafaring and {0} per hex)|(Schiffe; Landeinheiten brauchen Seefahrt und {0} je Feld)
+(ships; land units need Sailing and {0} per hex)|(Schiffe; Landeinheiten brauchen Segelschifffahrt und {0} je Feld)
 2. {0} intercepts|2. {0} fängt ab
 Sea and air|See und Luft
-With Seafaring land units can cross water, slowly and almost defenseless. Harbors in cities on the coast build ships; artillery and aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters near the target can hit them. Ships and aircraft cannot take cities.|Mit Seefahrt können Landeinheiten Wasser überqueren, langsam und fast wehrlos. Häfen in Küstenstädten bauen Schiffe; auch Artillerie und Flugzeuge erreichen Schiffe. Flugzeuge starten von Flugplätzen, greifen an, ohne sich zu bewegen, und fliegen über alles hinweg; nur feindliche Jagdflugzeuge nahe dem Ziel können sie treffen. Schiffe und Flugzeuge können keine Städte einnehmen.
+With Sailing land units can cross water, slowly and almost defenseless. Harbors in cities on the coast build ships; artillery and aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters near the target can hit them. Ships and aircraft cannot take cities.|Mit Segelschifffahrt können Landeinheiten Wasser überqueren, langsam und fast wehrlos. Häfen in Küstenstädten bauen Schiffe; auch Artillerie und Flugzeuge erreichen Schiffe. Flugzeuge starten von Flugplätzen, greifen an, ohne sich zu bewegen, und fliegen über alles hinweg; nur feindliche Jagdflugzeuge nahe dem Ziel können sie treffen. Schiffe und Flugzeuge können keine Städte einnehmen.
 Granary|Kornspeicher
 Library|Bibliothek
 Barracks|Kaserne
@@ -134,7 +133,6 @@ Swamp|Sumpf
 City|Stadt
 Unexplored|Unerforscht
 Industrial Age|Industriezeitalter
-Mechanized Age|Maschinenzeitalter
 Modern Age|Moderne
 Red|Rot
 Blue|Blau
@@ -341,7 +339,6 @@ Research|Forschung
 {0} production|{0} Produktion
 · {0} production · {1} gold · culture {2}|· {0} Produktion · {1} Gold · Kultur {2}
 Held by {0}|Gehört {0}
-Held by {0} (capital: taking it wins the war)|Gehört {0} (Hauptstadt: ihre Eroberung besiegt den Gegner)
 {0} of {1} citizens|{0} von {1} Einwohnern
 Separatists: crisis for {0} of {1} turns. A garrison prevents the city from seceding.|Separatisten: Krise seit {0} von {1} Runden. Eine Garnison verhindert den Abfall der Stadt.
 Buildings|Gebäude
@@ -438,16 +435,13 @@ Victory|Sieg
 Conquest: take every enemy capital. Culture: {0} / {1}. Science: research {2}.|Eroberung: Nimm alle feindlichen Hauptstädte ein. Kultur: {0} / {1}. Wissenschaft: Erforsche {2}.
 # First steps
 Choose research|Forschung wählen
-Press T for the technology tree and pick one. Most units have to be researched: Horsemanship unlocks cavalry, Engineering leads to artillery and tanks.|Öffne mit T den Technologiebaum und wähle eine Technologie. Die meisten Einheiten musst du erst erforschen: Reitkunst schaltet Kavallerie frei, Ingenieurwesen führt zu Artillerie und Panzern.
 Give every city something to build|Gib jeder Stadt etwas zu bauen
-Right-click a city and choose. At first only infantry and settlers are available; research unlocks the rest.|Klicke mit rechts auf eine Stadt und wähle. Anfangs gibt es nur Infanterie, Siedler und einfache Gebäude; den Rest schaltet Forschung frei.
 Move your units|Bewege deine Einheiten
 Press N for the next unit, then right-click a blue hex. A red hex is an enemy you can attack.|Drücke N für die nächste Einheit und klicke mit rechts auf ein blaues Feld. Ein rotes Feld ist ein Gegner, den du angreifen kannst.
 End the turn|Beende die Runde
 Press Enter. Cities produce and units heal at the start of your next turn.|Drücke Enter. Zu Beginn deiner nächsten Runde produzieren die Städte, und Einheiten heilen.
 Step {0} of {1}: {2}|Schritt {0} von {1}: {2}
 First steps|Erste Schritte
-That is all you need. Take the enemy capital (★) to win.|Mehr brauchst du nicht. Erobere die feindliche Hauptstadt (★), um zu gewinnen.
 Skip introduction|Einführung überspringen
 All controls|Alle Tasten
 # Groups, orders
@@ -498,7 +492,6 @@ Select all units on this hex|Alle Einheiten auf diesem Feld auswählen
 Help|Hilfe
 How to play|So wird gespielt
 Win the game|Das Spiel gewinnen
-Take the enemy capital (★), be the first to research the Space Program, or collect {0} culture. A city is captured when a unit ends its move in it.|Erobere die feindlichen Hauptstädte (★), erforsche als Erster die Raumfahrt oder sammle {0} Kultur. Eine Stadt ist erobert, wenn eine Einheit ihren Zug darin beendet.
 Controls|Steuerung
 Left click|Linksklick
 Select a unit, city or hex|Einheit, Stadt oder Feld auswählen
@@ -534,7 +527,7 @@ Every city claims the land around it, and its borders widen as it collects cultu
 Fights|Kämpfe
 Attack and defense start from the unit's values; wounds, terrain, fortifications, supply, experience and the kind of enemy add or take away percentages. The larger the attacker's share of both together, the more damage: at most {0}, plus or minus 1 by the dice. A surviving target strikes back the same way. Point at an enemy with a unit selected to see the calculation, or click "How?" beside a message afterwards.|Angriff und Verteidigung gehen von den Werten der Einheit aus; Verwundung, Gelände, Befestigung, Versorgung, Erfahrung und die Art des Gegners erhöhen oder senken sie prozentual. Je größer der Anteil des Angreifers an der Summe beider, desto mehr Schaden: höchstens {0}, durch den Würfel plus oder minus 1. Ein überlebendes Ziel schlägt genauso zurück. Zeige mit ausgewählter Einheit auf einen Gegner, um die Rechnung zu sehen, oder klicke danach neben der Meldung auf „Wie?“.
 Railways|Eisenbahnen
-Track belongs to whoever holds the cities on it. Your units ride any distance along it, it carries supply over its whole length, and every city joined to your capital brings {0} extra supply. Enemies can tear it up, so guard it. New lines lead to cities or supply depots (Empire, Infrastructure).|Gleise gehören dem, der die Städte daran hält. Deine Einheiten fahren darauf beliebig weit, die Strecke trägt Versorgung über ihre ganze Länge, und jede mit der Hauptstadt verbundene Stadt bringt {0} zusätzliche Versorgung. Feinde können sie zerstören, also bewache sie. Neue Strecken führen zu Städten oder Versorgungsdepots (Reich, Infrastruktur).
+Railways need Railway Engineering. Track belongs to whoever holds the cities on it. Your units ride any distance along it, it carries supply over its whole length, and every city joined to your capital brings {0} extra supply. Enemies can tear it up, so guard it. New lines lead to cities or supply depots (Empire, Infrastructure).|Eisenbahnen brauchen Eisenbahnbau. Gleise gehören dem, der die Städte daran hält. Deine Einheiten fahren darauf beliebig weit, die Strecke trägt Versorgung über ihre ganze Länge, und jede mit der Hauptstadt verbundene Stadt bringt {0} zusätzliche Versorgung. Feinde können sie zerstören, also bewache sie. Neue Strecken führen zu Städten oder Versorgungsdepots (Reich, Infrastruktur).
 On the map|Auf der Karte
 Blue dot on a unit: full movement. Ring: partly used. None: done for this turn. Shield: holds its position.|Blauer Punkt an einer Einheit: volle Bewegung. Ring: teilweise verbraucht. Nichts: fertig für diese Runde. Schild: hält Stellung.
 Ring on an occupied hex: every bright segment is one space point in use. Orange means no unit fits any more.|Ring auf einem belegten Feld: Jedes helle Segment ist ein belegter Platzpunkt. Orange heißt: Keine Einheit passt mehr hinein.
@@ -672,12 +665,10 @@ Show as table|Als Tabelle zeigen
 Turn|Runde
 {0} of every player by turn; arrow keys read out single turns|{0} aller Spieler nach Runden; die Pfeiltasten lesen einzelne Runden vor
 Turn {0}|Runde {0}
-Victory by conquest: no enemy capital is left after {0} turns.|Sieg durch Eroberung: Nach {0} Runden ist keine feindliche Hauptstadt mehr übrig.
 Scientific victory: the space program succeeded after {0} turns.|Sieg der Wissenschaft: Das Raumfahrtprogramm war nach {0} Runden erfolgreich.
 Cultural victory: the empire's culture outshines all others after {0} turns.|Sieg der Kultur: Nach {0} Runden überstrahlt die Kultur des Reiches alle anderen.
 {0} wins!|{0} gewinnt!
 {0} wins|{0} gewinnt
-Your capital fell in turn {0}. The others fight on without you.|Deine Hauptstadt fiel in Runde {0}. Die anderen kämpfen ohne dich weiter.
 View map|Karte ansehen
 # Terrain
 Hover a tile to see details.|Zeige auf ein Feld, um Details zu sehen.
@@ -785,8 +776,6 @@ A railway project was dropped: one of its ends is lost.|Ein Bahnprojekt wurde au
 {0} stops building {1}: it was completed elsewhere.|{0} stellt den Bau von {1} ein: Es wurde anderswo vollendet.
 Historical event: {0}. {1} (until turn {2})|Historisches Ereignis: {0}. {1} (bis Runde {2})
 {0} researched {1}.|{0} hat {1} erforscht.
-{0} lost the capital and is defeated.|{0} hat die Hauptstadt verloren und ist besiegt.
-{0} has no cities or units left and is defeated.|{0} hat keine Städte und Einheiten mehr und ist besiegt.
 {0} wins the game by {1}!|{0} gewinnt das Spiel durch {1}!
 {0} offers {1} peace.|{0} bietet {1} Frieden an.
 {0} offers {1} a research partnership.|{0} bietet {1} eine Forschungspartnerschaft an.
@@ -903,4 +892,105 @@ Each citizen works one hex near the city ({0}) and eats {1} food|Jeder Einwohner
 From size {0#} on, citizens also work fields {1#} hexes away.|Ab Größe {0} bearbeiten die Einwohner auch Felder, die {1} Felder entfernt sind.
 A new city has one citizen and grows to {0}. Every citizen works one hex beside the city, from size {1} on also those behind them, the best first: forest gives production and food, hills and mountains only production, plains the most food. Citizens eat, and what is left over brings the next one. Settlers take a citizen with them. A city does not grow while enemies stand beside it, and it loses a citizen when it is captured. Select a city to see the hexes it works.|Eine neue Stadt hat einen Einwohner und wächst bis Größe {0}. Jeder Einwohner bearbeitet ein Nachbarfeld, ab Größe {1} auch eines dahinter, das beste zuerst: Wald gibt Produktion und Nahrung, Hügel und Gebirge nur Produktion, Ebene die meiste Nahrung. Einwohner essen, und der Überschuss bringt den nächsten. Siedler nehmen einen Einwohner mit. Eine Stadt wächst nicht, solange Feinde neben ihr stehen, und verliert bei einer Eroberung einen Einwohner. Wähle eine Stadt aus, um ihre bearbeiteten Felder zu sehen.
 Green bar below your cities: food collected for the next citizen, with the turns until the city grows. Settlers need a city of size 2.|Grüner Balken unter deinen Städten: gesammelte Nahrung für den nächsten Einwohner und die Runden, bis die Stadt wächst. Siedler brauchen eine Stadt der Größe 2.
+Agriculture|Ackerbau
+Archery|Bogenschießen
+Mysticism|Mystik
+Masonry|Mauerwerk
+Pottery|Töpferei
+Bronze Working|Bronzeverarbeitung
+Writing|Schrift
+Sailing|Segelschifffahrt
+Iron Working|Eisenverarbeitung
+Currency|Währung
+Mathematics|Mathematik
+Philosophy|Philosophie
+Feudalism|Feudalismus
+Chivalry|Rittertum
+Machinery|Mechanik
+Guilds|Zünfte
+Theology|Theologie
+Education|Bildung
+Gunpowder|Schießpulver
+Printing Press|Buchdruck
+Navigation|Navigation
+Metallurgy|Metallurgie
+Rifling|Gewehrläufe
+Cavalry Tactics|Kavallerietaktik
+Medicine|Medizin
+Electricity|Elektrizität
+Steel Ships|Stahlschiffe
+Computers|Computer
+Nuclear Power|Kernkraft
+Warriors|Krieger
+Archers|Bogenschützen
+Spearmen|Speerkämpfer
+Swordsmen|Schwertkämpfer
+Horsemen|Reiter
+Catapult|Katapult
+Galley|Galeere
+Pikemen|Pikeniere
+Crossbowmen|Armbrustschützen
+Knights|Ritter
+Musketeers|Musketiere
+Cannon|Kanone
+Frigate|Fregatte
+Temple|Tempel
+Aqueduct|Aquädukt
+Workshop|Werkstatt
+University|Universität
+Bank|Bank
+Hospital|Krankenhaus
+Power Plant|Kraftwerk
+Laboratory|Forschungslabor
+Stone Circle|Steinkreis
+Great Pyramids|Große Pyramiden
+Great Cathedral|Große Kathedrale
+Observatory|Sternwarte
+Stone Age|Steinzeit
+Antiquity|Antike
+Middle Ages|Mittelalter
+Renaissance|Renaissance
+Space Age|Raumfahrtzeitalter
+A new age begins|Ein neues Zeitalter beginnt
+{0} enters a new age|{0} betritt ein neues Zeitalter
+{0} enters a new age: {1}.|{0} betritt ein neues Zeitalter: {1}.
+What this age can bring|Was dieses Zeitalter bringen kann
+Continue|Weiter
+Your people settle down and light the first fires.|Dein Volk wird sesshaft und entzündet die ersten Feuer.
+Bronze and writing turn villages into cities. Trade, walls and disciplined troops follow.|Bronze und Schrift machen aus Dörfern Städte. Handel, Mauern und geordnete Truppen folgen.
+Castles and knights rule the land, guilds and monasteries keep its knowledge.|Burgen und Ritter beherrschen das Land, Zünfte und Klöster hüten sein Wissen.
+Gunpowder ends the time of the knights. Printed books carry new ideas from city to city.|Das Schießpulver beendet die Zeit der Ritter. Gedruckte Bücher tragen neue Ideen von Stadt zu Stadt.
+Steam and steel: factories smoke, and railways join your cities.|Dampf und Stahl: Fabriken rauchen, und Eisenbahnen verbinden deine Städte.
+Engines and electric light. Tanks roll, aircraft take off, and radio waves cross the front.|Motoren und elektrisches Licht. Panzer rollen, Flugzeuge steigen auf, und Funkwellen überqueren die Front.
+Computers and nuclear power open the way to the stars.|Computer und Kernkraft öffnen den Weg zu den Sternen.
+{0} became {1} for {2#} gold.|{0} wurde für {2} Gold zu {1}.
+{0} governs from {1} now, the new capital.|{0} regiert jetzt von {1} aus, der neuen Hauptstadt.
+{0} has no city left and is defeated.|{0} hat keine Stadt mehr und ist besiegt.
+Upgrade to {0} ({1#} gold)|Aufrüsten zu {0} ({1} Gold)
+Upgrade an outdated unit in one of your cities|Veraltete Einheit in einer deiner Städte aufrüsten
+Outdated: your cities build its successor instead.|Veraltet: Deine Städte bauen stattdessen den Nachfolger.
+There is no better unit you could turn it into yet.|Es gibt noch keine bessere Einheit, zu der du sie aufrüsten könntest.
+Units are upgraded in your own cities.|Einheiten werden in deinen eigenen Städten aufgerüstet.
+New railways need the technology {0}.|Neue Eisenbahnen brauchen die Technologie {0}.
+allows the wonder {0}|erlaubt das Wunder {0}
+allows the government {0}|erlaubt die Regierungsform {0}
+allows railways between your cities|erlaubt Eisenbahnen zwischen deinen Städten
+railways|Eisenbahnen
+spears and pikes|Speere und Piken
+archers|Schützen
+Held by {0} (capital)|Gehört {0} (Hauptstadt)
+Press T for the technology tree and pick one. You begin in the Stone Age; research leads your people through the ages up to space travel.|Öffne mit T den Technologiebaum und wähle eine Technologie. Du beginnst in der Steinzeit; die Forschung führt dein Volk durch die Zeitalter bis zur Raumfahrt.
+Right-click a city and choose. At first only warriors and settlers are available; research unlocks the rest.|Klicke mit rechts auf eine Stadt und wähle. Anfangs gibt es nur Krieger und Siedler; den Rest schaltet Forschung frei.
+That is all you need. Take all enemy cities to win, or be the first to reach space.|Mehr brauchst du nicht. Erobere alle feindlichen Städte oder erreiche als Erster den Weltraum, um zu gewinnen.
+Take every enemy city, be the first to research the Space Program, or collect {0} culture. A city is captured when a unit ends its move in it. Whoever loses the capital (★) governs from the largest city left, which becomes less loyal.|Erobere alle feindlichen Städte, erforsche als Erster die Raumfahrt oder sammle {0} Kultur. Eine Stadt ist erobert, wenn eine Einheit ihren Zug darin beendet. Wer die Hauptstadt (★) verliert, regiert von der größten verbliebenen Stadt aus, die dabei an Treue verliert.
+The ages|Die Zeitalter
+Your people begin in the Stone Age. The first technology of a new age opens it: cities change their looks, and new units, buildings and wonders come within reach. Once a better unit is available, cities build it instead of the old one, and your old units can be upgraded for gold in a city (U).|Dein Volk beginnt in der Steinzeit. Die erste Technologie eines neuen Zeitalters öffnet es: Städte verändern ihr Aussehen, und neue Einheiten, Gebäude und Wunder rücken in Reichweite. Sobald es eine bessere Einheit gibt, bauen Städte sie statt der alten, und deine alten Einheiten kannst du in einer Stadt für Gold aufrüsten (U).
+Victory by conquest: no enemy city is left after {0} turns.|Sieg durch Eroberung: Nach {0} Runden ist keine feindliche Stadt mehr übrig.
+Your last city fell in turn {0}. The others fight on without you.|Deine letzte Stadt fiel in Runde {0}. Die anderen kämpfen ohne dich weiter.
+Research:|Forschung:
+besieged|belagert
+does not grow|wächst nicht
+no food to spare|keine Nahrung übrig
+allows {0}|erlaubt {0}
+· no special effects|· keine besonderen Wirkungen
 `);

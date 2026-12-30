@@ -5,14 +5,18 @@ export type TreeNode = { readonly tech: Technology; readonly column: number; rea
 
 export type TreeLink = { readonly from: string; readonly to: string };
 
+/** Columns that belong to an age, both ends included. */
+export type TreeAge = { readonly epoch: number; readonly from: number; readonly to: number };
+
 export type TechTree = {
+  readonly ages: readonly TreeAge[];
   readonly nodes: readonly TreeNode[];
   readonly links: readonly TreeLink[];
   readonly columns: number;
   readonly rows: number;
 };
 
-/** Pure layout of any technology list (mods may change it); unknown prerequisites are ignored. */
+/** Pure layout of any technology list (mods may change it), age after age; unknown prerequisites are ignored. */
 export function layoutTechTree(technologies: readonly Technology[]): TechTree {
   const byId = new Map(technologies.map((t) => [t.id, t]));
   const columnOf = new Map<string, number>();
@@ -25,7 +29,29 @@ export function layoutTechTree(technologies: readonly Technology[]): TechTree {
     columnOf.set(tech.id, result);
     return result;
   };
-  technologies.forEach((t) => column(t, []));
+  // One age after the other: nothing stands left of the technologies of earlier ages.
+  const ages: TreeAge[] = [];
+  let first = 0;
+  for (const epoch of [...new Set(technologies.map((t) => t.epoch))].sort((a, b) => a - b)) {
+    const members = technologies.filter((t) => t.epoch === epoch);
+    for (const t of members) column(t, []);
+    // Move the age behind the one before; prerequisites within the age keep their order.
+    let moved = true;
+    for (let round = 0; moved && round <= members.length; round++) {
+      moved = false;
+      for (const t of members) {
+        const parents = t.requires.flatMap((id) => (id === t.id ? [] : (columnOf.get(id) ?? [])));
+        const place = round === 0 ? first : Math.max(first, ...parents.map((c) => c + 1));
+        if (columnOf.get(t.id) !== place) {
+          columnOf.set(t.id, place);
+          moved = true;
+        }
+      }
+    }
+    const to = Math.max(...members.map((t) => columnOf.get(t.id)!));
+    ages.push({ epoch, from: first, to });
+    first = to + 1;
+  }
 
   const leadsOn = (tech: Technology) => technologies.some((t) => t.requires.includes(tech.id));
   const rowOf = new Map<string, number>();
@@ -49,5 +75,5 @@ export function layoutTechTree(technologies: readonly Technology[]): TechTree {
 
   const nodes = technologies.map((tech) => ({ tech, column: columnOf.get(tech.id)!, row: rowOf.get(tech.id)! }));
   const links = technologies.flatMap((t) => t.requires.filter((id) => byId.has(id)).map((id) => ({ from: id, to: t.id })));
-  return { nodes, links, columns, rows: Math.max(0, ...rowOf.values()) + 1 };
+  return { ages, nodes, links, columns, rows: Math.max(0, ...rowOf.values()) + 1 };
 }

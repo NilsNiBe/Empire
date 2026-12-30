@@ -9,6 +9,7 @@ import { loadScenario, type ScenarioDefinition } from "./scenario";
 import { unitsAt, type GameState } from "./state";
 import { canBuildUnit } from "./technology";
 import { testRules } from "./testing";
+import { getUnitType } from "./units";
 
 const rules = testRules;
 const start = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
@@ -56,13 +57,18 @@ describe("city production", () => {
     });
   });
 
-  it("offers only infantry and settlers until research unlocks more", () => {
+  it("offers only what research has unlocked, without outdated units", () => {
     for (const player of ["p1", "p2"]) {
       const buildable = rules.units.unitTypes.filter((t) => canBuildUnit(start, rules, player, t.id)).map((t) => t.id);
-      expect(buildable).toEqual(["infantry", "settlers"]);
+      expect(buildable).toEqual(["settlers", "infantry"]);
+      const beginner = { ...start, research: {} };
+      expect(rules.units.unitTypes.filter((t) => canBuildUnit(beginner, rules, player, t.id)).map((t) => t.id)).toEqual(["settlers", "warriors"]);
     }
+    expect(applyAction(start, rules, { type: "setProduction", cityId: "c1", unitTypeId: "warriors" })).toMatchObject({
+      rejection: { reason: "obsolete", newTypeId: "infantry" },
+    });
     expect(applyAction(start, rules, { type: "setProduction", cityId: "c1", unitTypeId: "cavalry" })).toMatchObject({
-      rejection: { reason: "tech-missing", techId: "horsemanship" },
+      rejection: { reason: "tech-missing", techId: "cavalry_tactics" },
     });
   });
 
@@ -98,16 +104,18 @@ describe("city production", () => {
 
   it("holds a finished unit while the city hex is full", () => {
     // Two heavy tanks fill Redhold completely.
+    const cost = getUnitType(rules.units, "infantry").productionCost;
     let state = teleport(start, ["u5", "u6"], REDHOLD);
-    state = play(state, [{ type: "setProduction", cityId: "c1", unitTypeId: "infantry" }, ...ROUND, ...ROUND]).state;
+    state = { ...state, cities: { ...state.cities, c1: { ...state.cities.c1!, progress: cost - 1 } } };
+    state = play(state, [{ type: "setProduction", cityId: "c1", unitTypeId: "infantry" }, ...ROUND]).state;
     expect(unitsAt(state, REDHOLD)).toHaveLength(2);
-    expect(state.cities.c1!.progress).toBe(6);
+    expect(state.cities.c1!.progress).toBe(cost);
 
     const result = play(state, ROUND);
-    expect(result.events.filter((e) => e.type !== "budget")).toEqual([
+    expect(result.events.filter((e) => e.type === "productionBlocked" || e.type === "unitProduced")).toEqual([
       { type: "productionBlocked", cause: "no-space", cityId: "c1", unitTypeId: "infantry", needed: 2, free: 0 },
     ]);
-    expect(result.state.cities.c1!.progress).toBe(6);
+    expect(result.state.cities.c1!.progress).toBe(cost);
   });
 
   it("loses the work in progress when the city is captured", () => {

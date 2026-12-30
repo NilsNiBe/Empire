@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { GameState } from "@empire/engine";
 
 const VICTORY_TEXT = {
-  conquest: "Victory by conquest: no enemy capital is left",
+  conquest: "Victory by conquest: no enemy city is left",
   science: "Scientific victory: the space program succeeded",
   culture: "Cultural victory: the empire's culture outshines all others",
 } as const;
@@ -29,7 +29,7 @@ export function VictoryBanner({ state, beaten, playerColors, onNewGame, onStatis
         <p className="muted">
           {state.winnerId
             ? `${VICTORY_TEXT[state.victoryCondition ?? "conquest"]} after ${state.turn} turns.`
-            : `Your capital fell in turn ${state.turn}. The others fight on without you.`}
+            : `Your last city fell in turn ${state.turn}. The others fight on without you.`}
         </p>
         <div className="victory-actions">
           <button type="button" className="end-turn" onClick={onNewGame}>

@@ -15,7 +15,7 @@ describe("mods (design doc 13, phase 5)", () => {
     const { rules: modded, problems } = applyMods(rules, [blitzMod]);
     expect(problems).toEqual([]);
     expect(getUnitType(modded.units, "tank").movementPoints).toBe(6);
-    expect(getTechnology(modded, "motorization")?.cost).toBe(12);
+    expect(getTechnology(modded, "motorization")?.cost).toBe(75);
     expect(modded.economy.startingGold).toBe(40);
     // Untouched entries and sections stay as they were.
     expect(getUnitType(modded.units, "infantry")).toEqual(getUnitType(rules.units, "infantry"));

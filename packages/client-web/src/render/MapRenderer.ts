@@ -20,6 +20,7 @@ import {
   territory,
   UNKNOWN_TERRAIN_ID,
   cityFood,
+  playerEpoch,
   workedFields,
 } from "@empire/engine";
 import { selectedHex, selectedUnits, type Selection } from "../game/selection";
@@ -27,6 +28,7 @@ import { combatEffects, ease, planSlides, type MapEffects } from "./animations";
 import { useFreshBuffers } from "./freshBuffers";
 import { layoutHexUnits, unitAtPoint } from "./hexUnits";
 import { HEX_SIZE, hexCorners, hexToPixel, pixelToHex, sharedEdge, type Point } from "./layout";
+import { citySkyline } from "./citySkylines";
 import { gaugeSegments, spaceUse } from "./spaceGauge";
 import { footprintHeight, hpBarMetrics, type UnitBox } from "./unitLayout";
 import { experiencePips, hpColor, PIP_COLOR, unitSymbolShapes } from "./unitSymbols";
@@ -49,6 +51,8 @@ const MOVES_MARKER_COLOR = 0x9be7ff;
 const CITY_FRAME_WIDTH = 3;
 const CAPITAL_STAR_COLOR = 0xffd54a;
 const CITY_BAR_WIDTH = 22;
+/** Cities are drawn a little wider than their design grid, so they fill the hex. */
+const SKYLINE_SCALE = 1.35;
 const IDLE_COLOR = 0xe67e22;
 const GROWTH_COLOR = 0x9ccc65;
 const BESIEGED_COLOR = 0xff6b5f;
@@ -545,9 +549,11 @@ export class MapRenderer {
       const center = hexToPixel(city.hex);
       const color = this.display.playerColors[city.ownerId] ?? "#888888";
       g.poly(hexCorners(center, HEX_SIZE - CITY_FRAME_WIDTH / 2 - 1)).stroke({ width: CITY_FRAME_WIDTH, color });
-      // Simple skyline, visible while no units stand in the city.
-      for (const [dx, w, h] of [[-9, 6, 10], [-3, 7, 15], [4, 6, 8]] as const) {
-        g.rect(center.x + dx, center.y + 6 - h, w, h).fill(0x5a5f66);
+      // The city of its age, visible while no units stand in it.
+      const ground = center.y + 11;
+      for (const s of citySkyline(playerEpoch(this.state, this.rules, city.ownerId), city.population)) {
+        if (s.kind === "dot") g.circle(center.x + s.cx * SKYLINE_SCALE, ground + s.cy * SKYLINE_SCALE, s.r * SKYLINE_SCALE).fill(s.color);
+        else g.poly(s.points.flatMap((p) => [center.x + p.x * SKYLINE_SCALE, ground + p.y * SKYLINE_SCALE])).fill(s.color);
       }
 
       if (city.capital) {

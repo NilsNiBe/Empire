@@ -11,6 +11,7 @@
   "culturePerStabilityPoint": 10,
   "maxCultureBonus": 15,
   "loyaltyAfterCapture": 20,
+  "loyaltyLostWithCapital": 30,
   "loyaltyGainPerTurn": 10,
   "levels": [
     { "id": "content", "from": 50, "productionPercent": 100, "incomePercent": 100 },

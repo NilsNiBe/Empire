@@ -28,6 +28,7 @@ import {
   type Hex,
 } from "@empire/engine";
 import { battleReports, forecast, type BattleReport } from "../game/battleReport";
+import { newAgeFor, type NewAge } from "../game/ages";
 import { describeEvent, visibleEvents } from "../game/eventText";
 import {
   DEFAULT_GAME,
@@ -47,6 +48,7 @@ import { NONE_SKIPPED, nextReadyUnit, openDecisions, skipUnits, untouchedUnits, 
 import { combatEffects, isWorthWatching, type MapEffects } from "../render/animations";
 import { addUnits, selectedHex, selectedUnits, selectUnit, toggleUnit, type Selection } from "../game/selection";
 import type { MapClick, MoveOverlay } from "../render/MapRenderer";
+import { AgeOverlay } from "./AgeOverlay";
 import { BattleOverlay } from "./BattleOverlay";
 import { BattleHint, BattleReports, BattleView } from "./BattleView";
 import { CityMenu } from "./CityMenu";
@@ -186,6 +188,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>("selection");
   const [showHelp, setShowHelp] = useState(false);
   const [showTree, setShowTree] = useState(false);
+  /** A new age to announce, until the player has seen it. */
+  const [newAge, setNewAge] = useState<NewAge | null>(null);
   const [showStatistics, setShowStatistics] = useState(false);
   const closeStatistics = useCallback(() => setShowStatistics(false), []);
   const [cityMenu, setCityMenu] = useState<{ readonly cityId: string; readonly at: { readonly x: number; readonly y: number } } | null>(null);
@@ -226,6 +230,7 @@ export function App() {
     setOpenReport(null);
     setEffects(null);
     setLastError(null);
+    setNewAge(null);
   }, []);
 
   const startGame = useCallback(
@@ -240,6 +245,7 @@ export function App() {
   );
 
   /** All humans are out; what the computer players do among themselves is not played on. */
+  const closeNewAge = useCallback(() => setNewAge(null), []);
   const beaten = game.winnerId === null && viewerId === null && game.players.some((p) => p.controller !== "ai");
   const computerToMove = game.winnerId === null && !beaten && isAiPlayer(game, game.currentPlayerId);
   /** It is the turn of somebody at another screen. */
@@ -256,6 +262,8 @@ export function App() {
       const shown = visibleEvents(events, before, after, seenAfter);
       // The budget is always visible in the turn bar.
       const reports = battleReports(before, rules, events);
+      const age = newAgeFor(shown, after, localId);
+      if (age) setNewAge(age);
       let fight = 0;
       const texts = shown
         .filter((e) => e.type !== "budget")
@@ -275,7 +283,7 @@ export function App() {
       if (!isWorthWatching(seenBefore, seenAfter, events)) aiPause.current = AI_HIDDEN_MS;
       else aiPause.current = !settings.animations ? AI_FAST_MS : fights ? AI_FIGHT_MS : AI_MOVE_MS;
     },
-    [rules, seer, settings.sound, settings.animations],
+    [rules, seer, localId, settings.sound, settings.animations],
   );
 
   /** Autosave whenever a human player is about to move. */
@@ -429,7 +437,7 @@ export function App() {
       if (e.key === "?") setShowHelp((shown) => !shown);
       if (showHelp) return;
       if (e.key.toLowerCase() === "t" && !e.ctrlKey && !e.metaKey && !aiToMove && state.winnerId === null) setShowTree((shown) => !shown);
-      if (showTree) return;
+      if (showTree || newAge) return;
       if (e.key === "Escape") {
         setSelection(null);
         setConfirmingEnd(false);
@@ -440,7 +448,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [endTurn, confirmingEnd, selectNextUnit, showHelp, showTree, editing, aiToMove, state.winnerId]);
+  }, [endTurn, confirmingEnd, selectNextUnit, showHelp, showTree, newAge, editing, aiToMove, state.winnerId]);
 
   useEffect(() => setLastError(null), [selection]);
 
@@ -590,7 +598,7 @@ export function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
-      if (editing || showHelp || showTree || openReport || commandableIds.length === 0 || typing) return;
+      if (editing || showHelp || showTree || newAge || openReport || commandableIds.length === 0 || typing) return;
       // Space on a focused button presses that button.
       if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
@@ -601,7 +609,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editing, showHelp, showTree, openReport, commandableIds, skipSelected, holdAll]);
+  }, [editing, showHelp, showTree, newAge, openReport, commandableIds, skipSelected, holdAll]);
 
   const handleSecondaryClick = useCallback(
     ({ hex, unitId, shiftKey, pointer }: MapClick) => {
@@ -987,6 +995,19 @@ export function App() {
           playerColors={display.playerColors}
           onAction={runAction}
           onClose={() => setShowTree(false)}
+        />
+      )}
+      {newAge && !handoverTo && playing && (
+        <AgeOverlay
+          age={newAge}
+          state={state}
+          rules={rules}
+          playerColors={display.playerColors}
+          onOpenTree={() => {
+            setNewAge(null);
+            setShowTree(true);
+          }}
+          onClose={closeNewAge}
         />
       )}
       {showStatistics && <StatisticsOverlay state={game} playerColors={display.playerColors} onClose={closeStatistics} />}

@@ -10,7 +10,9 @@ import {
   isCoastal,
   isUnitForCivilization,
   missingResources,
+  playerEpoch,
   requiredTech,
+  successorOf,
   turnsToComplete,
   type City,
   type GameRules,
@@ -39,12 +41,18 @@ export type CityChoice = {
   readonly techId?: string;
 };
 
-/** Everything the city's owner could ever build there, in the order of the rules; other civilizations' units left out. */
+/**
+ * What the city's owner can build there now, and what the technologies of this age and the next would add,
+ * in the order of the rules; outdated units and other civilizations' units are left out.
+ */
 export function cityChoices(state: GameState, rules: GameRules, city: City): CityChoice[] {
   const turnsFor = (id: string) => turnsToComplete(state, rules, { ...city, producing: id });
   const food = cityFood(state, rules, city);
+  const horizon = playerEpoch(state, rules, city.ownerId) + 1;
+  const near = (techId: string | undefined) => (techId ? (getTechnology(rules, techId)?.epoch ?? 1) : 1) <= horizon;
   const units = rules.units.unitTypes
     .filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo) && (domainOf(t) !== "sea" || isCoastal(state, rules, city.hex)))
+    .filter((t) => successorOf(state, rules, city.ownerId, t.id) === null && near(requiredTech(rules, t.id)?.id))
     .map((type): CityChoice => {
       const tech = canBuildUnit(state, rules, city.ownerId, type.id) ? null : requiredTech(rules, type.id);
       const missing = missingResources(state, rules, city.ownerId, type.id).map(resourceName);
@@ -65,7 +73,7 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
     });
   const possible = new Set(availableBuildings(state, rules, city).map((b) => b.id));
   const buildings = rules.buildings.buildings
-    .filter((b) => !city.buildings.includes(b.id) && fitsPlace(state, rules, city, b))
+    .filter((b) => !city.buildings.includes(b.id) && fitsPlace(state, rules, city, b) && near(b.requires))
     .map((b): CityChoice => {
       const tech = possible.has(b.id) ? undefined : getTechnology(rules, b.requires ?? "");
       return {
@@ -80,7 +88,7 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
     });
   const open = new Set(availableWonders(state, rules, city.ownerId).map((w) => w.id));
   const wonders = rules.wonders.wonders
-    .filter((w) => !state.wonders[w.id])
+    .filter((w) => !state.wonders[w.id] && near(w.requires))
     .map((w): CityChoice => {
       const locked = !open.has(w.id);
       return {

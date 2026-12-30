@@ -70,8 +70,13 @@ describe("founding cities", () => {
   });
 
   it("suggests the first unused name", () => {
-    expect(suggestCityName(start, rules)).toBe("Northgate");
-    const result = applyAction(start, rules, { type: "foundCity", unitId: RED_SETTLERS, name: "Northgate" });
-    expect(result.ok && suggestCityName(result.state, rules)).toBe("Ashford");
+    // Red's own people first: Redhold and Westford stand already.
+    const [, , third, fourth] = rules.civilizations.civilizations.find((c) => c.id === "ardenians")!.cityNames!;
+    expect(suggestCityName(start, rules)).toBe(third);
+    const result = applyAction(start, rules, { type: "foundCity", unitId: RED_SETTLERS, name: third! });
+    expect(result.ok && suggestCityName(result.state, rules)).toBe(fourth);
+    // Then the names everybody shares.
+    const nameless = { ...start, players: start.players.map(({ civilizationId: _c, ...p }) => p) };
+    expect(suggestCityName(nameless, rules)).toBe("Northgate");
   });
 });

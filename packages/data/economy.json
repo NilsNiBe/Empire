@@ -6,7 +6,9 @@
   "adminDistanceStep": 4,
   "provinceSeatUpkeep": 2,
   "goldPerProductionPoint": 2,
+  "upgradeBaseGold": 2,
   "railGoldPerMoveCost": 3,
+  "railTechnology": "railway_engineering",
   "railSegmentsPerTurn": 2,
   "maxProjects": 2
 }

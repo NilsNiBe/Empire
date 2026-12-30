@@ -17,8 +17,10 @@ describe("describeEvent", () => {
   });
 
   it("announces defeat and victory", () => {
-    const defeated = { type: "playerDefeated", playerId: "p2", byPlayerId: "p1", cause: "capital-lost" } as const;
-    expect(describeEvent(defeated, initialState, rules)).toBe("Blue lost the capital and is defeated.");
+    const defeated = { type: "playerDefeated", playerId: "p2", byPlayerId: "p1" } as const;
+    expect(describeEvent(defeated, initialState, rules)).toBe("Blue has no city left and is defeated.");
+    expect(describeEvent({ type: "capitalMoved", playerId: "p2", cityId: "c4" }, initialState, rules)).toBe("Blue governs from Eastmere now, the new capital.");
+    expect(describeEvent({ type: "epochReached", playerId: "p1", epoch: 3 }, initialState, rules)).toBe("Red enters a new age: Middle Ages.");
     expect(describeEvent({ type: "gameWon", winnerId: "p1", condition: "conquest" }, initialState, rules)).toBe(
       "Red wins the game by conquest!",
     );

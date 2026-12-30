@@ -15,6 +15,7 @@ import { cityStability } from "./stability";
 import { placeUnit, type GameState } from "./state";
 import { researchPerTurn } from "./technology";
 import { testRules as rules } from "./testing";
+import { getUnitType } from "./units";
 
 const start = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
 const at = (col: number, row: number) => offsetToHex({ col, row });
@@ -53,8 +54,8 @@ describe("putting up buildings", () => {
 
   it("needs the technology", () => {
     const order: Action = { type: "setProduction", cityId: "c1", unitTypeId: "market" };
-    expect(applyAction(start, rules, order)).toMatchObject({ rejection: { reason: "tech-missing", techId: "banking" } });
-    expect(applyAction(knowing(["banking"]), rules, order).ok).toBe(true);
+    expect(applyAction(start, rules, order)).toMatchObject({ rejection: { reason: "tech-missing", techId: "currency" } });
+    expect(applyAction(knowing(["currency"]), rules, order).ok).toBe(true);
   });
 
   it("can be bought", () => {
@@ -85,13 +86,13 @@ describe("effects of buildings", () => {
     const none = built([], 2);
     const some = built(["granary", "theater"], 2);
     expect(cityFood(some, rules, c1(some)).surplus - cityFood(none, rules, c1(none)).surplus).toBe(2);
-    expect(cityStability(some, rules, c1(some)).parts).toContainEqual({ source: "buildings", amount: 10 });
+    expect(cityStability(some, rules, c1(some)).parts).toContainEqual({ source: "buildings", amount: 5 });
     const culture = (state: GameState) => play(state, ROUND).state.cities.c1!.culture;
     expect(culture(some) - culture(none)).toBe(2);
   });
 
   it("train units in barracks", () => {
-    const { state } = play(withCity("c1", { buildings: ["barracks"], producing: "infantry", progress: 5 }), ROUND);
+    const { state } = play(withCity("c1", { buildings: ["barracks"], producing: "infantry", progress: getUnitType(rules.units, "infantry").productionCost }), ROUND);
     expect(Object.values(state.units).find((u) => u.hex.q === c1(start).hex.q && u.hex.r === c1(start).hex.r)).toMatchObject({ experience: "regular", xp: 2 });
   });
 

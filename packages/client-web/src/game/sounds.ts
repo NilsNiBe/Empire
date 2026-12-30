@@ -2,19 +2,20 @@ import type { GameEvent } from "@empire/engine";
 
 /** Short synthesized sounds (Web Audio), so the game needs no audio files. */
 
-export type SoundName = "move" | "melee" | "ranged" | "destroyed" | "city" | "ready" | "lost" | "victory";
+export type SoundName = "move" | "melee" | "ranged" | "destroyed" | "city" | "ready" | "lost" | "victory" | "age";
 
 /** The most important sound for a set of events the viewer may see, or null. */
 export function soundFor(events: readonly GameEvent[], viewerId: string | null): SoundName | null {
   const has = (test: (e: GameEvent) => boolean) => events.some(test);
   if (has((e) => e.type === "gameWon")) return has((e) => e.type === "gameWon" && e.winnerId === viewerId) ? "victory" : "lost";
   if (has((e) => e.type === "cityCaptured" && e.previousOwnerId === viewerId)) return "lost";
+  if (has((e) => e.type === "epochReached" && e.playerId === viewerId)) return "age";
   if (has((e) => e.type === "cityCaptured" || e.type === "cityFounded" || e.type === "wonderBuilt")) return "city";
   if (has((e) => e.type === "railSabotaged")) return "destroyed";
   if (has((e) => e.type === "combat" && (e.targetDestroyed || e.attackerDestroyed))) return "destroyed";
   if (has((e) => e.type === "combat" && e.kind === "ranged")) return "ranged";
   if (has((e) => e.type === "combat")) return "melee";
-  if (has((e) => e.type === "unitProduced" || e.type === "buildingBuilt" || e.type === "techResearched")) return "ready";
+  if (has((e) => e.type === "unitProduced" || e.type === "unitUpgraded" || e.type === "buildingBuilt" || e.type === "techResearched")) return "ready";
   return null;
 }
 
@@ -69,6 +70,8 @@ export function playSound(name: SoundName): void {
       return [392, 494, 587].forEach((f, i) => tone(ctx, f, i * 0.1, 0.35, 0.12));
     case "ready":
       return [659, 880].forEach((f, i) => tone(ctx, f, i * 0.09, 0.25, 0.08));
+    case "age":
+      return [294, 370, 440, 587].forEach((f, i) => tone(ctx, f, i * 0.18, 0.7, 0.12));
     case "lost":
       return [330, 262, 196].forEach((f, i) => tone(ctx, f, i * 0.16, 0.4, 0.14));
     case "victory":

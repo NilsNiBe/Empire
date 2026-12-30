@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   availableTechs,
+  canBuildUnit,
+  domainOf,
   getUnitType,
   isUnitForCivilization,
-  requiredTech,
+  playerEpoch,
   researchOf,
   researchPath,
   researchPerTurn,
@@ -13,12 +15,16 @@ import {
   type Technology,
 } from "@empire/engine";
 import { describeBuilding, describeEffect, describeTechnology } from "../game/effectText";
+import { ageName } from "../game/ages";
 import { layoutTechTree } from "../game/techTree";
+import { CitySkyline } from "./CitySkyline";
 import { ProductionIcon, UnitIcon } from "./UnitIcon";
 import { UnitTable } from "./UnitTable";
 
 const CARD = { width: 214, height: 70 };
 const GAP = { x: 52, y: 10 };
+/** Height of the row with the names of the ages. */
+const AGE_HEIGHT = 40;
 
 type Props = {
   state: GameState;
@@ -68,12 +74,24 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
     tech.unlocks.map((id) => getUnitType(rules.units, id)).filter((t) => isUnitForCivilization(state, me, t.uniqueTo));
   const shown = rules.technologies.technologies.find((t) => t.id === described);
   const shownUnits = shown ? unitsOf(shown) : [];
-  /** The first unit everyone can build, as a yardstick. */
-  const basic = rules.units.unitTypes.find((t) => t.attack > 0 && !requiredTech(rules, t.id) && !t.uniqueTo);
+  /** The strongest unit on foot the player can build now, as a yardstick. */
+  const basic = rules.units.unitTypes
+    .filter((t) => t.attack > 0 && !t.canFortify && domainOf(t) === "land" && !t.requiresResources && canBuildUnit(state, rules, me, t.id) && !shownUnits.includes(t))
+    .sort((a, b) => b.attack + b.defense - a.attack - a.defense)[0];
 
-  const place = new Map(tree.nodes.map((n) => [n.tech.id, { x: n.column * (CARD.width + GAP.x), y: n.row * (CARD.height + GAP.y) }]));
-  const width = tree.columns * (CARD.width + GAP.x) - GAP.x;
-  const height = tree.rows * (CARD.height + GAP.y) - GAP.y;
+  const step = CARD.width + GAP.x;
+  const place = new Map(tree.nodes.map((n) => [n.tech.id, { x: n.column * step + GAP.x / 2, y: AGE_HEIGHT + n.row * (CARD.height + GAP.y) }]));
+  const width = tree.columns * step;
+  const height = AGE_HEIGHT + tree.rows * (CARD.height + GAP.y) - GAP.y;
+  const age = playerEpoch(state, rules, me);
+
+  // Open where the research goes on, not in the Stone Age.
+  const scroller = useRef<HTMLDivElement>(null);
+  const start = Math.min(...tree.nodes.filter((n) => n.tech.id === research.current || available.has(n.tech.id)).map((n) => n.column));
+  const firstColumn = useRef(Number.isFinite(start) ? start : 0);
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = Math.max(0, firstColumn.current * step - GAP.x);
+  }, [step]);
 
   return (
     <div className="overlay" onClick={onClose}>
@@ -93,8 +111,16 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
           <span className="tech-key available">can be started</span>
           <span className="tech-key locked">needs others first</span>
         </div>
-        <div className="tech-scroll">
+        <div className="tech-scroll" ref={scroller}>
           <div className="tech-canvas" style={{ width, height }}>
+            {tree.ages.map(({ epoch, from, to }) => (
+              <div key={epoch} className={epoch === age ? "tech-age now" : "tech-age"} style={{ left: from * step, width: (to - from + 1) * step }}>
+                <span className="tech-age-name">
+                  <CitySkyline epoch={epoch} population={8} width={44} />
+                  {ageName(rules, epoch)}
+                </span>
+              </div>
+            ))}
             <svg width={width} height={height} aria-hidden="true">
               {tree.links.map(({ from, to }) => {
                 const a = place.get(from)!;
@@ -158,6 +184,14 @@ export function TechTreeOverlay({ state, rules, playerColors, onAction, onClose 
                           <ProductionIcon producing={b.id} kind="building" color={undefined} width={24} /> {b.name}
                         </span>
                       ))}
+                    {rules.wonders.wonders
+                      .filter((w) => w.requires === tech.id)
+                      .map((w) => (
+                        <span key={w.id} className="tech-unit" title={w.effects.map(describeEffect).join(", ")}>
+                          <span className="capital-star">★</span> {w.name}
+                        </span>
+                      ))}
+                    {tech.id === rules.economy.railTechnology && "railways "}
                     {(tech.effects ?? []).map(describeEffect).join(", ")}
                     {tech.id === rules.diplomacy.scienceVictoryTech && "Wins the game"}
                   </span>

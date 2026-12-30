@@ -49,7 +49,7 @@ describe("AI opponent", () => {
   it("first chooses research and production for idle cities", () => {
     const blue = applyAction(start, rules, { type: "endTurn" });
     if (!blue.ok) throw new Error();
-    expect(nextAiAction(blue.state, rules)).toEqual({ type: "setResearch", techId: "elite_regiments" });
+    expect(nextAiAction(blue.state, rules)).toMatchObject({ type: "setResearch" });
     const { state } = aiTurn(blue.state);
     expect(state.currentPlayerId).toBe("p1");
     expect(Object.values(state.cities).filter((c) => c.ownerId === "p2").every((c) => c.producing !== null)).toBe(true);

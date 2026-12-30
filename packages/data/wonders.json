@@ -1,10 +1,14 @@
 {
   "wonderCulturePerTurn": 2,
   "wonders": [
-    { "id": "national_monument", "name": "National Monument", "cost": 30, "effects": [{ "kind": "stability", "amount": 5 }] },
-    { "id": "great_library", "name": "Great Library", "cost": 40, "effects": [{ "kind": "cityResearch", "amount": 1 }] },
-    { "id": "grand_station", "name": "Grand Central Station", "cost": 40, "requires": "railway_engineering", "effects": [{ "kind": "railCapacity", "amount": 12 }] },
-    { "id": "national_bank", "name": "National Bank", "cost": 45, "requires": "banking", "effects": [{ "kind": "cityIncome", "amount": 1 }] },
-    { "id": "war_academy", "name": "War Academy", "cost": 50, "requires": "logistics", "effects": [{ "kind": "healing", "amount": 1 }, { "kind": "supplyRange", "amount": 1 }] }
+    { "id": "stone_circle", "name": "Stone Circle", "cost": 24, "requires": "mysticism", "effects": [{ "kind": "stability", "amount": 5 }] },
+    { "id": "pyramids", "name": "Great Pyramids", "cost": 36, "requires": "masonry", "effects": [{ "kind": "cityProduction", "amount": 1 }] },
+    { "id": "great_library", "name": "Great Library", "cost": 45, "requires": "writing", "effects": [{ "kind": "cityResearch", "amount": 1 }] },
+    { "id": "cathedral", "name": "Great Cathedral", "cost": 80, "requires": "theology", "effects": [{ "kind": "stability", "amount": 10 }] },
+    { "id": "observatory", "name": "Observatory", "cost": 110, "requires": "navigation", "effects": [{ "kind": "cityResearch", "amount": 1 }, { "kind": "sight", "amount": 1 }] },
+    { "id": "national_bank", "name": "National Bank", "cost": 110, "requires": "banking", "effects": [{ "kind": "cityIncome", "amount": 1 }] },
+    { "id": "national_monument", "name": "National Monument", "cost": 120, "requires": "administration", "effects": [{ "kind": "stability", "amount": 5 }, { "kind": "adminStep", "amount": 1 }] },
+    { "id": "war_academy", "name": "War Academy", "cost": 150, "requires": "logistics", "effects": [{ "kind": "healing", "amount": 1 }, { "kind": "supplyRange", "amount": 1 }] },
+    { "id": "grand_station", "name": "Grand Central Station", "cost": 150, "requires": "railway_engineering", "effects": [{ "kind": "railCapacity", "amount": 12 }] }
   ]
 }

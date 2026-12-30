@@ -5,12 +5,12 @@
   "rules": {
     "units": {
       "unitTypes": [
-        { "id": "tank", "name": "Tank", "targetClass": "armor", "spaceCost": 4, "maxHp": 12, "attack": 10, "defense": 8, "range": 1, "movementPoints": 6, "sight": 2, "supplyCost": 3, "productionCost": 9, "requiresResources": ["oil"] }
+        { "id": "tank", "name": "Tank", "targetClass": "armor", "spaceCost": 4, "maxHp": 12, "attack": 10, "defense": 8, "range": 1, "movementPoints": 6, "sight": 2, "supplyCost": 3, "productionCost": 24, "requiresResources": ["oil"] }
       ]
     },
     "technologies": {
       "technologies": [
-        { "id": "motorization", "name": "Motorization", "epoch": 2, "cost": 12, "requires": [], "unlocks": ["tank"] }
+        { "id": "motorization", "name": "Motorization", "epoch": 6, "cost": 75, "requires": ["industrialization"], "unlocks": ["tank", "anti_tank"] }
       ]
     },
     "economy": { "startingGold": 40 }

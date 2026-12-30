@@ -25,6 +25,10 @@ export type EconomyRules = {
   readonly provinceSeatUpkeep: number;
   /** Gold per missing production point when buying a unit. */
   readonly goldPerProductionPoint: number;
+  /** Gold every refit of a unit costs on top of the difference in production (upgrade.ts). */
+  readonly upgradeBaseGold: number;
+  /** Technology needed to lay railways. */
+  readonly railTechnology: string;
   /** Gold per movement-cost point of a new railway segment (infrastructure.ts). */
   readonly railGoldPerMoveCost: number;
   readonly railSegmentsPerTurn: number;

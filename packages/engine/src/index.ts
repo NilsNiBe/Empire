@@ -23,6 +23,7 @@ export * from "./experience";
 export * from "./fortification";
 export * from "./hex";
 export * from "./history";
+export * from "./upgrade";
 export * from "./infrastructure";
 export * from "./knowledge";
 export * from "./map";

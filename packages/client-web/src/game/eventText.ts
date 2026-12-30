@@ -1,4 +1,5 @@
 import { getBuilding, getHistoricalEvent, getResource, getTechnology, getUnitType, getWonder, hexDistance, type CityCapturedEvent, type GameEvent, type GameRules, type GameState, type Hex } from "@empire/engine";
+import { ageName } from "./ages";
 import { describeCombat } from "./combatText";
 
 /**
@@ -15,6 +16,7 @@ export function visibleEvents(events: readonly GameEvent[], before: GameState, a
     if (e.type === "moveInterrupted" || e.type === "marchHalted") return !isAi(before.units[e.unitId]?.ownerId);
     if (e.type === "cityFounded" || e.type === "cityRevolted" || e.type === "separationWarning") return known.cities[e.cityId] !== undefined;
     if (e.type === "unitPromoted") return !isAi(e.ownerId);
+    if (e.type === "unitUpgraded") return !isAi(e.ownerId);
     if (e.type === "techResearched" || e.type === "budget") return !isAi(e.playerId);
     if (e.type === "railBuilt" || e.type === "projectStalled" || e.type === "projectCompleted" || e.type === "projectCancelled") {
       return !isAi(before.projects[e.projectId]?.ownerId);
@@ -94,10 +96,14 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
     }
     case "techResearched":
       return `${playerName(before, event.playerId)} researched ${getTechnology(rules, event.techId)?.name ?? event.techId}.`;
+    case "epochReached":
+      return `${playerName(before, event.playerId)} enters a new age: ${ageName(rules, event.epoch)}.`;
+    case "unitUpgraded":
+      return `${getUnitType(rules.units, event.fromTypeId).name} became ${getUnitType(rules.units, event.toTypeId).name} for ${event.gold} gold.`;
+    case "capitalMoved":
+      return `${playerName(before, event.playerId)} governs from ${cityName(before, event.cityId)} now, the new capital.`;
     case "playerDefeated":
-      return event.cause === "capital-lost"
-        ? `${playerName(before, event.playerId)} lost the capital and is defeated.`
-        : `${playerName(before, event.playerId)} has no cities or units left and is defeated.`;
+      return `${playerName(before, event.playerId)} has no city left and is defeated.`;
     case "gameWon":
       return `${playerName(before, event.winnerId)} wins the game by ${event.condition}!`;
     case "treatyProposed":

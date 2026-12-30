@@ -32,12 +32,12 @@ describe("governments", () => {
   it("start as despotism and need their technology", () => {
     expect(governmentOf(start, rules, "p1").id).toBe("despotism");
     expect(applyAction(start, rules, { type: "setGovernment", governmentId: "monarchy" })).toMatchObject({
-      rejection: { reason: "tech-missing", techId: "banking" },
+      rejection: { reason: "tech-missing", techId: "feudalism" },
     });
   });
 
   it("cost gold per city and bring their effects", () => {
-    const { state } = play(knowing(start, ["banking"]), [{ type: "setGovernment", governmentId: "monarchy" }]);
+    const { state } = play(knowing(start, ["feudalism"]), [{ type: "setGovernment", governmentId: "monarchy" }]);
     expect(governmentOf(state, rules, "p1").name).toBe("Monarchy");
     expect(state.treasury.p1).toBe(20 - 2 * rules.governments.changeCostPerCity);
     expect(effectParts(state, rules, "p1", "stability")).toEqual([{ source: "government", name: "Monarchy", amount: 5 }]);
@@ -46,18 +46,18 @@ describe("governments", () => {
 
 describe("wonders", () => {
   it("are built once, through city production, and serve their holder", () => {
-    let state = play(start, [{ type: "setProduction", cityId: "c1", unitTypeId: "national_monument" }]).state;
+    let state = play(knowing(start, ["mysticism"]), [{ type: "setProduction", cityId: "c1", unitTypeId: "stone_circle" }]).state;
     const events: GameEvent[] = [];
-    for (let round = 0; round < 6 && !state.wonders.national_monument; round++) {
+    for (let round = 0; round < 6 && !state.wonders.stone_circle; round++) {
       const result = play(state, ROUND);
       state = result.state;
       events.push(...result.events);
     }
-    expect(events).toContainEqual({ type: "wonderBuilt", wonderId: "national_monument", cityId: "c1" });
-    expect(wondersOf(state, rules, "p1").map((w) => w.id)).toEqual(["national_monument"]);
+    expect(events).toContainEqual({ type: "wonderBuilt", wonderId: "stone_circle", cityId: "c1" });
+    expect(wondersOf(state, rules, "p1").map((w) => w.id)).toEqual(["stone_circle"]);
     expect(state.cities.c1!.producing).toBeNull();
-    expect(availableWonders(state, rules, "p2").map((w) => w.id)).not.toContain("national_monument");
-    expect(applyAction(state, rules, { type: "setProduction", cityId: "c2", unitTypeId: "national_monument" })).toMatchObject({
+    expect(availableWonders(state, rules, "p2").map((w) => w.id)).not.toContain("stone_circle");
+    expect(applyAction(state, rules, { type: "setProduction", cityId: "c2", unitTypeId: "stone_circle" })).toMatchObject({
       rejection: { reason: "wonder-built" },
     });
   });
@@ -73,7 +73,7 @@ describe("wonders", () => {
 
 describe("civilizations", () => {
   it("give a trait and unique units only to their own players", () => {
-    expect(effectParts(start, rules, "p2", "cityIncome")).toEqual([{ source: "civilization", name: "Valerians", amount: 1 }]);
+    expect(effectParts(start, rules, "p2", "cityIncome")).toEqual([{ source: "civilization", name: "Valerians", amount: 2 }]);
     const trained = { known: ["elite_regiments"], current: null, progress: 0 };
     const state = { ...start, research: { p1: trained, p2: trained } };
     expect(canBuildUnit(state, rules, "p1", "grenadiers")).toBe(true);

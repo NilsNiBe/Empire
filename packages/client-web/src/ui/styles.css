@@ -1709,3 +1709,81 @@ textarea.export {
   padding: 3px 0;
   font-size: 13px;
 }
+
+/* A new age */
+.age-box {
+  border-width: 3px;
+  text-align: center;
+}
+
+.age-box h2 {
+  margin: 0 0 6px;
+  font-size: 30px;
+}
+
+.age-box > .muted {
+  margin: 10px 0 0;
+}
+
+.age-picture {
+  margin: -20px -24px 0;
+  padding: 16px 0 0;
+  border-bottom: 6px solid #5f8a3c;
+  background: linear-gradient(#24405c, #c9a26b);
+  line-height: 0;
+}
+
+.age-picture .skyline {
+  max-width: 90%;
+  height: auto;
+}
+
+.overlay-box .age-offers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.age-offers li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.turn-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Ages above the technology tree */
+.tech-age {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  height: 100%;
+  border-left: 1px dashed #3a4048;
+  color: #8b939d;
+}
+
+.tech-age:first-child {
+  border-left: none;
+}
+
+.tech-age.now {
+  background: rgba(255, 213, 74, 0.05);
+  color: #ffd54a;
+}
+
+.tech-age-name {
+  position: sticky;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px;
+  font-weight: 600;
+}

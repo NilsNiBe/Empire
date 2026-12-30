@@ -7,6 +7,7 @@ import {
   currentSeason,
   getResource,
   playerBudget,
+  playerEpoch,
   getTechnology,
   researchOf,
   turnsToResearch,
@@ -16,6 +17,8 @@ import {
   type GameRules,
   type GameState,
 } from "@empire/engine";
+import { ageName } from "../game/ages";
+import { CitySkyline } from "./CitySkyline";
 import { readyUnits, type OpenDecision, type SkippedUnits } from "../game/turnHelp";
 
 type Props = {
@@ -91,6 +94,10 @@ export function TurnBar(props: Props) {
         <span className="turn-label" title={civilization ? `${civilization.name}, ${civilization.trait}` : undefined}>
           Turn {state.turn} · {currentSeason(state, rules).name}
         </span>
+      </div>
+      <div className="turn-label turn-age">
+        <CitySkyline epoch={playerEpoch(state, rules, me)} population={8} width={36} />
+        {ageName(rules, playerEpoch(state, rules, me))}
       </div>
       {events.length > 0 && <div className="turn-label">{events.map((e) => e.name).join(", ")}</div>}
       <div className="turn-stats">

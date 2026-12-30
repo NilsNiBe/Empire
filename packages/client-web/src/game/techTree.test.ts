@@ -16,6 +16,15 @@ describe("technology tree layout", () => {
     expect(new Set(places).size).toBe(places.length);
   });
 
+  it("keeps the ages apart, one after the other", () => {
+    expect(tree.ages.map((a) => a.epoch)).toEqual(rules.technologies.epochs.map((_, i) => i + 1));
+    tree.ages.forEach((age, i) => {
+      if (i > 0) expect(age.from).toBe(tree.ages[i - 1]!.to + 1);
+      const columns = tree.nodes.filter((n) => n.tech.epoch === age.epoch).map((n) => n.column);
+      expect([Math.min(...columns), Math.max(...columns)]).toEqual([age.from, age.to]);
+    });
+  });
+
   it("copes with broken mods: unknown and circular prerequisites", () => {
     const broken = layoutTechTree([tech("a", ["b"]), tech("b", ["a"]), tech("c", ["missing"])]);
     expect(broken.nodes).toHaveLength(3);

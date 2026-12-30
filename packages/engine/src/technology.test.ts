@@ -8,8 +8,10 @@ import type { GameRules, GameState } from "./state";
 import {
   availableTechs,
   canBuildUnit,
+  getTechnology,
   missingTechs,
   researchOf,
+  researchPath,
   researchPerTurn,
   turnsToResearch,
   validateTechnologyRules,
@@ -20,6 +22,9 @@ const rules = testRules;
 const scenario = testScenario as unknown as ScenarioDefinition;
 const start = loadScenario(scenario, testMap as unknown as MapDefinition, rules);
 const ROUND: Action[] = [{ type: "endTurn" }, { type: "endTurn" }];
+
+/** Red knows exactly these technologies. */
+const knowing = (known: readonly string[]): GameState => ({ ...start, research: { ...start.research, p1: { known, current: null, progress: 0 } } });
 
 function play(state: GameState, actions: readonly Action[]): { state: GameState; events: GameEvent[] } {
   const events: GameEvent[] = [];
@@ -54,15 +59,8 @@ describe("research", () => {
   });
 
   it("offers only technologies whose prerequisites are known", () => {
-    // Seafaring stands on its own as well.
-    expect(availableTechs(start, rules, "p1").map((t) => t.id).filter((id) => id !== "seafaring")).toEqual([
-      "engineering",
-      "horsemanship",
-      "elite_regiments",
-      "railway_engineering",
-      "banking",
-      "logistics",
-    ]);
+    const beginner = knowing([]);
+    expect(availableTechs(beginner, rules, "p1").map((t) => t.id)).toEqual(["agriculture", "archery", "mysticism", "masonry"]);
     const rejected = applyAction(start, rules, { type: "setResearch", techId: "heavy_armor" });
     expect(rejected).toMatchObject({ ok: false, rejection: { reason: "prerequisites-missing", missing: ["motorization"] } });
     expect(applyAction(start, rules, { type: "setResearch", techId: "magic" })).toMatchObject({
@@ -71,54 +69,67 @@ describe("research", () => {
   });
 
   it("completes a technology at the start of the owner's turn and unlocks units", () => {
-    const engineers = { ...start, research: { ...start.research, p1: { known: ["engineering"], current: null, progress: 0 } } };
-    let { state } = play(engineers, [{ type: "setResearch", techId: "motorization" }]);
-    expect(turnsToResearch(state, rules, "p1")).toBe(4);
-    expect(canBuildUnit(state, rules, "p1", "tank")).toBe(false);
-    expect(applyAction(state, rules, { type: "setProduction", cityId: "c1", unitTypeId: "tank" })).toMatchObject({
-      rejection: { reason: "tech-missing", techId: "motorization" },
+    let { state } = play(knowing([]), [{ type: "setResearch", techId: "archery" }]);
+    expect(turnsToResearch(state, rules, "p1")).toBe(2);
+    expect(canBuildUnit(state, rules, "p1", "archers")).toBe(false);
+    expect(applyAction(state, rules, { type: "setProduction", cityId: "c1", unitTypeId: "archers" })).toMatchObject({
+      rejection: { reason: "tech-missing", techId: "archery" },
     });
 
-    // Red's turns 2, 3 and 4 bring 18 points; turn 5 completes 24 with 6 left over.
-    state = play(state, [...ROUND, ...ROUND, ...ROUND]).state;
-    expect(researchOf(state, "p1")).toEqual({ known: ["engineering"], current: "motorization", progress: 18 });
+    // Red's turn 2 brings 6 points; turn 3 completes 10 with 2 left over.
+    state = play(state, ROUND).state;
+    expect(researchOf(state, "p1")).toEqual({ known: [], current: "archery", progress: 6 });
     const done = play(state, ROUND);
-    expect(done.events).toContainEqual({ type: "techResearched", playerId: "p1", techId: "motorization" });
-    expect(researchOf(done.state, "p1")).toEqual({ known: ["engineering", "motorization"], current: null, progress: 0 });
-    expect(canBuildUnit(done.state, rules, "p1", "tank")).toBe(true);
-    expect(applyAction(done.state, rules, { type: "setResearch", techId: "motorization" })).toMatchObject({
+    expect(done.events).toContainEqual({ type: "techResearched", playerId: "p1", techId: "archery" });
+    // Still the Stone Age.
+    expect(done.events.some((e) => e.type === "epochReached")).toBe(false);
+    expect(researchOf(done.state, "p1")).toEqual({ known: ["archery"], current: null, progress: 2 });
+    expect(canBuildUnit(done.state, rules, "p1", "archers")).toBe(true);
+    expect(applyAction(done.state, rules, { type: "setResearch", techId: "archery" })).toMatchObject({
       rejection: { reason: "already-known" },
     });
   });
 
+  it("opens a new age with its first technology", () => {
+    const cost = getTechnology(rules, "writing")!.cost;
+    const almost = (known: string[]) => ({ ...start, research: { ...start.research, p1: { known, current: "writing", progress: cost } } });
+    expect(play(almost(["agriculture", "pottery"]), ROUND).events).toContainEqual({ type: "epochReached", playerId: "p1", epoch: 2 });
+    expect(play(almost(["agriculture", "pottery", "bronze_working"]), ROUND).events.some((e) => e.type === "epochReached")).toBe(false);
+  });
+
+  it("leads from the Stone Age through every age to space, without looking back", () => {
+    const { technologies, epochs } = rules.technologies;
+    const epochOf = (id: string) => getTechnology(rules, id)!.epoch;
+    for (const t of technologies) for (const r of t.requires) expect(epochOf(r), `${r} before ${t.id}`).toBeLessThanOrEqual(t.epoch);
+    const path = researchPath(knowing([]), rules, "p1", rules.diplomacy.scienceVictoryTech);
+    expect([...new Set(path.map((t) => t.epoch))].sort()).toEqual(epochs.map((_, i) => i + 1));
+  });
+
   it("lists everything still missing on the way to a technology", () => {
-    const ids = (known: string[]) => {
-      const state = { ...start, research: { ...start.research, p1: { known, current: null, progress: 0 } } };
-      return missingTechs(state, rules, "p1", "heavy_armor").map((t) => t.id);
-    };
-    expect(ids([])).toEqual(["heavy_armor", "motorization", "engineering"]);
-    expect(ids(["engineering"])).toEqual(["heavy_armor", "motorization"]);
-    expect(ids(["engineering", "motorization", "heavy_armor"])).toEqual([]);
+    const ids = (known: string[]) => missingTechs(knowing(known), rules, "p1", "writing").map((t) => t.id);
+    expect(ids([])).toEqual(["writing", "pottery", "agriculture"]);
+    expect(ids(["agriculture"])).toEqual(["writing", "pottery"]);
+    expect(ids(["agriculture", "pottery", "writing"])).toEqual([]);
   });
 
   it("works towards a goal step by step and stops there", () => {
-    let { state } = play(start, [{ type: "setResearchGoal", techId: "heavy_armor" }]);
-    expect(researchOf(state, "p1")).toMatchObject({ current: "engineering", goal: "heavy_armor" });
+    let { state } = play(knowing([]), [{ type: "setResearchGoal", techId: "writing" }]);
+    expect(researchOf(state, "p1")).toMatchObject({ current: "agriculture", goal: "writing" });
     const learned: string[] = [];
     while (researchOf(state, "p1").goal) {
       const round = play(state, ROUND);
       learned.push(...round.events.flatMap((e) => (e.type === "techResearched" && e.playerId === "p1" ? [e.techId] : [])));
       state = round.state;
     }
-    expect(learned).toEqual(["engineering", "motorization", "heavy_armor"]);
+    expect(learned).toEqual(["agriculture", "pottery", "writing"]);
     expect(researchOf(state, "p1").current).toBeNull();
   });
 
   it("keeps the current research if it lies on the way, and drops the goal for a direct choice", () => {
-    const logistics = play(start, [{ type: "setResearch", techId: "logistics" }, { type: "setResearchGoal", techId: "combined_arms" }]).state;
-    expect(researchOf(logistics, "p1")).toMatchObject({ current: "logistics", goal: "combined_arms" });
-    const direct = play(logistics, [{ type: "setResearch", techId: "banking" }]).state;
-    expect(researchOf(direct, "p1")).toEqual({ known: [], current: "banking", progress: 0 });
+    const masonry = play(knowing([]), [{ type: "setResearch", techId: "masonry" }, { type: "setResearchGoal", techId: "mathematics" }]).state;
+    expect(researchOf(masonry, "p1")).toMatchObject({ current: "masonry", goal: "mathematics" });
+    const direct = play(masonry, [{ type: "setResearch", techId: "mysticism" }]).state;
+    expect(researchOf(direct, "p1")).toEqual({ known: [], current: "mysticism", progress: 0 });
     expect(applyAction(start, rules, { type: "setResearchGoal", techId: "magic" })).toMatchObject({ rejection: { reason: "unknown-tech" } });
   });
 

@@ -21,7 +21,7 @@ describe("history", () => {
     expect(half.history).toBeUndefined();
     const round = endTurn(half);
     expect(round.history).toHaveLength(1);
-    expect(round.history![0]).toMatchObject({ turn: 1, players: { p1: { cities: 2, citizens: 5, technologies: 0 }, p2: { cities: 2 } } });
+    expect(round.history![0]).toMatchObject({ turn: 1, players: { p1: { cities: 2, citizens: 5, technologies: 5 }, p2: { cities: 2 } } });
     expect(round.history![0]!.players.p1!.army).toBeGreaterThan(0);
     expect(endTurn(endTurn(round)).history!.map((r) => r.turn)).toEqual([1, 2]);
   });

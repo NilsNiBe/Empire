@@ -2,6 +2,7 @@ import { buildingBonus } from "./buildings";
 import { isUnitForCivilization } from "./civics";
 import { effectTotal, type Effect } from "./effects";
 import { getUnitType } from "./units";
+import { successorOf } from "./upgrade";
 import type { GameRules, GameState } from "./state";
 
 /** A technology from packages/data/technologies.json. */
@@ -25,6 +26,9 @@ export type TechnologyRules = {
   readonly epochs: readonly string[];
   readonly technologies: readonly Technology[];
 };
+
+/** A player's first technology of a new age. */
+export type EpochReachedEvent = { readonly type: "epochReached"; readonly playerId: string; readonly epoch: number };
 
 /** The latest epoch a player has reached through research (1 at the start). */
 export function playerEpoch(state: GameState, rules: GameRules, playerId: string): number {
@@ -68,10 +72,11 @@ export function requiredTech(rules: GameRules, unitTypeId: string): Technology |
   return rules.technologies.technologies.find((t) => t.unlocks.includes(unitTypeId)) ?? null;
 }
 
+/** Technology known, the right civilization, and nothing better of the same kind available (upgrade.ts). */
 export function canBuildUnit(state: GameState, rules: GameRules, playerId: string, unitTypeId: string): boolean {
   if (!isUnitForCivilization(state, playerId, getUnitType(rules.units, unitTypeId).uniqueTo)) return false;
   const tech = requiredTech(rules, unitTypeId);
-  return tech === null || knowsTech(state, playerId, tech.id);
+  return (tech === null || knowsTech(state, playerId, tech.id)) && successorOf(state, rules, playerId, unitTypeId) === null;
 }
 
 /** Research points a player collects per turn: every owned city adds the base value, capitals and libraries more. */
@@ -164,10 +169,11 @@ export function runResearch(
   state: GameState,
   rules: GameRules,
   playerId: string,
-): { readonly state: GameState; readonly events: readonly TechResearchedEvent[] } {
+): { readonly state: GameState; readonly events: readonly (TechResearchedEvent | EpochReachedEvent)[] } {
   const research = researchOf(state, playerId);
+  const epoch = playerEpoch(state, rules, playerId);
   let next: PlayerResearch = { ...research, progress: research.progress + researchPerTurn(state, rules, playerId) };
-  const events: TechResearchedEvent[] = [];
+  const events: (TechResearchedEvent | EpochReachedEvent)[] = [];
   const tech = next.current ? getTechnology(rules, next.current) : undefined;
   if (tech && next.progress >= tech.cost) {
     const { goal, ...done } = { ...next, known: [...next.known, tech.id], current: null, progress: next.progress - tech.cost };
@@ -178,6 +184,7 @@ export function runResearch(
       if (step) next = { ...done, current: step.id, goal };
     }
     events.push({ type: "techResearched", playerId, techId: tech.id });
+    if (tech.epoch > epoch) events.push({ type: "epochReached", playerId, epoch: tech.epoch });
   }
   return { state: { ...state, research: { ...state.research, [playerId]: next } }, events };
 }
@@ -189,6 +196,7 @@ export function validateTechnologyRules(rules: GameRules): string[] {
   const unlocked = new Set<string>();
   for (const tech of rules.technologies.technologies) {
     if (!(tech.cost > 0)) problems.push(`${tech.id}: cost must be positive`);
+    if (!(tech.epoch >= 1 && tech.epoch <= rules.technologies.epochs.length)) problems.push(`${tech.id}: unknown epoch ${tech.epoch}`);
     for (const r of tech.requires) if (!ids.has(r)) problems.push(`${tech.id}: unknown prerequisite "${r}"`);
     for (const u of tech.unlocks) {
       if (!rules.units.unitTypes.some((t) => t.id === u)) problems.push(`${tech.id}: unknown unit type "${u}"`);

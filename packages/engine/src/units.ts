@@ -25,6 +25,8 @@ export type UnitType = {
   readonly requiresResources?: readonly string[];
   /** Only this civilization may build the type (civics.ts). */
   readonly uniqueTo?: string;
+  /** The type that takes its place in a later age (upgrade.ts). */
+  readonly upgradesTo?: string;
   /** Pioneers: can build field fortifications. */
   readonly canFortify?: boolean;
   /** Pioneers: can build supply depots. */
@@ -98,6 +100,7 @@ export function validateUnitRules(rules: UnitRules): string[] {
     if (!(t.range >= 1)) problems.push(`${t.id}: range must be at least 1`);
     if (!(t.movementPoints >= 0)) problems.push(`${t.id}: movementPoints must not be negative`);
     if (!(t.productionCost > 0)) problems.push(`${t.id}: productionCost must be positive`);
+    if (t.upgradesTo && !rules.unitTypes.some((o) => o.id === t.upgradesTo)) problems.push(`${t.id}: unknown successor "${t.upgradesTo}"`);
   }
   return problems;
 }

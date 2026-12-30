@@ -8,6 +8,7 @@ import type { MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
 import { unitsAt, type GameState } from "./state";
 import { testRules as rules } from "./testing";
+import { getUnitType } from "./units";
 
 const start = loadScenario(testScenario as unknown as ScenarioDefinition, testMap as unknown as MapDefinition, rules);
 const at = (col: number, row: number) => offsetToHex({ col, row });
@@ -19,6 +20,8 @@ function play(state: GameState, actions: readonly Action[]): GameState {
     return result.state;
   }, state);
 }
+
+const INFANTRY_PRICE = getUnitType(rules.units, "infantry").productionCost * rules.economy.goldPerProductionPoint;
 
 describe("treasury and administration (design doc 10.1)", () => {
   it("starts every player with the starting gold", () => {
@@ -64,7 +67,8 @@ describe("treasury and administration (design doc 10.1)", () => {
 
   it("buys the rest of a unit, which appears at the start of the next turn", () => {
     let state = play(start, [{ type: "setProduction", cityId: "c1", unitTypeId: "infantry" }]);
-    expect(buyCost(rules, state.cities.c1!)).toBe(12);
+    state = { ...state, treasury: { ...state.treasury, p1: INFANTRY_PRICE + 8 } };
+    expect(buyCost(rules, state.cities.c1!)).toBe(INFANTRY_PRICE);
     state = play(state, [{ type: "buyUnit", cityId: "c1" }]);
     expect(treasury(state, "p1")).toBe(8);
     state = play(state, [{ type: "endTurn" }, { type: "endTurn" }]);
@@ -77,7 +81,7 @@ describe("treasury and administration (design doc 10.1)", () => {
     const state = play(poor, [{ type: "setProduction", cityId: "c2", unitTypeId: "infantry" }]);
     expect(applyAction(state, rules, { type: "buyUnit", cityId: "c2" })).toEqual({
       ok: false,
-      rejection: { ok: false, reason: "not-enough-gold", cost: 12, gold: 5 },
+      rejection: { ok: false, reason: "not-enough-gold", cost: INFANTRY_PRICE, gold: 5 },
     });
   });
 });

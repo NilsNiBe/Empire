@@ -58,6 +58,12 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return `Too close to another city: keep at least ${rejection.minDistance} hexes apart.`;
     case "tech-missing":
       return `Needs the technology ${techName(rejection.techId)}.`;
+    case "obsolete":
+      return "Outdated: your cities build its successor instead.";
+    case "no-upgrade":
+      return "There is no better unit you could turn it into yet.";
+    case "upgrade-in-city":
+      return "Units are upgraded in your own cities.";
     case "unknown-tech":
       return `Unknown technology "${rejection.techId}".`;
     case "already-known":

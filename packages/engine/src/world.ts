@@ -1,6 +1,7 @@
 import type { Effect } from "./effects";
 import { nextRandom } from "./rng";
 import type { GameRules, GameState } from "./state";
+import { playerEpoch } from "./technology";
 
 /**
  * Climate and historical events (design doc 13, phase 5). Both affect every
@@ -24,6 +25,8 @@ export type HistoricalEvent = {
   /** Chance per round while it has not happened yet. */
   readonly chancePercent: number;
   readonly durationTurns: number;
+  /** Only once some player has reached this age. */
+  readonly fromEpoch?: number;
   readonly effects: readonly Effect[];
 };
 
@@ -58,8 +61,9 @@ export function rollEvents(state: GameState, rules: GameRules, turn: number): { 
   let rng = state.rngState;
   const ongoing = state.activeEvents.filter((a) => a.untilTurn >= turn);
   const happened = new Set(state.pastEventIds);
+  const epoch = Math.max(...state.players.map((p) => playerEpoch(state, rules, p.id)));
   for (const event of rules.events.events) {
-    if (happened.has(event.id)) continue;
+    if (happened.has(event.id) || epoch < (event.fromEpoch ?? 1)) continue;
     const roll = nextRandom(rng);
     rng = roll.state;
     if (roll.value * 100 < event.chancePercent) {

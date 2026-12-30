@@ -49,6 +49,9 @@ export function describeTechnology(state: GameState, rules: GameRules, tech: Tec
       .filter((type) => isUnitForCivilization(state, state.currentPlayerId, type.uniqueTo))
       .map((type) => `unlocks ${type.name}`),
     ...rules.buildings.buildings.filter((b) => b.requires === tech.id).map((b) => `allows ${b.name} (${describeBuilding(b)})`),
+    ...rules.wonders.wonders.filter((w) => w.requires === tech.id).map((w) => `allows the wonder ${w.name}`),
+    ...rules.governments.governments.filter((g) => g.requires === tech.id).map((g) => `allows the government ${g.name}`),
+    ...(tech.id === rules.economy.railTechnology ? ["allows railways between your cities"] : []),
     ...(tech.effects ?? []).map(describeEffect),
   ];
   const next = rules.technologies.technologies.filter((t) => t.requires.includes(tech.id)).map((t) => t.name);

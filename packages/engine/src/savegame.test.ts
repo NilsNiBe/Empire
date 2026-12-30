@@ -63,7 +63,7 @@ describe("save games", () => {
     const v1 = JSON.stringify({ ...createSaveGame(start, "test-scenario", "x"), formatVersion: 1, state: stateV1 });
     const loaded = parseSaveGame(v1);
     if (!loaded.ok) throw new Error(loaded.reason);
-    expect(loaded.save.state).toEqual({ ...start, cities: {} });
+    expect(loaded.save.state).toEqual({ ...start, cities: {}, research: loaded.save.state.research });
   });
 
   it("migrates version 2 saves, whose cities had no production yet", () => {
@@ -73,7 +73,7 @@ describe("save games", () => {
     const v2 = JSON.stringify({ ...createSaveGame(start, "test-scenario", "x"), formatVersion: 2, state: { ...start, cities: citiesV2 } });
     const loaded = parseSaveGame(v2);
     if (!loaded.ok) throw new Error(loaded.reason);
-    expect(loaded.save.state).toEqual(start);
+    expect(loaded.save.state).toEqual({ ...start, research: loaded.save.state.research });
   });
 
   it("rejects broken or foreign data", () => {

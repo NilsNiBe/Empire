@@ -49,13 +49,13 @@ describe("crossing the sea", () => {
   it("needs the technology and is slow", () => {
     const units = [["p1", "infantry", 1]] as const;
     expect(planMove(row("..~~..", { units }), rules, "u1", at(2))).toMatchObject({ reason: "unreachable" });
-    const sailing = row("..~~..", { units, known: ["seafaring"] });
+    const sailing = row("..~~..", { units, known: ["sailing", "steel_ships"] });
     expect(planMove(sailing, rules, "u1", at(2))).toMatchObject({ ok: true, cost: 2 });
     expect(planMove(sailing, rules, "u1", at(4))).toMatchObject({ reason: "too-far", cost: 5 });
   });
 
   it("leaves land units unable to fight and weak", () => {
-    const state = row("..~.", { units: [["p1", "infantry", 2], ["p2", "infantry", 3]], known: ["seafaring"] });
+    const state = row("..~.", { units: [["p1", "infantry", 2], ["p2", "infantry", 3]], known: ["sailing", "steel_ships"] });
     expect(checkAttack(state, rules, "u1", "u2")).toMatchObject({ reason: "at-sea" });
     expect(checkAttack(state, rules, "u2", "u1")).toMatchObject({ reason: "target-at-sea" });
     expect(effectiveDefense(state, rules, state.units.u1!).total).toBe(3);
@@ -80,7 +80,7 @@ describe("ships", () => {
   });
 
   it("are built in coastal cities with a harbor", () => {
-    const state = row("C..~C.", { cities: [["p1", 0], ["p1", 4]], known: ["seafaring"] });
+    const state = row("C..~C.", { cities: [["p1", 0], ["p1", 4]], known: ["sailing", "steel_ships"] });
     const order = (s: GameState, cityId: string, unitTypeId: string) => applyAction(s, rules, { type: "setProduction", cityId, unitTypeId });
     expect(isCoastal(state, rules, at(4))).toBe(true);
     expect(order(state, "c1", "harbor")).toMatchObject({ rejection: { reason: "not-coastal" } });
@@ -160,7 +160,7 @@ describe("maps with sea", () => {
       state = players.slice(0, 2).reduce((s, p) => setController(s, p.id, "ai"), state);
       const apart = needsSea(state, rules, "p1");
       while (state.turn < 30 && state.winnerId === null) state = run(state, nextAiAction(state, rules)).state;
-      const known = state.research.p1!.known.includes("seafaring") || state.research.p2!.known.includes("seafaring");
+      const known = state.research.p1!.known.includes("sailing") || state.research.p2!.known.includes("sailing");
       const abroad = Object.values(state.cities).some((c) => c.originalOwnerId !== c.ownerId) || state.map.tiles.some((t) => t.terrainId === "sea" && unitsAt(state, t.hex).length > 0);
       if (!apart || known || abroad || state.winnerId !== null) crossed++;
     }

@@ -14,7 +14,7 @@ import {
   unitStrength,
 } from "./aiCommon";
 import { railProject, repairAction, repairSite, sabotageAction } from "./aiRail";
-import { buyAction, GOLD_RESERVE, productionAction } from "./aiProduction";
+import { buyAction, GOLD_RESERVE, productionAction, upgradeAction } from "./aiProduction";
 import { checkFoundCity, cityAt, suggestCityName } from "./cities";
 import {
   autoTarget,
@@ -43,8 +43,8 @@ import { railTargets } from "./rail";
 import { checkBuildDepot, supplyReport } from "./supply";
 import { moveTargets } from "./movement";
 import { unitsAt, type GameRules, type GameState } from "./state";
-import { availableTechs, knowsTech, missingTechs, researchOf, type Technology } from "./technology";
-import { getUnitType, type Unit } from "./units";
+import { availableTechs, canBuildUnit, knowsTech, missingTechs, researchOf, type Technology } from "./technology";
+import { getUnitType, type Unit, type UnitType } from "./units";
 import { canSee, viewForPlayer } from "./vision";
 
 export { chooseProduction } from "./aiProduction";
@@ -74,32 +74,48 @@ export function nextAiAction(state: GameState, rules: GameRules): Action {
   );
 }
 
+/** Rough value of an effect every city of a player gets, and of what else a technology brings. */
+const EFFECT_VALUE: Readonly<Record<string, number>> = {
+  cityProduction: 3, cityResearch: 3, cityIncome: 2, cityFood: 2.5, stability: 0.3, healing: 1, supplyRange: 1, adminStep: 0.7, sight: 0.5, railCapacity: 0.2,
+};
+const BUILDING_VALUE = 3;
+const WONDER_VALUE = 1;
+const GOVERNMENT_VALUE = 1.5;
+/** Weight of these peaceful gains against fighting value (squared), growing with the ages like the armies do. */
+const PEACEFUL_WEIGHT = 6;
+/** Units no stronger than what the player can build already count for little. */
+const NO_PROGRESS = 0.25;
+
 /**
- * Aims for the technology whose unit is worth most for the research still needed, prerequisites
- * included, and studies the cheapest step on the way there. Without new units left: the cheapest one.
+ * Aims for the technology worth most for the research still needed, prerequisites included, and studies
+ * the cheapest step on the way there: stronger units, but also buildings, wonders, governments and bonuses.
  */
 function researchAction(state: GameState, rules: GameRules): Action | null {
   const me = state.currentPlayerId;
   if (researchOf(state, me).current !== null) return null;
   const options = availableTechs(state, rules, me);
-  const strongest = (tech: Technology) =>
-    Math.max(
-      0,
-      ...tech.unlocks
-        .map((id) => getUnitType(rules.units, id))
-        .filter((type) => isUnitForCivilization(state, me, type.uniqueTo) && (domainOf(type) !== "sea" || needsSea(state, rules, me)))
-        .map(unitStrength),
-    );
+  const usable = (type: UnitType) => isUnitForCivilization(state, me, type.uniqueTo) && (domainOf(type) !== "sea" || needsSea(state, rules, me));
   // Without the enemy in reach by land, crossing the sea comes first.
   const embark = rules.technologies.technologies.find((t) => t.effects?.some((e) => e.kind === "embark"));
   if (embark && !knowsTech(state, me, embark.id) && state.turn >= SEA_FROM_TURN && needsSea(state, rules, me)) {
     const step = minBy(options.filter((t) => missingTechs(state, rules, me, embark.id).includes(t)), (t) => t.cost);
     if (step) return { type: "setResearch", techId: step.id };
   }
+  const best = Math.max(0, ...rules.units.unitTypes.filter((t) => canBuildUnit(state, rules, me, t.id)).map(unitStrength));
+  const value = (tech: Technology) => {
+    const strongest = Math.max(0, ...tech.unlocks.map((id) => getUnitType(rules.units, id)).filter(usable).map(unitStrength));
+    const peaceful =
+      (tech.effects ?? []).reduce((sum, e) => sum + (EFFECT_VALUE[e.kind] ?? 0) * e.amount, 0) +
+      BUILDING_VALUE * rules.buildings.buildings.filter((b) => b.requires === tech.id && !b.coastal).length +
+      WONDER_VALUE * rules.wonders.wonders.filter((w) => w.requires === tech.id && !state.wonders[w.id]).length +
+      GOVERNMENT_VALUE * rules.governments.governments.filter((g) => g.requires === tech.id).length;
+    return strongest ** 2 * (strongest > best ? 1 : NO_PROGRESS) + PEACEFUL_WEIGHT * tech.epoch * peaceful;
+  };
   const goals = rules.technologies.technologies
-    .filter((t) => !knowsTech(state, me, t.id) && strongest(t) > 0)
+    .filter((t) => !knowsTech(state, me, t.id) && value(t) > 0)
     .map((t) => ({ tech: t, path: missingTechs(state, rules, me, t.id) }));
-  const goal = maxBy(goals, ({ tech, path }) => strongest(tech) ** 2 / path.reduce((sum, t) => sum + t.cost, 0));
+  // What lies on the way counts as well.
+  const goal = maxBy(goals, ({ path }) => path.reduce((sum, t) => sum + value(t), 0) / path.reduce((sum, t) => sum + t.cost, 0));
   const next = minBy(goal ? options.filter((t) => goal.path.includes(t)) : options, (t) => t.cost);
   return next ? { type: "setResearch", techId: next.id } : null;
 }
@@ -166,7 +182,7 @@ function economyAction(state: GameState, rules: GameRules, truth: GameState): Ac
   }
   const urgent = buyAction(state, rules, true);
   if (urgent) return urgent;
-  return railProjectAction(truth, rules, gold) ?? buyAction(state, rules, false);
+  return upgradeAction(truth, rules) ?? railProjectAction(truth, rules, gold) ?? buyAction(state, rules, false);
 }
 
 /** With gold to spare, builds one railway at a time (aiRail.ts). */
@@ -218,7 +234,7 @@ function unitAction(state: GameState, rules: GameRules, truth: GameState): Actio
 }
 
 function settlerAction(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
-  const name = suggestCityName(state, rules);
+  const name = suggestCityName(truth, rules);
   if (!checkFoundCity(state, rules, unit.id, name)) return { type: "foundCity", unitId: unit.id, name };
 
   const reach = distanceField(state, rules, unit.hex, moveMode(state, rules, unit));
@@ -231,7 +247,7 @@ function settlerAction(state: GameState, rules: GameRules, unit: Unit, truth: Ga
 }
 
 /** From this turn on the AI looks across the sea when it has not found an enemy city by land. */
-const SEA_FROM_TURN = 6;
+const SEA_FROM_TURN = 15;
 
 /** Heads for the nearest unexplored hex, rather away from home than back. */
 function explore(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {

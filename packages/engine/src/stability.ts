@@ -1,5 +1,5 @@
 import { buildingBonus } from "./buildings";
-import type { City } from "./cities";
+import { hasNoCity, type City } from "./cities";
 import { treasury } from "./economy";
 import { effectTotal } from "./effects";
 import { hexDistance, hexEquals } from "./hex";
@@ -38,6 +38,8 @@ export type StabilityRules = {
   readonly culturePerStabilityPoint: number;
   readonly maxCultureBonus: number;
   readonly loyaltyAfterCapture: number;
+  /** Loyalty the new capital loses when the old one has been captured (victory.ts). */
+  readonly loyaltyLostWithCapital: number;
   readonly loyaltyGainPerTurn: number;
   /** From the highest level down. */
   readonly levels: readonly StabilityLevel[];
@@ -137,7 +139,7 @@ export function runCityLife(state: GameState, rules: GameRules, playerId: string
       city.originalOwnerId !== playerId &&
       !next.defeatedPlayerIds.includes(city.originalOwnerId);
     if (separatist && crisisTurns >= s.revoltAfterCrisisTurns && !stability.parts.some((p) => p.source === "garrison")) {
-      updated = { ...updated, ownerId: city.originalOwnerId, loyalty: 100, crisisTurns: 0, producing: null, progress: 0, governor: false, provinceSeat: false };
+      updated = { ...updated, ownerId: city.originalOwnerId, capital: hasNoCity(next, city.originalOwnerId), loyalty: 100, crisisTurns: 0, producing: null, progress: 0, governor: false, provinceSeat: false };
       events.push({ type: "cityRevolted", cityId: city.id, fromPlayerId: playerId, toPlayerId: city.originalOwnerId });
     } else if (separatist) {
       events.push({ type: "separationWarning", cityId: city.id, crisisTurns, of: s.revoltAfterCrisisTurns });

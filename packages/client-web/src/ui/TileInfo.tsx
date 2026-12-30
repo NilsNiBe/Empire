@@ -91,7 +91,7 @@ export function TileInfo({ state, rules, playerColors, hex, detailed = false }: 
         <dt>Movement cost</dt>
         <dd>
           {terrain?.moveCost}
-          {type?.water && <span className="muted"> (ships; land units need Seafaring and {rules.terrain.embarkedMoveCost} per hex)</span>}
+          {type?.water && <span className="muted"> (ships; land units need Sailing and {rules.terrain.embarkedMoveCost} per hex)</span>}
         </dd>
         <dt>Defense bonus</dt>
         <dd>+{terrain?.defenseBonusPercent}%</dd>

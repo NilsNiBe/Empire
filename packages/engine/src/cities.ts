@@ -13,6 +13,7 @@ import { atWar } from "./diplomacy";
 import { canBuildUnit, knowsTech, requiredTech } from "./technology";
 import { landOwner } from "./territory";
 import { getUnitType, RuleError } from "./units";
+import { successorOf } from "./upgrade";
 
 /** Terrain id of city tiles; movement and defense of a city come from this terrain (design doc 3.2). */
 export const CITY_TERRAIN_ID = "city";
@@ -161,6 +162,11 @@ export type CityCapturedEvent = {
   readonly newOwnerId: string;
 };
 
+/** A player in exile, e.g. with settlers only: the next city they get is their capital. */
+export function hasNoCity(state: GameState, playerId: string): boolean {
+  return !Object.values(state.cities).some((c) => c.ownerId === playerId);
+}
+
 export function cityAt(state: GameState, h: Hex): City | undefined {
   return Object.values(state.cities).find((c) => hexEquals(c.hex, h));
 }
@@ -212,12 +218,13 @@ export function captureCity(
     previousOwnerId: city.ownerId,
     newOwnerId: playerId,
   };
-  // Work in progress belongs to the old owner and is lost; a captured capital is nobody's capital.
+  // Work in progress belongs to the old owner and is lost; a captured capital is nobody's capital any more,
+  // but whoever had no city left governs from here.
   // A city taken back by its original owner is loyal again; others start with low loyalty. Citizens flee.
   const captured: City = {
     ...city,
     ownerId: playerId,
-    capital: false,
+    capital: hasNoCity(state, playerId),
     provinceSeat: false,
     governor: false,
     producing: null,
@@ -353,6 +360,7 @@ export type ProductionRejection =
   | { readonly ok: false; readonly reason: "unknown-city" | "not-your-city" }
   | { readonly ok: false; readonly reason: "unknown-unit-type"; readonly unitTypeId: string }
   | { readonly ok: false; readonly reason: "tech-missing"; readonly unitTypeId: string; readonly techId: string }
+  | { readonly ok: false; readonly reason: "obsolete"; readonly unitTypeId: string; readonly newTypeId: string }
   | { readonly ok: false; readonly reason: "resource-missing"; readonly unitTypeId: string; readonly missing: readonly string[] }
   | { readonly ok: false; readonly reason: "wonder-built"; readonly wonderId: string }
   | { readonly ok: false; readonly reason: "building-exists" | "building-missing"; readonly buildingId: string }
@@ -389,6 +397,8 @@ export function checkSetProduction(
   }
   if (unitTypeId !== null && !canBuildUnit(state, rules, city.ownerId, unitTypeId)) {
     const tech = requiredTech(rules, unitTypeId);
+    const newer = successorOf(state, rules, city.ownerId, unitTypeId);
+    if (newer) return { ok: false, reason: "obsolete", unitTypeId, newTypeId: newer.id };
     if (!tech) return { ok: false, reason: "unknown-unit-type", unitTypeId };
     return { ok: false, reason: "tech-missing", unitTypeId, techId: tech.id };
   }

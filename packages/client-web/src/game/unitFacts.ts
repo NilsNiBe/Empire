@@ -1,7 +1,7 @@
 import type { GameRules, UnitType } from "@empire/engine";
 import { resourceName } from "./moveText";
 
-const CLASS_NAMES: Readonly<Record<string, string>> = { antitank: "anti-tank guns", mounted: "mounted units", civilian: "civilians", naval: "ships", air: "aircraft" };
+const CLASS_NAMES: Readonly<Record<string, string>> = { antitank: "anti-tank guns", mounted: "mounted units", spears: "spears and pikes", ranged: "archers", civilian: "civilians", naval: "ships", air: "aircraft" };
 
 /** Target class in words. */
 export function className(id: string): string {

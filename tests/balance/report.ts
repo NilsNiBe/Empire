@@ -25,7 +25,7 @@ import { testRules as rules } from "../../packages/engine/src/testing";
  */
 
 const PARTS = 18;
-const MAX_TURNS = 150;
+const MAX_TURNS = 250;
 /** Output folder, shared with scripts/balance.mjs. */
 const OUT_DIR = join(import.meta.dirname, "../../node_modules/.cache/balance");
 
@@ -68,6 +68,8 @@ async function playOut(game: Game) {
   let founded = 0;
   let captured = 0;
   const rail = { rides: 0, cuts: 0, repairs: 0, lines: 0 };
+  /** Turn in which the first player reached each age. */
+  const ages: Record<number, number> = {};
   while (state.winnerId === null && state.turn <= MAX_TURNS) {
     const action = nextAiAction(state, rules);
     const result = applyAction(state, rules, action);
@@ -75,6 +77,8 @@ async function playOut(game: Game) {
     for (const e of result.events) {
       if (e.type === "unitProduced") built[e.unitTypeId] = (built[e.unitTypeId] ?? 0) + 1;
       if (e.type === "buildingBuilt") built[e.buildingId] = (built[e.buildingId] ?? 0) + 1;
+      if (e.type === "unitUpgraded") built[`${e.toTypeId}*`] = (built[`${e.toTypeId}*`] ?? 0) + 1;
+      if (e.type === "epochReached") ages[e.epoch] ??= state.turn;
       if (e.type === "cityFounded") founded++;
       if (e.type === "cityCaptured") captured++;
       if (e.type === "railSabotaged") rail.cuts++;
@@ -102,6 +106,7 @@ async function playOut(game: Game) {
     gold: state.players.map((p) => state.treasury[p.id]).join(":"),
     built,
     rail,
+    ages,
   };
 }
 

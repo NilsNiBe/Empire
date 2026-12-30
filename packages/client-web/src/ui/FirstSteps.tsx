@@ -4,8 +4,8 @@ import { firstStepsDone, type FirstStep } from "../game/turnHelp";
 
 const STEPS: readonly { readonly id: FirstStep; readonly title: string; readonly text: string }[] = [
   { id: "found", title: "Found your capital", text: "Your people start with one group of settlers (covered wagon). Select it and press B to found a city where it stands. Forest and plains around it let a city grow." },
-  { id: "research", title: "Choose research", text: "Press T for the technology tree and pick one. Most units have to be researched: Horsemanship unlocks cavalry, Engineering leads to artillery and tanks." },
-  { id: "production", title: "Give every city something to build", text: "Right-click a city and choose. At first only infantry and settlers are available; research unlocks the rest." },
+  { id: "research", title: "Choose research", text: "Press T for the technology tree and pick one. You begin in the Stone Age; research leads your people through the ages up to space travel." },
+  { id: "production", title: "Give every city something to build", text: "Right-click a city and choose. At first only warriors and settlers are available; research unlocks the rest." },
 
   { id: "move", title: "Move your units", text: "Press N for the next unit, then right-click a blue hex. A red hex is an enemy you can attack." },
   { id: "endTurn", title: "End the turn", text: "Press Enter. Cities produce and units heal at the start of your next turn." },
@@ -54,7 +54,7 @@ export function FirstSteps({ compact, state, rules, playerId, onClose, onHelp }:
           </li>
         ))}
       </ol>
-      {!current && <p className="move-ok">That is all you need. Take the enemy capital (★) to win.</p>}
+      {!current && <p className="move-ok">That is all you need. Take all enemy cities to win, or be the first to reach space.</p>}
       <div className="new-game-row">
         <button type="button" className="secondary-button" onClick={onClose}>
           {current ? "Skip introduction" : "Close"}
