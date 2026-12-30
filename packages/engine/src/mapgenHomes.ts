@@ -18,6 +18,9 @@ type Cell = readonly [number, number];
 const ISLANDS: Patch = { symbol: ".", share: 0.3, radius: 3 };
 const LAKES: Patch = { symbol: "~", share: 0.15, radius: 3 };
 
+/** Water smaller than this becomes land on island maps. */
+const SMALLEST_SEA = 15;
+
 /** Homes are this far from the edge of the map, so none of them is cut off. */
 const MARGIN = 3;
 const HOME_RADIUS = 3;
@@ -87,6 +90,28 @@ export function generateHomes(
     }
   }
 
+  /** Ponds are no use on a map of islands: harbors there would lead nowhere. */
+  const fillPonds = () => {
+    const seen = new Set<string>();
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        const start = offsetToHex({ col, row });
+        if (grid[row]![col] !== "~" || seen.has(hexKey(start))) continue;
+        const pond = [start];
+        seen.add(hexKey(start));
+        for (const h of pond) {
+          for (const n of hexNeighbors(h)) {
+            const [c, r] = cellOf(n);
+            if (seen.has(hexKey(n)) || !inside([c, r]) || grid[r]![c] !== "~") continue;
+            seen.add(hexKey(n));
+            pond.push(n);
+          }
+        }
+        if (pond.length < SMALLEST_SEA) for (const h of pond) paint(h, ".");
+      }
+    }
+  };
+
   // One home, drawn around the origin, where the settlers start, with a good place for a second city in direction (1, 0).
   const second: Hex = { q: CITY_DISTANCE, r: 0 };
   const land = [...new Map([...hexesInRange({ q: 0, r: 0 }, HOME_RADIUS), ...hexesInRange(second, 2)].map((h) => [hexKey(h), h])).values()];
@@ -133,6 +158,7 @@ export function generateHomes(
     for (const { at, symbol } of home) paint(place(at), symbol);
     for (const h of [open, { q: 0, r: 0 }, second]) paint(place(h), ".");
   }
+  if (sea === "islands") fillPonds();
   const resources = homes.flatMap(({ place }, i) =>
     deposits.map(({ id, at }) => ({ at: cellOf(place(at)), id: id === "luxury" ? (i % 2 === 0 ? "wine" : "spices") : id })),
   );

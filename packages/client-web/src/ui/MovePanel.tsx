@@ -6,6 +6,8 @@ type Props = {
   rules: GameRules;
   /** Units that receive the order: a single unit or a command group. */
   units: readonly Unit[];
+  /** The same with the passengers of ships among them, who need space as well. */
+  travelling: readonly Unit[];
   /** Plan for the hovered hex, or null when nothing useful is hovered. */
   plan: GroupMovePlan | null;
   unitName: (unitId: string) => string;
@@ -15,14 +17,14 @@ type Props = {
   lastError: string | null;
 };
 
-export function MovePanel({ rules, units, plan, unitName, attackProblem, lastError }: Props) {
+export function MovePanel({ rules, units, travelling, plan, unitName, attackProblem, lastError }: Props) {
   const single = units.length === 1 ? units[0] : undefined;
   return (
     <section className="panel">
       <h2>Orders</h2>
       <p className="muted">
         {single ? `${single.movesLeft} MP left. ` : ""}Right-click a blue hex to move
-        {single ? ", a red hex to attack" : ""}. {single ? "Needs" : "Together they need"} {spaceNeeded(rules, units)} free
+        {single ? ", a red hex to attack" : ""}. {single ? "Needs" : "Together they need"} {spaceNeeded(rules, travelling)} free
         space on the hex.
       </p>
       {plan &&

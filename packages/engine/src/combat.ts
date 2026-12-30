@@ -7,6 +7,7 @@ import { fortificationPercent, type FortificationRules } from "./fortification";
 import { getTile } from "./map";
 import { canSee, lineOfSightBlocker } from "./vision";
 import { unitsAt, type GameRules, type GameState } from "./state";
+import { isCargo } from "./transport";
 import { getUnitType, type Experience, type Unit } from "./units";
 
 /**
@@ -68,13 +69,13 @@ export type AttackPreview = {
 };
 
 export type BombardRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "cannot-bombard" | "at-peace" | "at-sea" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "cannot-bombard" | "at-peace" | "at-sea" | "target-aboard" }
   | { readonly ok: false; readonly reason: "out-of-range"; readonly distance: number; readonly range: number }
   | { readonly ok: false; readonly reason: "moved-this-turn" | "not-visible" }
   | { readonly ok: false; readonly reason: "no-line-of-sight"; readonly blockedAt: Hex };
 
 export type AttackRejection =
-  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "not-adjacent" | "cannot-attack" | "at-peace" | "at-sea" | "target-at-sea" | "target-on-land" }
+  | { readonly ok: false; readonly reason: "unknown-unit" | "not-enemy" | "not-adjacent" | "cannot-attack" | "at-peace" | "at-sea" | "target-aboard" | "target-at-sea" | "target-on-land" }
   | { readonly ok: false; readonly reason: "not-enough-moves"; readonly needed: number; readonly movesLeft: number };
 
 function factor(kind: FactorKind, multiplier: number): Factor {
@@ -177,6 +178,7 @@ export function checkAttack(state: GameState, rules: GameRules, attackerId: stri
   if (!attacker || !target) return { ok: false, reason: "unknown-unit" };
   if (attacker.ownerId === target.ownerId) return { ok: false, reason: "not-enemy" };
   if (!atWar(state, attacker.ownerId, target.ownerId)) return { ok: false, reason: "at-peace" };
+  if (isCargo(state, rules, target)) return { ok: false, reason: "target-aboard" };
   if (hexDistance(attacker.hex, target.hex) !== 1) return { ok: false, reason: "not-adjacent" };
   const domain = unitDomain(rules, attacker);
   if (getUnitType(rules.units, attacker.typeId).attack <= 0 || domain === "air") return { ok: false, reason: "cannot-attack" };
@@ -212,6 +214,7 @@ export function checkBombard(state: GameState, rules: GameRules, attackerId: str
   if (!attacker || !target) return { ok: false, reason: "unknown-unit" };
   if (attacker.ownerId === target.ownerId) return { ok: false, reason: "not-enemy" };
   if (!atWar(state, attacker.ownerId, target.ownerId)) return { ok: false, reason: "at-peace" };
+  if (isCargo(state, rules, target)) return { ok: false, reason: "target-aboard" };
   const type = getUnitType(rules.units, attacker.typeId);
   if (!type.rangedAttack) return { ok: false, reason: "cannot-bombard" };
   const distance = hexDistance(attacker.hex, target.hex);
@@ -361,7 +364,7 @@ export function autoTarget(state: GameState, rules: GameRules, attackerId: strin
   if (!attacker) return null;
   let best: { unit: Unit; resistance: number } | null = null;
   for (const unit of unitsAt(state, h)) {
-    if (!atWar(state, unit.ownerId, attacker.ownerId)) continue;
+    if (!atWar(state, unit.ownerId, attacker.ownerId) || isCargo(state, rules, unit)) continue;
     const resistance = effectiveDefense(state, rules, unit).total / classModifier(rules, attacker, unit);
     if (!best || resistance < best.resistance) best = { unit, resistance };
   }

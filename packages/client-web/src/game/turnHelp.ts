@@ -38,11 +38,11 @@ export function skipUnits(state: GameState, skipped: SkippedUnits, unitIds: read
   return { turn, ids: new Set([...(skipped.turn === turn ? skipped.ids : []), ...unitIds]) };
 }
 
-/** Units that wait for orders: movement left, not told to hold their position and not skipped this turn. */
+/** Units that wait for orders: movement left, not told to hold their position, not travelling aboard a ship and not skipped this turn. */
 export function readyUnits(state: GameState, skipped: SkippedUnits = NONE_SKIPPED): Unit[] {
   const ignored = skipped.turn === turnKey(state) ? skipped.ids : NONE_SKIPPED.ids;
   return Object.values(state.units)
-    .filter((u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0 && !u.holding && !u.guard && !ignored.has(u.id))
+    .filter((u) => u.ownerId === state.currentPlayerId && u.movesLeft > 0 && !u.holding && !u.guard && !u.aboard && !ignored.has(u.id))
     .sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
 }
 

@@ -3,14 +3,14 @@ import { applyAction, type Action } from "./actions";
 import { nextAiAction } from "./ai";
 import { needsSea } from "./aiCommon";
 import { newCity, type City } from "./cities";
-import { checkAttack, checkBombard, effectiveDefense, interceptorFor, previewBombard } from "./combat";
+import { autoTarget, checkAttack, checkBombard, effectiveDefense, interceptorFor, previewBombard } from "./combat";
 import { distanceField } from "./distance";
 import { isCoastal } from "./domain";
 import { hexDistance, hexKey, offsetToHex } from "./hex";
 import { startExploration } from "./knowledge";
 import { loadMap } from "./map";
 import { generateScenario } from "./mapgen";
-import { moveTargets, planMove } from "./movement";
+import { moveTargets, planGroupMove, planMove } from "./movement";
 import { loadScenario } from "./scenario";
 import { createGameState, placeUnit, setController, unitsAt, type GameState } from "./state";
 import { testRules as rules } from "./testing";
@@ -45,20 +45,89 @@ const run = (state: GameState, action: Action) => {
   return result;
 };
 
+/** Passes the turn round once. */
+const round = (state: GameState) => run(run(state, { type: "endTurn" }).state, { type: "endTurn" }).state;
+
 describe("crossing the sea", () => {
-  it("needs the technology and is slow", () => {
-    const units = [["p1", "infantry", 1]] as const;
-    expect(planMove(row("..~~..", { units }), rules, "u1", at(2))).toMatchObject({ reason: "unreachable" });
-    const sailing = row("..~~..", { units, known: ["sailing", "steel_ships"] });
-    expect(planMove(sailing, rules, "u1", at(2))).toMatchObject({ ok: true, cost: 2 });
-    expect(planMove(sailing, rules, "u1", at(4))).toMatchObject({ reason: "too-far", cost: 5 });
+  const harbor = { buildings: ["harbor"] };
+
+  it("needs a ship with room", () => {
+    const alone = row("..~~..", { units: [["p1", "infantry", 1]], known: ["sailing"] });
+    expect(planMove(alone, rules, "u1", at(2))).toMatchObject({ reason: "needs-ship" });
+    expect(moveTargets(alone, rules, "u1").map((t) => t.hex)).toEqual([at(0)]);
+    // Somebody else's ship does not help, and a full one neither.
+    expect(planMove(row("..~~..", { units: [["p1", "infantry", 1], ["p2", "galley", 3]] }), rules, "u1", at(2))).toMatchObject({ reason: "needs-ship" });
+    const heavy = row("..~~..", { units: [["p1", "heavy_tank", 1], ["p1", "galley", 2]] });
+    expect(planMove(heavy, rules, "u1", at(2))).toMatchObject({ reason: "ship-full", needed: 6, free: 4 });
+    const units = [["p1", "infantry", 0], ["p1", "infantry", 1], ["p1", "infantry", 1], ["p1", "galley", 2]] as const;
+    expect(planGroupMove(row("..~~..", { units }), rules, ["u2", "u3"], at(2)).ok).toBe(true);
+    expect(planGroupMove(row("..~~..", { units }), rules, ["u1", "u2", "u3"], at(2))).toMatchObject({ reason: "units-blocked" });
   });
 
-  it("leaves land units unable to fight and weak", () => {
-    const state = row("..~.", { units: [["p1", "infantry", 2], ["p2", "infantry", 3]], known: ["sailing", "steel_ships"] });
-    expect(checkAttack(state, rules, "u1", "u2")).toMatchObject({ reason: "at-sea" });
-    expect(checkAttack(state, rules, "u2", "u1")).toMatchObject({ reason: "target-at-sea" });
+  it("goes aboard from the shore, along with the ship and ashore on the other side", () => {
+    let state = row("..~~~..", { units: [["p1", "infantry", 1], ["p1", "galley", 2]] });
+    state = run(state, { type: "moveUnit", unitId: "u1", to: at(2) }).state;
+    expect(state.units.u1).toMatchObject({ hex: at(2), aboard: "u2", movesLeft: 1 });
+    state = run(state, { type: "moveUnit", unitId: "u2", to: at(4) }).state;
+    expect(state.units.u1).toMatchObject({ hex: at(4), aboard: "u2" });
+    state = run(state, { type: "moveUnit", unitId: "u1", to: at(5) }).state;
+    expect(state.units.u1!.hex).toEqual(at(5));
+    expect(state.units.u1!.aboard).toBeUndefined();
+  });
+
+  it("begins and ends in harbors, where everybody goes ashore", () => {
+    const cities = [["p1", 0, harbor], ["p1", 4, harbor]] as const;
+    let state = row("C~~~C.", { cities, units: [["p1", "infantry", 0], ["p1", "galley", 0], ["p1", "infantry", 0]] });
+    state = run(state, { type: "boardShip", unitId: "u1" }).state;
+    expect(applyAction(state, rules, { type: "boardShip", unitId: "u1" })).toMatchObject({ rejection: { reason: "already-aboard" } });
+    expect(run(state, { type: "leaveShip", unitId: "u1" }).state.units.u1!.aboard).toBeUndefined();
+    state = run(state, { type: "moveUnit", unitId: "u2", to: at(4) }).state;
+    expect(state.units.u1!.hex).toEqual(at(4));
+    expect(state.units.u1!.aboard).toBeUndefined();
+    // Who did not board stays behind.
+    expect(state.units.u3!.hex).toEqual(at(0));
+    expect(applyAction(state, rules, { type: "boardShip", unitId: "u3" })).toMatchObject({ rejection: { reason: "needs-ship" } });
+  });
+
+  it("needs room for ship and passengers in the harbor", () => {
+    const units = [["p1", "infantry", 1], ["p1", "galley", 1], ["p1", "heavy_tank", 4], ["p1", "infantry", 4]] as const;
+    let state = row(".C~~C", { cities: [["p1", 1, harbor], ["p1", 4, harbor]], units });
+    expect(planMove(state, rules, "u2", at(4)).ok).toBe(true);
+    state = run(state, { type: "boardShip", unitId: "u1" }).state;
+    expect(planMove(state, rules, "u2", at(4))).toMatchObject({ reason: "no-space", needed: 6, free: 4 });
+  });
+
+  it("protects passengers until the ship goes down with them", () => {
+    let state = row("..~~~.", { units: [["p1", "infantry", 1], ["p1", "galley", 2], ["p2", "battleship", 4], ["p2", "battleship", 3]] });
+    state = run(state, { type: "moveUnit", unitId: "u1", to: at(2) }).state;
+    expect(checkAttack(state, rules, "u4", "u1")).toMatchObject({ reason: "target-aboard" });
+    expect(checkAttack(state, rules, "u1", "u4")).toMatchObject({ reason: "at-sea" });
+    expect(autoTarget(state, rules, "u4", at(2))?.id).toBe("u2");
+    state = run({ ...state, units: { ...state.units, u2: { ...state.units.u2!, currentHp: 1 } } }, { type: "endTurn" }).state;
+    const sunk = run(state, { type: "attack", attackerId: "u4", targetId: "u2" });
+    expect(sunk.events).toContainEqual({ type: "cargoLost", ownerId: "p1", unitTypeIds: ["infantry"] });
+    expect(Object.keys(sunk.state.units)).toEqual(["u3", "u4"]);
+  });
+
+  it("lets units that were at sea without a ship in older games still reach land, weak and unable to fight", () => {
+    const state = row("..~~.", { units: [["p1", "infantry", 2], ["p2", "infantry", 4]] });
     expect(effectiveDefense(state, rules, state.units.u1!).total).toBe(3);
+    expect(planMove(state, rules, "u1", at(3))).toMatchObject({ ok: true, cost: 2 });
+    const landed = run(state, { type: "moveUnit", unitId: "u1", to: at(1) }).state;
+    expect(planMove(round(landed), rules, "u1", at(2))).toMatchObject({ reason: "needs-ship" });
+  });
+
+  it("is mastered by the computer: aboard, across and against the enemy city", () => {
+    const cities = [["p1", 0, harbor], ["p2", 7]] as const;
+    let state = row("C.~~~~.C", { cities, units: [["p1", "swordsmen", 1], ["p1", "swordsmen", 1], ["p1", "galley", 2], ["p1", "warriors", 0]], known: ["sailing"] });
+    state = { ...state, map: loadMap({ id: "m", name: "M", width: 8, height: 3, rows: ["C.~~~~.C", "~~~~~~~.", "~~~~~~~~"], rivers: [] }, rules.terrain), players: state.players.map((p) => ({ ...p, controller: p.id === "p1" ? ("ai" as const) : ("human" as const) })) };
+    let ferried = false;
+    for (let i = 0; i < 400 && state.cities.c2!.ownerId === "p2" && state.winnerId === null; i++) {
+      state = run(state, state.currentPlayerId === "p1" ? nextAiAction(state, rules) : { type: "endTurn" }).state;
+      ferried ||= Object.values(state.units).some((u) => u.aboard !== undefined);
+    }
+    expect(ferried).toBe(true);
+    expect(state.cities.c2!.ownerId).toBe("p1");
   });
 });
 

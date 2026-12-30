@@ -100,6 +100,8 @@ export function describeEvent(event: GameEvent, before: GameState, rules: GameRu
       return `${playerName(before, event.playerId)} enters a new age: ${ageName(rules, event.epoch)}.`;
     case "unitUpgraded":
       return `${getUnitType(rules.units, event.fromTypeId).name} became ${getUnitType(rules.units, event.toTypeId).name} for ${event.gold} gold.`;
+    case "cargoLost":
+      return `${event.unitTypeIds.map((id) => getUnitType(rules.units, id).name).join(", ")} of ${playerName(before, event.ownerId)} went down with their ship.`;
     case "capitalMoved":
       return `${playerName(before, event.playerId)} governs from ${cityName(before, event.cityId)} now, the new capital.`;
     case "playerDefeated":

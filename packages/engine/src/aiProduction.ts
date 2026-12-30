@@ -1,19 +1,22 @@
 import type { Action } from "./actions";
+import { hasTransport, overseasSites, waitingUnits, wantedTransports } from "./aiSea";
 import {
   enemyNear,
   isCitySite,
+  joinedByLand,
   maxBy,
   militaryAt,
   minBy,
   needsGarrison,
   needsSea,
+  onOpenSea,
   ownCities,
   SETTLE_RANGE,
   strength,
   unitStrength,
 } from "./aiCommon";
 import { availableBuildings, buildingYield, type Building } from "./buildings";
-import { cityProduction, productionKind, turnsToComplete, type City } from "./cities";
+import { cityProduction, productionCost, productionKind, turnsToComplete, type City } from "./cities";
 import { availableWonders } from "./civics";
 import { atWar } from "./diplomacy";
 import { domainOf, unitDomain } from "./domain";
@@ -23,10 +26,10 @@ import { hexDistance } from "./hex";
 import { neededPopulation } from "./population";
 import { missingResources } from "./resources";
 import { cityStability } from "./stability";
-import { canFit, type GameRules, type GameState } from "./state";
+import { canFit, usedSpace, type GameRules, type GameState } from "./state";
 import { supplyDemand, supplyPool } from "./supply";
 import { canBuildUnit } from "./technology";
-import { getUnitType, type UnitType } from "./units";
+import { getUnitType, type Unit, type UnitType } from "./units";
 import { checkUpgrade, successorOf, upgradeCost } from "./upgrade";
 
 /** What the computer opponent (and a city governor) builds and buys. Pure and deterministic, like ai.ts. */
@@ -50,6 +53,8 @@ const WALLS_RANGE = 7;
 const SPECIAL_SHARE = 0.25;
 /** Benefit the AI sees in a first airfield or harbor, in the unit of buildingValue. */
 const BASE_VALUE = 5;
+/** Units per city that may wait for a ship before the city turns to other things. */
+const LANDLOCKED_UNITS = 2;
 /** Gold kept back for emergencies. */
 export const GOLD_RESERVE = 10;
 /** The AI refits units when it gains at least this much fighting value per 10 gold. */
@@ -80,6 +85,9 @@ function isOpenToChange(state: GameState, rules: GameRules, city: City, truth: G
   const undefended = militaryAt(state, rules, city.hex, city.ownerId).length === 0 && enemyNear(state, city.hex, city.ownerId);
   if (productionKind(rules, city.producing) !== "unit") return undefended;
   if (missingResources(truth, rules, city.ownerId, city.producing).length > 0) return true;
+  // Strong cities pile up more than a cheap unit costs: that is no work begun, and it carries over.
+  // Right after a purchase the points match the cost exactly; that unit has to come first.
+  if (city.progress > productionCost(rules, city.producing)) return true;
   // After a purchase exactly one turn of production is left over.
   return city.progress <= cityProduction(state, rules, city).total;
 }
@@ -117,6 +125,9 @@ export function chooseProduction(
   /** Whether a unit of the type exists or is on its way in another city. */
   const provided = (type: UnitType) => elsewhere.has(type.id) || ownUnits.some((u) => u.typeId === type.id);
 
+  const crossing = safe ? crossingTools(state, rules, city, buildable, ownUnits, others) : null;
+  if (crossing) return crossing;
+
   const settlers = buildable.find((t) => t.foundsCity && city.population >= neededPopulation(rules, t.id));
   if (safe && settlers && !provided(settlers) && others.length + 1 < cityGoal(state) && hasCitySite(state, rules, city)) return settlers;
 
@@ -140,7 +151,10 @@ export function chooseProduction(
   const building = others.filter((c) => c.producing !== null && productionKind(rules, c.producing) === "building").length;
   // More units than supply can feed would only weaken all of them, so everything else comes first then.
   const overfed = supplyDemand(state, rules, me) > supplyPool(state, rules, me) * SUPPLY_LIMIT;
-  if (safe && overfed) {
+  // The same goes for an army that cannot get at anybody, and where a new unit would not even fit into the city.
+  const landlocked = waitingUnits(state, rules, me) > LANDLOCKED_UNITS * (others.length + 1);
+  const full = usedSpace(state, rules, city.hex) + fastest.spaceCost > rules.units.hexCapacity;
+  if (safe && (overfed || landlocked || full)) {
     const useful = maxBy(availableBuildings(state, rules, city), (b) => buildingValue(state, rules, city, b));
     if (useful && buildingValue(state, rules, city, useful) > 0) return useful;
     const wonder = minBy(availableWonders(state, rules, me).filter((w) => !elsewhere.has(w.id)), (w) => w.cost);
@@ -171,6 +185,22 @@ export function chooseProduction(
   return maxBy(inTime, (t) => militaryValue(state, rules, me, t)) ?? fastest;
 }
 
+/** Harbor and ships for a player who has to cross the sea: first a harbor, then enough ships for those waiting. */
+function crossingTools(state: GameState, rules: GameRules, city: City, buildable: readonly UnitType[], ownUnits: readonly Unit[], others: readonly City[]): UnitType | Building | null {
+  const me = city.ownerId;
+  if (!onOpenSea(state, rules, city.hex) || !(needsSea(state, rules, me) || overseasSites(state, rules, city.hex, me))) return null;
+  const ships = rules.units.unitTypes.filter((t) => t.transportCapacity);
+  const isShip = (id: string | null) => ships.some((t) => t.id === id);
+  const ship = minBy(buildable.filter((t) => t.transportCapacity), (t) => t.productionCost);
+  if (ship) {
+    const count = ownUnits.filter((u) => isShip(u.typeId)).length + others.filter((c) => isShip(c.producing)).length;
+    return count < wantedTransports(state, rules, me) ? ship : null;
+  }
+  const bases = new Set(ships.map((t) => t.needsBuilding));
+  const provided = others.some((c) => onOpenSea(state, rules, c.hex) && (c.buildings.some((b) => bases.has(b)) || bases.has(c.producing ?? "")));
+  return provided ? null : (availableBuildings(state, rules, city).find((b) => bases.has(b.id)) ?? null);
+}
+
 /** Rough benefit per turn of a building for its cost, in a city that will still grow a little. */
 function buildingValue(state: GameState, rules: GameRules, city: City, building: Building): number {
   const size = Math.min(rules.cities.maxPopulation, city.population + 1);
@@ -196,6 +226,7 @@ function buildingValue(state: GameState, rules: GameRules, city: City, building:
 /** One base for ships or aircraft the player can already build is worth having. */
 function baseValue(state: GameState, rules: GameRules, city: City, building: Building): number {
   const users = rules.units.unitTypes.filter((t) => t.needsBuilding === building.id && canBuildUnit(state, rules, city.ownerId, t.id));
+  if (users.some((t) => domainOf(t) === "sea") && !onOpenSea(state, rules, city.hex)) return 0;
   if (users.length === 0 || ownCities(state, city.ownerId).some((c) => c.buildings.includes(building.id))) return 0;
   return users.some((t) => domainOf(t) === "air") || needsSea(state, rules, city.ownerId) ? BASE_VALUE : 0;
 }
@@ -234,8 +265,12 @@ function cityGoal(state: GameState): number {
   return Math.max(MIN_CITY_GOAL, Math.floor(state.map.tiles.length / (TILES_PER_CITY * state.players.length)));
 }
 
+/** Room for another city nearby, on this side of the water or within reach of a ship. */
 function hasCitySite(state: GameState, rules: GameRules, city: City): boolean {
-  return state.map.tiles.some((t) => hexDistance(t.hex, city.hex) <= SETTLE_RANGE && isCitySite(state, rules, t.hex, city.ownerId));
+  const ships = hasTransport(state, rules, city.ownerId);
+  return state.map.tiles.some(
+    (t) => hexDistance(t.hex, city.hex) <= SETTLE_RANGE && isCitySite(state, rules, t.hex, city.ownerId) && (ships || joinedByLand(state, rules, city.hex, t.hex)),
+  );
 }
 
 /**

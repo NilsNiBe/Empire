@@ -36,7 +36,6 @@ aircraft|Flugzeuge
 air|Flugzeuge
 at sea|auf See
 sea|Meer
-land units can cross the sea|Landeinheiten können übers Meer
 base for ships|Basis für Schiffe
 base for aircraft|Basis für Flugzeuge
 only at sea and in own harbors|nur auf See und in eigenen Häfen
@@ -51,10 +50,8 @@ Land units cannot fight while they are at sea.|Landeinheiten können auf See nic
 The target is at sea: only ships, artillery and aircraft reach it.|Das Ziel ist auf See: Nur Schiffe, Artillerie und Flugzeuge erreichen es.
 The target is on land: only ships with long-range guns reach it.|Das Ziel ist an Land: Nur Schiffe mit weittragenden Geschützen erreichen es.
 Ships and aircraft do not travel by rail.|Schiffe und Flugzeuge fahren nicht mit der Bahn.
-(ships; land units need Sailing and {0} per hex)|(Schiffe; Landeinheiten brauchen Segelschifffahrt und {0} je Feld)
 2. {0} intercepts|2. {0} fängt ab
 Sea and air|See und Luft
-With Sailing land units can cross water, slowly and almost defenseless. Harbors in cities on the coast build ships; artillery and aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters near the target can hit them. Ships and aircraft cannot take cities.|Mit Segelschifffahrt können Landeinheiten Wasser überqueren, langsam und fast wehrlos. Häfen in Küstenstädten bauen Schiffe; auch Artillerie und Flugzeuge erreichen Schiffe. Flugzeuge starten von Flugplätzen, greifen an, ohne sich zu bewegen, und fliegen über alles hinweg; nur feindliche Jagdflugzeuge nahe dem Ziel können sie treffen. Schiffe und Flugzeuge können keine Städte einnehmen.
 Granary|Kornspeicher
 Library|Bibliothek
 Barracks|Kaserne
@@ -993,4 +990,22 @@ does not grow|wächst nicht
 no food to spare|keine Nahrung übrig
 allows {0}|erlaubt {0}
 · no special effects|· keine besonderen Wirkungen
+(for ships; land units need one to cross)|(für Schiffe; Landeinheiten brauchen eines zum Übersetzen)
+Land units cross water aboard ships, which come with Sailing. Move a unit from the shore onto the ship's hex, or let it board in a harbor (E); going aboard costs {0} movement points. Then move the ship: its passengers travel along, safe until the ship is sunk. Beside the coast, select the passengers and move them ashore. In your harbors they leave the ship by themselves. Larger ships carry more.|Landeinheiten überqueren Wasser an Bord von Schiffen, die es mit der Segelschifffahrt gibt. Bewege eine Einheit vom Ufer auf das Feld des Schiffs oder lass sie im Hafen einsteigen (E); das kostet {0} Bewegungspunkte. Bewege dann das Schiff: Die Passagiere fahren mit und sind sicher, bis das Schiff versenkt wird. Wähle sie neben der Küste aus und bewege sie an Land. In deinen Häfen steigen sie von selbst aus. Größere Schiffe tragen mehr.
+Harbors in cities on the coast build ships; artillery and aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters near the target can hit them. Ships and aircraft cannot take cities.|Häfen in Küstenstädten bauen Schiffe; auch Artillerie und Flugzeuge erreichen Schiffe. Flugzeuge starten von Flugplätzen, greifen an, ohne sich zu bewegen, und fliegen über alles hinweg; nur feindliche Jagdflugzeuge nahe dem Ziel können sie treffen. Schiffe und Flugzeuge können keine Städte einnehmen.
+Go aboard a ship in the harbor, or leave it|Im Hafen auf ein Schiff steigen oder es verlassen
+Go aboard the ship|An Bord gehen
+Leave the ship|Von Bord gehen
+Take aboard: {0}|An Bord nehmen: {0}
+Aboard|An Bord
+Cargo|Ladung
+{0#} of {1#} space|{0} von {1} Platz
+carries land units ({0#} space)|trägt Landeinheiten ({0} Platz)
+Land units need a ship with room to cross water.|Landeinheiten brauchen ein Schiff mit freiem Platz, um Wasser zu überqueren.
+No room aboard: needs {0#}, {1#} free.|Kein Platz an Bord: braucht {0}, {1} frei.
+Only land units travel aboard ships.|Nur Landeinheiten reisen auf Schiffen.
+This unit is aboard already.|Diese Einheit ist schon an Bord.
+This unit is not aboard a ship in a harbor.|Diese Einheit ist nicht an Bord eines Schiffs im Hafen.
+The target is aboard a ship: attack the ship.|Das Ziel ist an Bord eines Schiffs: Greife das Schiff an.
+{0} of {1} went down with their ship.|{0} von {1} ist mit dem Schiff untergegangen.
 `);

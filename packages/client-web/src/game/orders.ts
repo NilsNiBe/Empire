@@ -6,6 +6,7 @@ import {
   hexDistance,
   hexesInRange,
   hexNeighbors,
+  isCargo,
   previewAttack,
   previewBombard,
   unitsAt,
@@ -32,7 +33,8 @@ export function attackTargetFor(
   pointedUnitId: string | null,
 ): Unit | null {
   const pointed = pointedUnitId ? state.units[pointedUnitId] : undefined;
-  if (pointed && pointed.ownerId !== attacker.ownerId) return pointed;
+  // Passengers cannot be hit, their ship can.
+  if (pointed && pointed.ownerId !== attacker.ownerId) return isCargo(state, rules, pointed) ? (state.units[pointed.aboard!] ?? null) : pointed;
   return autoTarget(state, rules, attacker.id, hex);
 }
 

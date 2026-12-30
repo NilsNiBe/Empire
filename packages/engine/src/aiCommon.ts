@@ -36,6 +36,14 @@ export function joinedByLand(state: GameState, rules: GameRules, a: Hex, b: Hex)
   return distanceField(state, rules, a, "land").has(hexKey(b));
 }
 
+/** Waters with fewer hexes than this lead nowhere. */
+const OPEN_SEA = 15;
+
+/** Whether ships based at `h` get anywhere: beside it lies more than a pond. */
+export function onOpenSea(state: GameState, rules: GameRules, h: Hex): boolean {
+  return distanceField(state, rules, h, "sea").size >= OPEN_SEA;
+}
+
 /** Whether the player has to cross the sea: no enemy city known, or none to be reached by land. */
 export function needsSea(state: GameState, rules: GameRules, playerId: string): boolean {
   if (!state.map.tiles.some((t) => t.terrainId === "sea")) return false;
@@ -46,9 +54,18 @@ export function needsSea(state: GameState, rules: GameRules, playerId: string): 
 
 /** Units of players at war with `playerId` within `distance` of `h`, those seen lately included. */
 export function enemyWithin(state: GameState, h: Hex, playerId: string, distance: number): boolean {
-  return [...Object.values(state.units), ...rememberedUnits(state, playerId)].some(
-    (u) => atWar(state, u.ownerId, playerId) && hexDistance(u.hex, h) <= distance,
-  );
+  return knownEnemies(state, playerId).some((u) => hexDistance(u.hex, h) <= distance);
+}
+
+const enemyCache = new WeakMap<GameState, Map<string, readonly Unit[]>>();
+
+/** Collected once per state: every unit asks how close they are. */
+function knownEnemies(state: GameState, playerId: string): readonly Unit[] {
+  let known = enemyCache.get(state);
+  if (!known) enemyCache.set(state, (known = new Map()));
+  let enemies = known.get(playerId);
+  if (!enemies) known.set(playerId, (enemies = [...Object.values(state.units), ...rememberedUnits(state, playerId)].filter((u) => atWar(state, u.ownerId, playerId))));
+  return enemies;
 }
 
 export function enemyNear(state: GameState, h: Hex, playerId: string): boolean {

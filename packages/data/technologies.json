@@ -9,7 +9,7 @@
     { "id": "bronze_working", "name": "Bronze Working", "epoch": 2, "cost": 18, "requires": ["pottery"], "unlocks": ["spearmen"] },
     { "id": "writing", "name": "Writing", "epoch": 2, "cost": 20, "requires": ["pottery"], "unlocks": [] },
     { "id": "horsemanship", "name": "Horsemanship", "epoch": 2, "cost": 24, "requires": ["agriculture"], "unlocks": ["horsemen"] },
-    { "id": "sailing", "name": "Sailing", "epoch": 2, "cost": 24, "requires": ["pottery"], "unlocks": ["galley"], "effects": [{ "kind": "embark", "amount": 1 }] },
+    { "id": "sailing", "name": "Sailing", "epoch": 2, "cost": 24, "requires": ["pottery"], "unlocks": ["galley"] },
     { "id": "iron_working", "name": "Iron Working", "epoch": 2, "cost": 30, "requires": ["bronze_working"], "unlocks": ["swordsmen"] },
     { "id": "currency", "name": "Currency", "epoch": 2, "cost": 28, "requires": ["bronze_working"], "unlocks": [] },
     { "id": "mathematics", "name": "Mathematics", "epoch": 2, "cost": 32, "requires": ["writing", "masonry"], "unlocks": ["catapult"] },

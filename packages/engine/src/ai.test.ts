@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import testMap from "@empire/data/maps/test-map.json";
 import testScenario from "@empire/data/scenarios/test-scenario.json";
 import { applyAction, type GameEvent } from "./actions";
-import { newCity } from "./cities";
+import { addCity, newCity } from "./cities";
 import { nextAiAction } from "./ai";
 import { offsetToHex, type Hex } from "./hex";
 import { loadMap, type MapDefinition } from "./map";
 import { loadScenario, type ScenarioDefinition } from "./scenario";
-import { createGameState, placeUnit, unitsAt, usedSpace, type GameState } from "./state";
+import { createGameState, placeUnit, setController, unitsAt, usedSpace, type GameState } from "./state";
 import { getUnitType } from "./units";
 import { testRules } from "./testing";
 
@@ -91,6 +91,20 @@ describe("AI opponent", () => {
       hex: at(2, 0),
     });
     expect(nextAiAction(strong, rules)).not.toMatchObject({ type: "attack" });
+  });
+
+  it("leads settlers around land they can never enter", () => {
+    // The straight way east is blocked by mountains, which cost more than settlers can ever pay.
+    const map = loadMap({ id: "m", name: "M", width: 9, height: 3, rows: ["C.m......", "..m......", "........."], rivers: [] }, rules.terrain);
+    let state = createGameState(map, [{ id: "p1", name: "Red" }, { id: "p2", name: "Blue" }]);
+    state = addCity(state, rules, newCity({ id: "c1", name: "A", ownerId: "p1", hex: at(0, 0), capital: true, population: 3 }));
+    state = setController(placeUnit(state, rules, { ownerId: "p1", typeId: "settlers", hex: at(1, 0) }), "p1", "ai");
+    for (let i = 0; i < 60 && Object.keys(state.cities).length < 2; i++) {
+      const result = applyAction(state, rules, state.currentPlayerId === "p1" ? nextAiAction(state, rules) : { type: "endTurn" });
+      if (!result.ok) throw new Error(result.rejection.reason);
+      state = result.state;
+    }
+    expect(Object.keys(state.cities)).toHaveLength(2);
   });
 
   it("plays whole games against itself without breaking any rule", () => {

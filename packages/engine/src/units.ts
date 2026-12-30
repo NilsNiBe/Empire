@@ -37,6 +37,8 @@ export type UnitType = {
   readonly domain?: string;
   /** Building a city needs to produce the unit and to be its base. */
   readonly needsBuilding?: string;
+  /** Ships: space points of land units they can carry (transport.ts). */
+  readonly transportCapacity?: number;
   /** Fighters: strike at enemy aircraft that attack within their range. */
   readonly intercepts?: boolean;
   /** Citizens the city gives up when the unit is finished (settlers); the last citizen always stays. */
@@ -72,6 +74,8 @@ export type Unit = {
   readonly holding: boolean;
   /** Standing order to hold: the unit takes up its position again every turn until it is moved or released. */
   readonly guard?: boolean;
+  /** Id of the ship that carries this land unit (transport.ts). */
+  readonly aboard?: string;
   /** Supply status for this round (supply.ts), updated at the end of every round. */
   readonly supply: SupplyStatus;
 };

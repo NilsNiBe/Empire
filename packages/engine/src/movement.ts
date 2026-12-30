@@ -1,9 +1,10 @@
 import { hexEquals, hexKey, hexNeighbors, parseHexKey, type Hex, type HexKey } from "./hex";
 import { atWar } from "./diplomacy";
 import { getTile, hasRiverBetween } from "./map";
-import { checkBase, moveMode, type BaseRejection, type MoveMode } from "./domain";
+import { checkBase, isWater, moveMode, unitDomain, type BaseRejection, type MoveMode } from "./domain";
 import { UNKNOWN_TERRAIN_ID } from "./knowledge";
-import { canFit, unitsAt, usedSpace, type GameRules, type GameState } from "./state";
+import { canFit, unitsAt, usedSpace, type FitResult, type GameRules, type GameState } from "./state";
+import { cargoOf, checkRoomAboard, freeCargoSpace, transportsAt, type NoRoomAboard } from "./transport";
 import { getUnitType, type Unit } from "./units";
 
 /**
@@ -13,7 +14,8 @@ import { getUnitType, type Unit } from "./units";
  * - Friendly hexes may be passed through even when full; enemy hexes block.
  * - The destination must have room for the unit (canFit).
  * - Adjacent enemies have no effect (no zones of control).
- * - Water, ships and aircraft: see domain.ts.
+ * - Water, ships and aircraft: see domain.ts. Land units may board an own ship
+ *   beside the shore, which ends their march (transport.ts).
  */
 
 export type MovePlan =
@@ -22,6 +24,7 @@ export type MovePlan =
   | { readonly ok: false; readonly reason: "too-far"; readonly cost: number; readonly movesLeft: number }
   | { readonly ok: false; readonly reason: "enemy-occupied"; readonly occupantOwnerId: string }
   | { readonly ok: false; readonly reason: "no-space"; readonly needed: number; readonly free: number }
+  | NoRoomAboard
   | BaseRejection;
 
 /** Cost to step from `from` into the adjacent hex `to`, or null if that is impossible. */
@@ -85,6 +88,17 @@ function findPaths(state: GameState, rules: GameRules, unit: Unit, budget: numbe
   // Ships sail around every city that is not one of their harbors.
   if (mode === "sea") for (const c of Object.values(state.cities)) if (checkBase(state, rules, unit, c.hex)) enemies.add(hexKey(c.hex));
 
+  const start = hexKey(unit.hex);
+  /** Water hexes where the unit could go aboard; the way ends there. */
+  const ships = new Set(
+    mode === "land"
+      ? Object.values(state.units)
+          .filter((u) => u.ownerId === unit.ownerId && u.id !== unit.aboard && unitDomain(rules, u) === "sea")
+          .filter((u) => isWater(state, rules, u.hex) && !checkRoomAboard(state, rules, unit, u.hex))
+          .map((u) => hexKey(u.hex))
+      : [],
+  );
+
   while (frontier.length > 0) {
     // Small maps: a linear scan is fast enough and keeps the order deterministic.
     let bestIndex = 0;
@@ -96,7 +110,9 @@ function findPaths(state: GameState, rules: GameRules, unit: Unit, budget: numbe
     done.add(key);
     const currentCost = nodes.get(key)!.cost;
 
-    for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key, mode)) {
+    if (ships.has(key) && key !== start) continue;
+    const boarding = ships.size === 0 ? [] : hexNeighbors(parseHexKey(key)).map(hexKey).filter((k) => ships.has(k)).map((k) => ({ key: k, cost: rules.terrain.embarkedMoveCost }));
+    for (const { key: nextKey, cost: step } of [...stepsFrom(state, rules, key, mode), ...boarding]) {
       if (enemies.has(nextKey)) continue;
       const cost = currentCost + step;
       if (cost > budget) continue;
@@ -134,13 +150,52 @@ export function planMove(state: GameState, rules: GameRules, unitId: string, to:
   const base = checkBase(state, rules, unit, to);
   if (base) return base;
 
-  const fit = canFit(state, rules, unit.typeId, unit.ownerId, to);
+  const fit = checkPlace(state, rules, unit, to);
   if (!fit.ok) {
     // off-map was handled above, so only enemy-occupied and no-space remain.
     return fit.reason === "off-map" ? { ok: false, reason: "off-map" } : fit;
   }
+  const ship = needsShip(state, rules, unit, to) ? checkRoomAboard(state, rules, unit, to) : null;
+  if (ship) return ship;
 
   return pathWithinMoves(state, rules, unit, to);
+}
+
+/** Whether a land unit could only stay on `to` aboard a ship. */
+export function needsShip(state: GameState, rules: GameRules, unit: Unit, to: Hex): boolean {
+  return moveMode(state, rules, unit) === "land" && isWater(state, rules, to);
+}
+
+/** Space a unit needs on its destination: ships bring their passengers. */
+function spaceWithCargo(state: GameState, rules: GameRules, unit: Unit): number {
+  return [unit, ...cargoOf(state, unit)].reduce((sum, u) => sum + getUnitType(rules.units, u.typeId).spaceCost, 0);
+}
+
+/** Like canFit, for a unit with everybody aboard. */
+export function checkPlace(state: GameState, rules: GameRules, unit: Unit, to: Hex): FitResult {
+  const fit = canFit(state, rules, unit.typeId, unit.ownerId, to);
+  if (!fit.ok) return fit;
+  const needed = spaceWithCargo(state, rules, unit);
+  const free = rules.units.hexCapacity - usedSpace(state, rules, to);
+  return needed > free ? { ok: false, reason: "no-space", needed, free } : fit;
+}
+
+/** The units of a group that have to move themselves; passengers of ships in the group travel along. */
+function withoutPassengers(units: readonly Unit[]): Unit[] {
+  const ids = new Set(units.map((u) => u.id));
+  return units.filter((u) => !u.aboard || !ids.has(u.aboard));
+}
+
+/** Whether the ships on `to` can take all these land units aboard, the largest first. */
+function fitsAboard(state: GameState, rules: GameRules, units: readonly Unit[], to: Hex): boolean {
+  const ships = transportsAt(state, rules, units[0]!.ownerId, to);
+  const free = ships.map((s) => freeCargoSpace(state, rules, s));
+  for (const space of units.map((u) => getUnitType(rules.units, u.typeId).spaceCost).sort((a, b) => b - a)) {
+    const i = free.indexOf(Math.max(...free));
+    if (i < 0 || free[i]! < space) return false;
+    free[i]! -= space;
+  }
+  return true;
 }
 
 /** Cheapest path for `unit` to `to` within its movement points (no destination space check). */
@@ -190,18 +245,20 @@ export function planGroupMove(state: GameState, rules: GameRules, unitIds: reado
   const enemy = unitsAt(state, to).find((u) => u.ownerId !== ownerId);
   if (enemy) return { ok: false, reason: "enemy-occupied", occupantOwnerId: enemy.ownerId };
 
-  const movers = units.filter((u) => !hexEquals(u.hex, to));
+  const movers = withoutPassengers(units).filter((u) => !hexEquals(u.hex, to));
   if (movers.length === 0) return { ok: false, reason: "same-hex" };
 
   // Group members already on the destination keep their place and are part of usedSpace.
-  const needed = movers.reduce((sum, u) => sum + getUnitType(rules.units, u.typeId).spaceCost, 0);
+  const needed = movers.reduce((sum, u) => sum + spaceWithCargo(state, rules, u), 0);
   const free = rules.units.hexCapacity - usedSpace(state, rules, to);
   if (needed > free) return { ok: false, reason: "group-no-space", needed, free };
+  const boarding = movers.filter((u) => needsShip(state, rules, u, to));
 
   const moves: UnitMove[] = [];
   const blocked: BlockedUnit[] = [];
   for (const unit of movers) {
-    const plan = checkBase(state, rules, unit, to) ?? pathWithinMoves(state, rules, unit, to);
+    const aboard = !boarding.includes(unit) ? null : (checkRoomAboard(state, rules, unit, to) ?? (fitsAboard(state, rules, boarding, to) ? null : shipFull(state, rules, unit, to)));
+    const plan = checkBase(state, rules, unit, to) ?? aboard ?? pathWithinMoves(state, rules, unit, to);
     if (plan.ok) moves.push({ unitId: unit.id, path: plan.path, cost: plan.cost });
     else blocked.push({ unitId: unit.id, problem: plan });
   }
@@ -209,9 +266,15 @@ export function planGroupMove(state: GameState, rules: GameRules, unitIds: reado
   return { ok: true, moves };
 }
 
+/** The ships have room for this unit, but not for the whole group. */
+function shipFull(state: GameState, rules: GameRules, unit: Unit, to: Hex): UnitMoveProblem {
+  const free = Math.max(0, ...transportsAt(state, rules, unit.ownerId, to).map((s) => freeCargoSpace(state, rules, s)));
+  return { ok: false, reason: "ship-full", needed: getUnitType(rules.units, unit.typeId).spaceCost, free };
+}
+
 /** Hexes the whole group can move to this turn (for a single unit this equals moveTargets). */
 export function groupMoveTargets(state: GameState, rules: GameRules, unitIds: readonly string[]): Hex[] {
-  const units = unitIds.map((id) => state.units[id]).filter((u): u is Unit => u !== undefined);
+  const units = withoutPassengers(unitIds.map((id) => state.units[id]).filter((u): u is Unit => u !== undefined));
   if (units.length === 0) return [];
   // Hexes every unit can reach (its own hex counts with cost 0).
   const reachable = units.map((unit) => new Set<HexKey>(findPaths(state, rules, unit, unit.movesLeft).keys()));
@@ -219,14 +282,26 @@ export function groupMoveTargets(state: GameState, rules: GameRules, unitIds: re
   return common.map(parseHexKey).filter((h) => planGroupMove(state, rules, unitIds, h).ok);
 }
 
-/** All hexes the unit can end its move on this turn, with their cost. */
-export function moveTargets(state: GameState, rules: GameRules, unitId: string): { hex: Hex; cost: number }[] {
+type MoveTarget = { readonly hex: Hex; readonly cost: number };
+
+const targetCache = new WeakMap<GameState, { readonly rules: GameRules; readonly byUnit: Map<string, readonly MoveTarget[]> }>();
+
+/** All hexes the unit can end its move on this turn, with their cost; remembered per state, as planning asks repeatedly. */
+export function moveTargets(state: GameState, rules: GameRules, unitId: string): readonly MoveTarget[] {
+  let cache = targetCache.get(state);
+  if (!cache || cache.rules !== rules) targetCache.set(state, (cache = { rules, byUnit: new Map() }));
+  let targets = cache.byUnit.get(unitId);
+  if (!targets) cache.byUnit.set(unitId, (targets = findTargets(state, rules, unitId)));
+  return targets;
+}
+
+function findTargets(state: GameState, rules: GameRules, unitId: string): MoveTarget[] {
   const unit = state.units[unitId];
   if (!unit) return [];
   const result: { hex: Hex; cost: number }[] = [];
   for (const [key, node] of findPaths(state, rules, unit, unit.movesLeft)) {
     const h = parseHexKey(key);
-    if (node.cost > 0 && !checkBase(state, rules, unit, h) && canFit(state, rules, unit.typeId, unit.ownerId, h).ok && !isPeaceCity(state, unit.ownerId, h)) {
+    if (node.cost > 0 && !checkBase(state, rules, unit, h) && checkPlace(state, rules, unit, h).ok && !isPeaceCity(state, unit.ownerId, h)) {
       result.push({ hex: h, cost: node.cost });
     }
   }

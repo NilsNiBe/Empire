@@ -10,7 +10,7 @@ const EFFECT_TEXT: Readonly<Record<string, (amount: number) => string>> = {
   cityFood: (n) => `${signed(n)} food per city`,
   cityResearch: (n) => `${signed(n)} research per city`,
   stability: (n) => `${signed(n)} stability in every city`,
-  embark: () => "land units can cross the sea",
+
   adminStep: (n) => `${signed(n)} hexes administration range`,
   sight: (n) => `${signed(n)} sight for all units`,
   healing: (n) => `${signed(n)} HP healing per round`,

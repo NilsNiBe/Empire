@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import {
   applyAction,
   applyMods,
+  cargoOf,
   cityAt,
   ENGINE_VERSION,
   getUnitType,
@@ -753,6 +754,7 @@ export function App() {
         <MovePanel
           rules={rules}
           units={commandable}
+          travelling={[...new Set(commandable.flatMap((u) => [u, ...cargoOf(state, u)]))]}
           plan={movePlan}
           unitName={unitName}
           attackProblem={

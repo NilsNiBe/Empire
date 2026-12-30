@@ -1,4 +1,4 @@
-import { getUnitType, pointsToNextLevel, type GameRules, type GameState, type Unit, type UnitSupply } from "@empire/engine";
+import { cargoOf, freeCargoSpace, getUnitType, pointsToNextLevel, type GameRules, type GameState, type Unit, type UnitSupply } from "@empire/engine";
 
 type Props = {
   state: GameState;
@@ -12,6 +12,8 @@ type Props = {
 export function UnitInfo({ state, rules, unit, playerColor, next }: Props) {
   const type = getUnitType(rules.units, unit.typeId);
   const missingXp = pointsToNextLevel(rules, unit);
+  const ship = unit.aboard ? state.units[unit.aboard] : undefined;
+  const cargo = type.transportCapacity ? cargoOf(state, unit) : [];
   const owner = state.players.find((p) => p.id === unit.ownerId)?.name ?? unit.ownerId;
 
   return (
@@ -26,6 +28,21 @@ export function UnitInfo({ state, rules, unit, playerColor, next }: Props) {
         <dd>
           {unit.currentHp} / {type.maxHp}
         </dd>
+        {ship && (
+          <>
+            <dt>Aboard</dt>
+            <dd>{getUnitType(rules.units, ship.typeId).name}</dd>
+          </>
+        )}
+        {type.transportCapacity !== undefined && (
+          <>
+            <dt>Cargo</dt>
+            <dd>
+              {type.transportCapacity - freeCargoSpace(state, rules, unit)} of {type.transportCapacity} space
+              {cargo.length > 0 && <span className="muted"> ({cargo.map((u) => getUnitType(rules.units, u.typeId).name).join(", ")})</span>}
+            </dd>
+          </>
+        )}
         {(unit.holding || unit.guard) && (
           <>
             <dt>Order</dt>

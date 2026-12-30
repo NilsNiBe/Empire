@@ -19,6 +19,7 @@ const CONTROLS: readonly (readonly [string, string])[] = [
   ["B", "Settlers: found a city"],
   ["F / D / R", "Pioneers: fortify / build a supply depot / repair track"],
   ["U", "Upgrade an outdated unit in one of your cities"],
+  ["E", "Go aboard a ship in the harbor, or leave it"],
   ["X", "Fighting unit on a railway: destroy the track"],
   ["S", "Artillery: shell the fortification under the pointer"],
   ["?", "Show or hide this help"],
@@ -83,8 +84,13 @@ export function HelpOverlay({ rules, onClose }: Props) {
         </p>
         <h3>Sea and air</h3>
         <p>
-          With Sailing land units can cross water, slowly and almost defenseless. Harbors in cities on the coast build ships; artillery and
-          aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters
+          Land units cross water aboard ships, which come with Sailing. Move a unit from the shore onto the ship's hex, or let it board
+          in a harbor (E); going aboard costs {rules.terrain.embarkedMoveCost} movement points. Then move the ship: its passengers travel
+          along, safe until the ship is sunk. Beside the coast, select the passengers and move them ashore. In your harbors they
+          leave the ship by themselves. Larger ships carry more.
+        </p>
+        <p>
+          Harbors in cities on the coast build ships; artillery and aircraft reach ships as well. Aircraft start from airfields, strike without moving and fly over everything; only enemy fighters
           near the target can hit them. Ships and aircraft cannot take cities.
         </p>
         <h3>Railways</h3>

@@ -4,6 +4,7 @@ import { treasury } from "./economy";
 import { missingResources } from "./resources";
 import { canFit, type GameRules, type GameState } from "./state";
 import { knowsTech, requiredTech } from "./technology";
+import { ashore } from "./transport";
 import { getUnitType, type Unit, type UnitType } from "./units";
 
 /**
@@ -68,7 +69,8 @@ export function upgradeUnit(state: GameState, rules: GameRules, unitId: string):
   const from = getUnitType(rules.units, unit.typeId);
   const to = successorOf(state, rules, unit.ownerId, unit.typeId)!;
   const gold = upgradeCost(rules, from, to);
-  const refitted: Unit = { ...unit, typeId: to.id, currentHp: Math.max(1, Math.round((unit.currentHp / from.maxHp) * to.maxHp)), movesLeft: 0 };
+  // The new unit may be too large for the ship it was waiting on.
+  const refitted: Unit = { ...ashore(unit), typeId: to.id, currentHp: Math.max(1, Math.round((unit.currentHp / from.maxHp) * to.maxHp)), movesLeft: 0 };
   return {
     state: {
       ...state,

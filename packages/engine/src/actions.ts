@@ -49,7 +49,7 @@ import {
   type HoldRejection,
   type ShellRejection,
 } from "./fortification";
-import { isPeaceCity, planGroupMove, planMove, stepCost, type GroupMovePlan, type MovePlan, type UnitMove } from "./movement";
+import { checkPlace, isPeaceCity, needsShip, planGroupMove, planMove, stepCost, type GroupMovePlan, type MovePlan, type UnitMove } from "./movement";
 import { buy, checkBuy, checkProvinceSeat, collectIncome, setProvinceSeat, type EconomyRejection, type GoldChangedEvent } from "./economy";
 import { checkRailMove, railMove, type RailRejection } from "./rail";
 import { checkRepairRail, checkSabotage, repairRail, sabotage, type RailWorkEvent, type RailWorkRejection } from "./sabotage";
@@ -73,7 +73,7 @@ import { cancelProject, runProjects, startRailProject, type ProjectEvent, type P
 import { runGrowth, type CityGrewEvent } from "./population";
 import { nextRandom } from "./rng";
 import { applySupply, buildDepot, checkBuildDepot, destroyDepot, type DepotEvent, type DepotRejection } from "./supply";
-import { canFit, unitsAt, type GameRules, type GameState } from "./state";
+import { unitsAt, type GameRules, type GameState } from "./state";
 import {
   checkSetResearch,
   checkSetResearchGoal,
@@ -85,6 +85,7 @@ import {
   type TechResearchedEvent,
 } from "./technology";
 import { getUnitType, type Unit } from "./units";
+import { ashore, board, carryAlong, checkBoard, checkLeaveShip, checkRoomAboard, leaveShip, settleCargo, takeAboard, type BoardRejection, type CargoLostEvent } from "./transport";
 import { checkUpgrade, modernizeProduction, upgradeUnit, type UnitUpgradedEvent, type UpgradeRejection } from "./upgrade";
 import { applyVictoryRules, isDefeated, type CapitalMovedEvent, type GameWonEvent, type PlayerDefeatedEvent } from "./victory";
 import { viewForPlayer } from "./vision";
@@ -109,6 +110,8 @@ export type Action =
   | { readonly type: "holdPosition"; readonly unitId: string }
   | { readonly type: "releaseHold"; readonly unitId: string }
   | { readonly type: "upgradeUnit"; readonly unitId: string }
+  | { readonly type: "boardShip"; readonly unitId: string }
+  | { readonly type: "leaveShip"; readonly unitId: string }
   | { readonly type: "shellFortification"; readonly unitId: string; readonly hex: Hex }
   | { readonly type: "setProduction"; readonly cityId: string; readonly unitTypeId: string | null }
   | { readonly type: "buyUnit"; readonly cityId: string }
@@ -138,6 +141,7 @@ export type GameEvent =
   | TechResearchedEvent
   | EpochReachedEvent
   | UnitUpgradedEvent
+  | CargoLostEvent
   | FortificationChangedEvent
   | DepotEvent
   | GoldChangedEvent
@@ -190,6 +194,7 @@ export type ActionRejection =
   | HoldRejection
   | ShellRejection
   | UpgradeRejection
+  | BoardRejection
   | DepotRejection
   | RailRejection
   | RailWorkRejection
@@ -209,10 +214,11 @@ export function applyAction(state: GameState, rules: GameRules, action: Action):
   const result = applyRules(state, rules, action);
   if (!result.ok) return result;
   const capitalsLost = result.events.flatMap((e) => (e.type === "cityCaptured" && e.capital ? [e.previousOwnerId] : []));
-  const victory = applyVictoryRules(rules, state, result.state, state.currentPlayerId, capitalsLost);
+  const cargo = settleCargo(result.state, rules);
+  const victory = applyVictoryRules(rules, state, cargo.state, state.currentPlayerId, capitalsLost);
   // After the action both the player and, when the turn changes, the next one look around.
   const learned = [...new Set([state.currentPlayerId, victory.state.currentPlayerId])].reduce((s, id) => learn(s, rules, id), victory.state);
-  return { ok: true, state: learned, events: [...result.events, ...victory.events] };
+  return { ok: true, state: learned, events: [...result.events, ...cargo.events, ...victory.events] };
 }
 
 function applyRules(state: GameState, rules: GameRules, action: Action): ActionResult {
@@ -305,6 +311,16 @@ function applyRules(state: GameState, rules: GameRules, action: Action): ActionR
       if (rejection) return reject(rejection);
       return { ok: true, state: release(state, action.unitId), events: [] };
     }
+    case "boardShip": {
+      const rejection = checkBoard(state, rules, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: board(state, rules, action.unitId), events: [] };
+    }
+    case "leaveShip": {
+      const rejection = checkLeaveShip(state, rules, action.unitId);
+      if (rejection) return reject(rejection);
+      return { ok: true, state: leaveShip(state, action.unitId), events: [] };
+    }
     case "upgradeUnit": {
       const rejection = checkUpgrade(state, rules, action.unitId);
       if (rejection) return reject(rejection);
@@ -396,12 +412,15 @@ function march(state: GameState, rules: GameRules, moves: readonly UnitMove[]): 
   for (const { unitId, path } of moves) {
     const unit = next.units[unitId]!;
     const mode = moveMode(state, rules, unit);
-    const canStop = (h: Hex) => !checkBase(state, rules, unit, h) && canFit(next, rules, unit.typeId, playerId, h, unitId).ok && !isPeaceCity(state, playerId, h);
+    const boards = (h: Hex) => needsShip(state, rules, unit, h);
+    const canStop = (h: Hex) =>
+      !checkBase(state, rules, unit, h) && checkPlace(next, rules, unit, h).ok && !isPeaceCity(state, playerId, h) && !(boards(h) && checkRoomAboard(next, rules, unit, h));
     /** Index of the last hex that can be paid for, with the movement left there. */
     let last = 0;
     const left = [unit.movesLeft];
     while (last + 1 < path.length) {
-      const rest = left[last]! - (stepCost(state, rules, path[last]!, path[last + 1]!, mode) ?? Infinity);
+      const step = boards(path[last + 1]!) ? rules.terrain.embarkedMoveCost : stepCost(state, rules, path[last]!, path[last + 1]!, mode);
+      const rest = left[last]! - (step ?? Infinity);
       if (rest < 0) break;
       left.push(rest);
       last++;
@@ -415,7 +434,11 @@ function march(state: GameState, rules: GameRules, moves: readonly UnitMove[]): 
     if (ambushed) events.push({ type: "moveInterrupted", unitId, hex, enemyHex: path[ambush]! });
     else if (last < path.length - 1) events.push({ type: "marchHalted", unitId, hex });
     next = learn(next, rules, playerId, seenOnTheWay(state, rules, unit, path.slice(0, last + 1)));
-    next = { ...next, units: { ...next.units, [unitId]: withoutGuard({ ...unit, hex, movesLeft, holding: false }) } };
+    const moved = withoutGuard({ ...ashore(unit), hex, movesLeft, holding: false });
+    // Stopped at once, a passenger stays aboard and a ship keeps its passengers.
+    if (last === 0) next = { ...next, units: { ...next.units, [unitId]: unit.aboard ? { ...moved, aboard: unit.aboard } : moved } };
+    else if (boards(hex)) next = takeAboard(next, rules, moved);
+    else next = carryAlong({ ...next, units: { ...next.units, [unitId]: moved } }, unitId, unit.hex);
     stops.set(hexKey(hex), hex);
   }
   for (const hex of stops.values()) {

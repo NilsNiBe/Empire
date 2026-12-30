@@ -130,6 +130,18 @@ export function describeRejection(rejection: ActionRejection, unitName: (unitId:
       return "The city does not lie on the sea.";
     case "on-water":
       return "Not possible on the water.";
+    case "needs-ship":
+      return "Land units need a ship with room to cross water.";
+    case "ship-full":
+      return `No room aboard: needs ${rejection.needed}, ${rejection.free} free.`;
+    case "cannot-board":
+      return "Only land units travel aboard ships.";
+    case "already-aboard":
+      return "This unit is aboard already.";
+    case "not-aboard":
+      return "This unit is not aboard a ship in a harbor.";
+    case "target-aboard":
+      return "The target is aboard a ship: attack the ship.";
     case "at-sea":
       return "Land units cannot fight while they are at sea.";
     case "target-at-sea":

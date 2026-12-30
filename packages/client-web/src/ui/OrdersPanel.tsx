@@ -13,8 +13,13 @@ import {
   hasRail,
   hexKey,
   railNetwork,
+  checkBoard,
+  checkLeaveShip,
   checkUpgrade,
+  domainOf,
   successorOf,
+  transportsAt,
+  unitsAt,
   upgradeCost,
   withoutUnit,
   type Action,
@@ -34,6 +39,7 @@ type Props = {
   onAction: (action: Action) => void;
 };
 
+/** `key` is the shortcut; orders without one get "". */
 type Order = { key: string; label: string; action: Action; problem: string | null };
 
 /** Special orders of a single selected unit: hold position, fortify, depots, railways, shelling (design doc 5.2, 9). */
@@ -50,6 +56,21 @@ export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props)
       action: { type: "holdPosition", unitId: unit.id },
       problem: problem && describeRejection(problem),
     });
+  }
+  if (unit.aboard) {
+    // At sea passengers go ashore by moving.
+    if (!checkLeaveShip(state, rules, unit.id)) {
+      orders.push({ key: "e", label: "Leave the ship", action: { type: "leaveShip", unitId: unit.id }, problem: null });
+    }
+  } else if (domainOf(type) === "land" && transportsAt(state, rules, unit.ownerId, unit.hex).length > 0) {
+    const problem = checkBoard(state, rules, unit.id);
+    orders.push({ key: "e", label: "Go aboard the ship", action: { type: "boardShip", unitId: unit.id }, problem: problem && describeRejection(problem) });
+  }
+  if (type.transportCapacity) {
+    for (const passenger of unitsAt(state, unit.hex)) {
+      if (domainOf(getUnitType(rules.units, passenger.typeId)) !== "land" || checkBoard(state, rules, passenger.id)) continue;
+      orders.push({ key: "", label: `Take aboard: ${getUnitType(rules.units, passenger.typeId).name}`, action: { type: "boardShip", unitId: passenger.id }, problem: null });
+    }
   }
   const successor = successorOf(state, rules, unit.ownerId, unit.typeId);
   if (successor) {
@@ -123,8 +144,8 @@ export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props)
     <section className="panel">
       <h2>Special orders</h2>
       <ul className="build-list">
-        {orders.map((order) => (
-          <li key={order.key}>
+        {orders.map((order, i) => (
+          <li key={`${order.key}${i}`}>
             <button
               type="button"
               className="build-option"
@@ -137,7 +158,7 @@ export function OrdersPanel({ state, rules, unit, hoveredHex, onAction }: Props)
             >
               <span>
                 {order.label}
-                {order.key === "u" && order.problem && <span className="build-note">{order.problem}</span>}
+                {(order.key === "u" || order.key === "e") && order.problem && <span className="build-note">{order.problem}</span>}
               </span>
               <span className="muted">{order.problem ? "–" : order.key.toUpperCase()}</span>
             </button>

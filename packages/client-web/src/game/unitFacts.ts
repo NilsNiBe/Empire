@@ -25,6 +25,7 @@ export function unitAbilities(type: UnitType): string[] {
   const abilities: string[] = [];
   if (type.rangedAttack) abilities.push(`fires over ${type.range} hexes`);
   if (type.domain === "sea") abilities.push("only at sea and in own harbors");
+  if (type.transportCapacity) abilities.push(`carries land units (${type.transportCapacity} space)`);
   if (type.domain === "air") abilities.push("strikes from own airfields, over any terrain");
   if (type.intercepts) abilities.push(`fights off air raids within ${type.range} hexes`);
   if (type.foundsCity) abilities.push("founds a city");

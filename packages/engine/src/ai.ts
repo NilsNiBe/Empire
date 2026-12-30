@@ -7,6 +7,7 @@ import {
   minBy,
   needsGarrison,
   needsSea,
+  onOpenSea,
   ownCities,
   SETTLE_RANGE,
   strength,
@@ -41,7 +42,9 @@ import { rememberedUnits, UNKNOWN_TERRAIN_ID } from "./knowledge";
 import { getTile } from "./map";
 import { railTargets } from "./rail";
 import { checkBuildDepot, supplyReport } from "./supply";
-import { moveTargets } from "./movement";
+import { crossingAction, ferryAction, landingAction, makeRoom } from "./aiSea";
+import { moveTargets, needsShip } from "./movement";
+import { cargoOf, isCargo } from "./transport";
 import { unitsAt, type GameRules, type GameState } from "./state";
 import { availableTechs, canBuildUnit, knowsTech, missingTechs, researchOf, type Technology } from "./technology";
 import { getUnitType, type Unit, type UnitType } from "./units";
@@ -96,7 +99,7 @@ function researchAction(state: GameState, rules: GameRules): Action | null {
   const options = availableTechs(state, rules, me);
   const usable = (type: UnitType) => isUnitForCivilization(state, me, type.uniqueTo) && (domainOf(type) !== "sea" || needsSea(state, rules, me));
   // Without the enemy in reach by land, crossing the sea comes first.
-  const embark = rules.technologies.technologies.find((t) => t.effects?.some((e) => e.kind === "embark"));
+  const embark = rules.technologies.technologies.find((t) => t.unlocks.some((id) => getUnitType(rules.units, id).transportCapacity));
   if (embark && !knowsTech(state, me, embark.id) && state.turn >= SEA_FROM_TURN && needsSea(state, rules, me)) {
     const step = minBy(options.filter((t) => missingTechs(state, rules, me, embark.id).includes(t)), (t) => t.cost);
     if (step) return { type: "setResearch", techId: step.id };
@@ -213,7 +216,8 @@ function unitAction(state: GameState, rules: GameRules, truth: GameState): Actio
   const me = state.currentPlayerId;
   const units = Object.values(state.units)
     .filter((u) => u.ownerId === me && u.movesLeft > 0)
-    .sort((a, b) => unitNumber(a) - unitNumber(b));
+    // Ships last: their passengers board and go ashore first.
+    .sort((a, b) => Number(unitDomain(rules, a) === "sea") - Number(unitDomain(rules, b) === "sea") || unitNumber(a) - unitNumber(b));
   for (const unit of units) {
     const type = getUnitType(rules.units, unit.typeId);
     const domain = unitDomain(rules, unit);
@@ -221,6 +225,8 @@ function unitAction(state: GameState, rules: GameRules, truth: GameState): Actio
       ? airAction(state, rules, unit)
       : domain === "sea"
         ? shipAction(state, rules, unit, truth)
+        : unit.aboard
+      ? isCargo(state, rules, unit) ? landingAction(state, rules, unit) : null
         : type.foundsCity
       ? settlerAction(state, rules, unit, truth)
       : type.canFortify
@@ -233,16 +239,25 @@ function unitAction(state: GameState, rules: GameRules, truth: GameState): Actio
   return null;
 }
 
+/** Value of a first place at the sea, compared with the fields around it. */
+const COAST_BONUS = 10;
+
 function settlerAction(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
   const name = suggestCityName(truth, rules);
   if (!checkFoundCity(state, rules, unit.id, name)) return { type: "foundCity", unitId: unit.id, name };
 
-  const reach = distanceField(state, rules, unit.hex, moveMode(state, rules, unit));
+  const reach = distanceField(state, rules, unit.hex, moveMode(state, rules, unit), getUnitType(rules.units, unit.typeId).movementPoints);
   const sites = state.map.tiles
     .map((t) => t.hex)
     .filter((h) => hexDistance(h, unit.hex) <= SETTLE_RANGE && reach.has(hexKey(h)) && isCitySite(state, rules, h, unit.ownerId));
   const capital = ownCities(state, unit.ownerId).find((c) => c.capital);
-  const site = maxBy(sites, (h) => siteYield(state, rules, h) * 2 - hexDistance(h, capital?.hex ?? unit.hex) - hexDistance(h, unit.hex));
+  if (sites.length === 0) {
+    const crossing = crossingAction(state, rules, unit, (to) => moveTowards(state, rules, unit, to, truth));
+    if (crossing !== undefined) return crossing;
+  }
+  // Whoever has to cross the sea needs a harbor sooner or later.
+  const coastWanted = needsSea(state, rules, unit.ownerId) && !ownCities(state, unit.ownerId).some((c) => onOpenSea(state, rules, c.hex));
+  const site = maxBy(sites, (h) => (coastWanted && onOpenSea(state, rules, h) ? COAST_BONUS : 0) + siteYield(state, rules, h) * 2 - hexDistance(h, capital?.hex ?? unit.hex) - hexDistance(h, unit.hex));
   return site ? moveTowards(state, rules, unit, site, truth) : explore(state, rules, unit, truth);
 }
 
@@ -254,7 +269,7 @@ function explore(state: GameState, rules: GameRules, unit: Unit, truth: GameStat
   const unknown = state.map.tiles.filter((t) => t.terrainId === UNKNOWN_TERRAIN_ID).map((t) => t.hex);
   const homes = ownCities(state, unit.ownerId);
   const fromHome = (h: Hex) => Math.min(...homes.map((c) => hexDistance(c.hex, h)), Infinity);
-  const reach = distanceField(state, rules, unit.hex, moveMode(state, rules, unit));
+  const reach = distanceField(state, rules, unit.hex, moveMode(state, rules, unit), getUnitType(rules.units, unit.typeId).movementPoints);
   const goal = minBy(
     unknown.filter((h) => reach.has(hexKey(h))),
     (h) => reach.get(hexKey(h))! * 3 - (homes.length > 0 ? fromHome(h) : 0),
@@ -351,10 +366,16 @@ function militaryAction(state: GameState, rules: GameRules, unit: Unit, truth: G
     hexesInRange(unit.hex, SCOUT_RANGE).some((h) => getTile(state.map, h)?.terrainId === UNKNOWN_TERRAIN_ID);
   if (targets.length === 0 || scouting) {
     const step = explore(state, rules, unit, truth);
-    if (step || targets.length === 0) return step;
+    if (step) return step;
+    if (targets.length === 0) {
+      const over = crossingAction(state, rules, unit, (to) => moveTowards(state, rules, unit, to, truth));
+      return over ?? makeRoom(state, rules, unit) ?? holdOrStay(state, unit);
+    }
   }
+  const crossing = crossingAction(state, rules, unit, (to) => moveTowards(state, rules, unit, to, truth));
+  if (crossing !== undefined) return crossing ?? holdOrStay(state, unit);
   // A capital counts as closer: it decides the game. What cannot be reached at all comes last.
-  const reach = distanceField(state, rules, unit.hex, moveMode(state, rules, unit));
+  const reach = distanceField(state, rules, unit.hex, moveMode(state, rules, unit), getUnitType(rules.units, unit.typeId).movementPoints);
   const target = minBy(targets, (c) => (reach.get(hexKey(c.hex)) ?? 1000 + hexDistance(c.hex, unit.hex)) - (c.capital ? 3 : 0));
   if (!target) return null;
   // Gather at the staging distance until the army near the target clearly outweighs its defenders.
@@ -385,10 +406,12 @@ function airAction(state: GameState, rules: GameRules, unit: Unit): Action | nul
   return base && toEnemy(base.hex) < toEnemy(unit.hex) ? { type: "moveUnit", unitId: unit.id, to: base.hex } : holdOrStay(state, unit);
 }
 
-/** Ships hunt what is on the water, then shell enemy cities on the coast, otherwise they explore. */
+/** Ships carry passengers, hunt what is on the water, then shell enemy cities on the coast, otherwise they explore. */
 function shipAction(state: GameState, rules: GameRules, unit: Unit, truth: GameState): Action | null {
-  const strike = bestAttack(state, rules, unit) ?? bestShelling(state, rules, unit);
+  const strike = cargoOf(state, unit).length > 0 ? null : (bestAttack(state, rules, unit) ?? bestShelling(state, rules, unit));
   if (strike) return strike;
+  const ferry = ferryAction(state, rules, unit, (to) => moveTowards(state, rules, unit, to, truth));
+  if (ferry !== undefined) return ferry;
   const reach = distanceField(state, rules, unit.hex, "sea");
   const prey = Object.values(state.units).filter((u) => atWar(state, u.ownerId, unit.ownerId) && isWater(state, rules, u.hex));
   const ports = Object.values(state.cities).filter((c) => atWar(state, c.ownerId, unit.ownerId));
@@ -465,11 +488,12 @@ function bestShelling(state: GameState, rules: GameRules, unit: Unit): Action | 
  */
 function moveTowards(state: GameState, rules: GameRules, unit: Unit, goal: Hex, truth: GameState): Action | null {
   // Way around mountains and water; as the crow flies only where no way leads there (yet).
-  const field = distanceField(state, rules, goal, moveMode(state, rules, unit));
+  const field = distanceField(state, rules, goal, moveMode(state, rules, unit), getUnitType(rules.units, unit.typeId).movementPoints);
   const far = (h: Hex) => (field.has(hexKey(unit.hex)) ? (field.get(hexKey(h)) ?? Infinity) : hexDistance(h, goal));
   const current = far(unit.hex);
+  // Going aboard is decided in aiSea.ts, not by passing a ship.
   const best = minBy(
-    moveTargets(state, rules, unit.id).filter((r) => far(r.hex) < current),
+    moveTargets(state, rules, unit.id).filter((r) => far(r.hex) < current && !needsShip(state, rules, unit, r.hex)),
     (r) => far(r.hex) * 100 + r.cost,
   );
   const rail = minBy(railTargets(truth, rules, unit.id), far);

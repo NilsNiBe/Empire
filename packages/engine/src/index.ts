@@ -24,6 +24,7 @@ export * from "./fortification";
 export * from "./hex";
 export * from "./history";
 export * from "./upgrade";
+export * from "./transport";
 export * from "./infrastructure";
 export * from "./knowledge";
 export * from "./map";
