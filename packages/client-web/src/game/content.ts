@@ -168,14 +168,7 @@ export function newGame(options: NewGameOptions = DEFAULT_GAME, gameRules: GameR
   const { map, scenario } = choice.size
     ? generateScenario({ ...choice.size, seed, ...(choice.sea ? { sea: choice.sea } : {}) }, players)
     : { map: twinRiversMap as unknown as MapDefinition, scenario: { ...base, players, seed } };
-  // The first cities are named by the civilization that lives there.
-  const cities = scenario.cities.map((city) => {
-    const own = scenario.cities.filter((c) => c.ownerId === city.ownerId);
-    const owner = players.find((p) => p.id === city.ownerId);
-    const names = gameRules.civilizations.civilizations.find((c) => c.id === owner?.civilizationId)?.cityNames ?? [];
-    return { ...city, name: names[own.indexOf(city)] ?? city.name };
-  });
-  let state = setDifficulty(loadScenario({ ...scenario, cities }, map, gameRules), gameRules, options.difficulty);
+  let state = setDifficulty(loadScenario(scenario, map, gameRules), gameRules, options.difficulty);
   state = { ...state, players: state.players.map((p, i) => ({ ...p, color: players[i]!.color, controller: sides[i]!.controller })) };
   return options.unexplored ? startExploration(state, gameRules) : state;
 }

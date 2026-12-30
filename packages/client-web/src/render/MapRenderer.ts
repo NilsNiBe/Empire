@@ -209,7 +209,9 @@ export class MapRenderer {
     this.drawUnits();
     this.fitToView();
     // On small screens the whole map does not fit: start at home.
-    const home = Object.values(this.state.cities).find((c) => c.capital && c.ownerId === this.viewerId);
+    const home =
+      Object.values(this.state.cities).find((c) => c.capital && c.ownerId === this.viewerId) ??
+      Object.values(this.state.units).find((u) => u.ownerId === this.viewerId);
     if (home) this.showHex(home.hex);
     this.attachInput(this.app.canvas);
     this.app.ticker.add(() => {

@@ -1,4 +1,4 @@
-import { hexDistance, hexesInRange, hexKey, hexLine, hexNeighbors, hexToOffset, offsetToHex, type Hex } from "./hex";
+import { hexDistance, hexesInRange, hexKey, hexNeighbors, hexToOffset, offsetToHex, type Hex } from "./hex";
 import type { MapDefinition } from "./map";
 import { nextRandom } from "./rng";
 import type { ScenarioDefinition } from "./scenario";
@@ -87,7 +87,7 @@ export function generateHomes(
     }
   }
 
-  // One home, drawn around the origin with the second city in direction (1, 0).
+  // One home, drawn around the origin, where the settlers start, with a good place for a second city in direction (1, 0).
   const second: Hex = { q: CITY_DISTANCE, r: 0 };
   const land = [...new Map([...hexesInRange({ q: 0, r: 0 }, HOME_RADIUS), ...hexesInRange(second, 2)].map((h) => [hexKey(h), h])).values()];
   const weights = [...patches.map((p) => ({ symbol: p.symbol, share: p.share }))];
@@ -96,7 +96,7 @@ export function generateHomes(
     const symbol = weights.find((w) => (roll -= w.share) < 0)?.symbol ?? ".";
     return { at, symbol };
   });
-  const capitalRing = hexNeighbors({ q: 0, r: 0 });
+  const startRing = hexNeighbors({ q: 0, r: 0 });
   const free = new Map(land.map((h) => [hexKey(h), h]));
   for (const h of [{ q: 0, r: 0 }, second]) free.delete(hexKey(h));
   const take = (options: readonly Hex[]): Hex => {
@@ -105,12 +105,12 @@ export function generateHomes(
     return at;
   };
   const deposits = [
-    { id: "horses", at: take(capitalRing) },
+    { id: "horses", at: take(startRing) },
     { id: "iron", at: take(hexNeighbors(second)) },
-    { id: "oil", at: take([...capitalRing, ...hexNeighbors(second)]) },
+    { id: "oil", at: take([...startRing, ...hexNeighbors(second)]) },
     { id: "luxury", at: take([...free.values()].filter((h) => hexDistance(h, { q: 0, r: 0 }) === 2)) },
   ];
-  const settlers = take(capitalRing);
+  const open = take(startRing);
 
   const corners: Cell[] = [
     [MARGIN, MARGIN],
@@ -124,21 +124,19 @@ export function generateHomes(
   const middle = offsetToHex({ col: Math.floor(width / 2), row: Math.floor(height / 2) });
   const homes = players.map((player, i) => {
     const [col, row] = sites[(i + shift) % sites.length]!;
-    const capital = offsetToHex({ col, row });
-    const turns = [0, 1, 2, 3, 4, 5].sort((a, b) => hexDistance(add(capital, turn(second, a)), middle) - hexDistance(add(capital, turn(second, b)), middle) || a - b)[0]!;
-    return { player, capital, place: (h: Hex) => add(capital, turn(h, turns)) };
+    const start = offsetToHex({ col, row });
+    const turns = [0, 1, 2, 3, 4, 5].sort((a, b) => hexDistance(add(start, turn(second, a)), middle) - hexDistance(add(start, turn(second, b)), middle) || a - b)[0]!;
+    return { player, start, place: (h: Hex) => add(start, turn(h, turns)) };
   });
 
   for (const { place } of homes) {
     for (const { at, symbol } of home) paint(place(at), symbol);
-    paint(place(settlers), ".");
-    paint(place({ q: 0, r: 0 }), "C");
-    paint(place(second), "C");
+    for (const h of [open, { q: 0, r: 0 }, second]) paint(place(h), ".");
   }
   const resources = homes.flatMap(({ place }, i) =>
     deposits.map(({ id, at }) => ({ at: cellOf(place(at)), id: id === "luxury" ? (i % 2 === 0 ? "wine" : "spices") : id })),
   );
-  const settled = (h: Hex) => homes.some(({ capital, place }) => hexDistance(h, capital) <= HOME_RADIUS || hexDistance(h, place(second)) <= 2);
+  const settled = (h: Hex) => homes.some(({ start, place }) => hexDistance(h, start) <= HOME_RADIUS || hexDistance(h, place(second)) <= 2);
   const wild = grid.flatMap((line, row) => line.map((_, col) => offsetToHex({ col, row }))).filter((h) => !settled(h) && onLand(h));
   for (let i = 0; i < Math.floor((width * height) / tilesPerResource) && wild.length > 0; i++) {
     const at = wild.splice(Math.floor(random() * wild.length), 1)[0]!;
@@ -156,7 +154,7 @@ export function generateHomes(
       rows: grid.map((line) => line.join("")),
       rivers: [],
       resources,
-      railways: homes.map(({ capital, place }) => hexLine(capital, place(second)).map(cellOf)),
+      railways: [],
     },
     scenario: {
       id,
@@ -164,16 +162,8 @@ export function generateHomes(
       mapId: id,
       seed,
       players,
-      cities: homes.flatMap(({ player, capital, place }, i) => {
-        // Among several players moving later is made up for by a small head start in production.
-        const producing = i > 0 && players.length > 2 ? { producing: "infantry" } : {};
-        return [
-          { id: `c${2 * i + 1}`, name: `${player.name} Capital`, ownerId: player.id, at: cellOf(capital), capital: true },
-          { id: `c${2 * i + 2}`, name: `${player.name} Outpost`, ownerId: player.id, at: cellOf(place(second)), ...producing },
-        ];
-      }),
-      fortifications: homes.map(({ capital }) => ({ at: cellOf(capital), level: 1 })),
-      units: homes.map(({ player, place }) => ({ ownerId: player.id, typeId: "settlers", at: cellOf(place(settlers)) })),
+      cities: [],
+      units: homes.map(({ player, start }) => ({ ownerId: player.id, typeId: "settlers", at: cellOf(start) })),
     },
   };
 }

@@ -17,79 +17,22 @@
       "civilizationId": "valerians"
     }
   ],
-  "cities": [
-    {
-      "id": "c1",
-      "name": "Redhold",
-      "ownerId": "p1",
-      "at": [
-        2,
-        1
-      ],
-      "capital": true
-    },
-    {
-      "id": "c2",
-      "name": "Westford",
-      "ownerId": "p1",
-      "at": [
-        5,
-        4
-      ]
-    },
-    {
-      "id": "c3",
-      "name": "Bluecrest",
-      "ownerId": "p2",
-      "at": [
-        17,
-        8
-      ],
-      "capital": true,
-      "producing": "infantry"
-    },
-    {
-      "id": "c4",
-      "name": "Eastmere",
-      "ownerId": "p2",
-      "at": [
-        14,
-        5
-      ],
-      "producing": "infantry"
-    }
-  ],
-  "fortifications": [
-    {
-      "at": [
-        2,
-        1
-      ],
-      "level": 1
-    },
-    {
-      "at": [
-        17,
-        8
-      ],
-      "level": 1
-    }
-  ],
+  "cities": [],
   "units": [
     {
       "ownerId": "p1",
       "typeId": "settlers",
       "at": [
-        1,
-        2
+        2,
+        1
       ]
     },
     {
       "ownerId": "p2",
       "typeId": "settlers",
       "at": [
-        18,
-        7
+        17,
+        8
       ]
     }
   ]

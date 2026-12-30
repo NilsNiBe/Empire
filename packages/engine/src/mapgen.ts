@@ -1,4 +1,4 @@
-import { hexDistance, hexesInRange, hexLine, hexNeighbors, hexToOffset, offsetToHex, type Hex } from "./hex";
+import { hexDistance, hexesInRange, hexNeighbors, hexToOffset, offsetToHex, type Hex } from "./hex";
 import type { MapDefinition } from "./map";
 import { generateHomes, type Patch } from "./mapgenHomes";
 import { nextRandom } from "./rng";
@@ -91,34 +91,28 @@ export function generateScenario(
     }
   }
 
-  // The capital near the own corner, the second city a few hexes towards the middle.
-  const capital: Cell = [between(2, 3), between(1, Math.max(1, Math.floor(height / 2) - 3))];
+  // The settlers start near the own corner; a good place for a second city lies a few hexes towards the middle.
+  const start: Cell = [between(2, 3), between(1, Math.max(1, Math.floor(height / 2) - 3))];
   const second = pick(
-    hexesInRange(hexOf(capital), 5)
+    hexesInRange(hexOf(start), 5)
       .map(cellOf)
-      .filter((c) => c[0] > capital[0] && c[1] >= 1 && c[1] < height - 1 && c[0] < width / 2 - 1)
-      .filter((c) => distance(c, capital) >= 3 && distance(c, mirror(c)) >= 6),
+      .filter((c) => c[0] > start[0] && c[1] >= 1 && c[1] < height - 1 && c[0] < width / 2 - 1)
+      .filter((c) => distance(c, start) >= 3 && distance(c, mirror(c)) >= 6),
   );
   if (!second) throw new RuleError(`No room for two cities per side on a ${width}×${height} map`);
 
-  // Open ground around the capital and between the cities.
-  const around = hexNeighbors(hexOf(capital)).map(cellOf).filter(inside);
-  const towards = [...around].sort((a, b) => distance(a, second) - distance(b, second));
-  const [front, flank] = [towards[0]!, towards[1]!];
-  const rear = towards[towards.length - 1]!;
-  const outpost = hexNeighbors(hexOf(second))
-    .map(cellOf)
-    .filter(inside)
-    .sort((a, b) => distance(a, capital) - distance(b, capital))[0]!;
-  for (const cell of [front, flank, rear, outpost]) paint(cell, ".");
-  paint(capital, "C");
-  paint(second, "C");
-  const railway = hexLine(hexOf(capital), hexOf(second)).map(cellOf);
+  // Open ground at both places and beside them.
+  for (const site of [start, second]) {
+    paint(site, ".");
+    const around = hexNeighbors(hexOf(site)).map(cellOf).filter(inside);
+    const towards = [...around].sort((a, b) => distance(a, site === start ? second : start) - distance(b, site === start ? second : start));
+    for (const cell of towards.slice(0, 2)) paint(cell, ".");
+  }
 
-  // Deposits: the strategic resources right beside the first cities (always usable), a luxury, one contested oil field, extras.
+  // Deposits: the strategic resources right beside the two places, a luxury, one contested oil field, extras.
   const resources: { at: Cell; id: string }[] = [];
   const free = (cell: Cell) =>
-    symbolAt(cell) !== "C" && symbolAt(cell) !== "~" && !resources.some((r) => distance(r.at, cell) === 0) && distance(cell, mirror(cell)) > 0;
+    distance(cell, start) > 0 && distance(cell, second) > 0 && symbolAt(cell) !== "~" && !resources.some((r) => distance(r.at, cell) === 0) && distance(cell, mirror(cell)) > 0;
   const cells = grid.flatMap((line, row) => line.map((_, col): Cell => [col, row]));
   const deposit = (id: string, where: (cell: Cell) => boolean) => {
     const options = cells.filter((c) => free(c) && where(c));
@@ -126,7 +120,7 @@ export function generateScenario(
     const at = pick(options);
     resources.push({ at, id }, { at: mirror(at), id: id === "wine" ? "spices" : id === "spices" ? "wine" : id });
   };
-  const home = (cell: Cell) => Math.min(distance(cell, capital), distance(cell, second));
+  const home = (cell: Cell) => Math.min(distance(cell, start), distance(cell, second));
   const closerToRed = (cell: Cell) => home(cell) < home(mirror(cell));
   for (const id of ["horses", "iron", "oil"]) deposit(id, (c) => home(c) === 1);
   deposit("wine", (c) => home(c) >= 2 && home(c) <= 4 && closerToRed(c));
@@ -157,7 +151,7 @@ export function generateScenario(
       rows: grid.map((line) => line.join("")),
       rivers: rivers.length > 0 ? [rivers] : [],
       resources,
-      railways: [railway, railway.map(mirror)],
+      railways: [],
     },
     scenario: {
       id,
@@ -165,21 +159,11 @@ export function generateScenario(
       mapId: id,
       seed,
       players,
-      cities: [
-        { id: "c1", name: "Redhold", ownerId: red.id, at: capital, capital: true },
-        { id: "c2", name: "Westford", ownerId: red.id, at: second },
-
-        { id: "c3", name: "Bluecrest", ownerId: blue.id, at: mirror(capital), capital: true },
-        { id: "c4", name: "Eastmere", ownerId: blue.id, at: mirror(second) },
-      ],
-      fortifications: [
-        { at: capital, level: 1 },
-        { at: mirror(capital), level: 1 },
-      ],
-      // Armies are built in the cities, as on Twin Rivers.
+      // Everybody starts with one group of settlers; where the capital lies is the first decision.
+      cities: [],
       units: [
-        { ownerId: red.id, typeId: "settlers", at: rear },
-        { ownerId: blue.id, typeId: "settlers", at: mirror(rear) },
+        { ownerId: red.id, typeId: "settlers", at: start },
+        { ownerId: blue.id, typeId: "settlers", at: mirror(start) },
       ],
     },
   };

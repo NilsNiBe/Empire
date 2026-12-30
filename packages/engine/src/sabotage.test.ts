@@ -1,21 +1,19 @@
 import { describe, expect, it } from "vitest";
-import twinRiversMap from "@empire/data/maps/twin-rivers.json";
-import twinRiversScenario from "@empire/data/scenarios/twin-rivers.json";
+
 import { applyAction, type Action } from "./actions";
 import { repairSite, sabotageAction } from "./aiRail";
 import { hexKey, offsetToHex, type Hex } from "./hex";
 import { planRailProject } from "./infrastructure";
-import type { MapDefinition } from "./map";
+
 import { citiesLinkedToCapital, railNetwork, railTargets } from "./rail";
-import { loadScenario, type ScenarioDefinition } from "./scenario";
+
 import { placeUnit, type GameState } from "./state";
 import { supplyNetwork, supplyPool } from "./supply";
-import { testRules as rules } from "./testing";
+import { settledTwinRivers, testRules as rules } from "./testing";
 
 const at = (col: number, row: number) => offsetToHex({ col, row });
 /** Twin Rivers: Redhold (2,1) – Westford (5,4) by rail over (3,2), (3,3), (4,4); no units. */
-const loaded = loadScenario(twinRiversScenario as unknown as ScenarioDefinition, twinRiversMap as unknown as MapDefinition, rules);
-const start: GameState = { ...loaded, units: {} };
+const start: GameState = { ...settledTwinRivers(), units: {} };
 const LINE = at(3, 3);
 
 const put = (state: GameState, ownerId: string, typeId: string, hex: Hex) => placeUnit(state, rules, { ownerId, typeId, hex });

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { cityChoices, turnsText } from "./cityChoices";
 import { cityFood } from "@empire/engine";
-import { DEFAULT_GAME, newGame, rules } from "./content";
+import { rules } from "./content";
 import { fieldsText, growthText, yieldText } from "./populationText";
+import { settledGame } from "./testGame";
 import { unitAbilities, unitMatchups } from "./unitFacts";
 
-const start = newGame({ ...DEFAULT_GAME, seed: 1 });
+const start = settledGame();
 const redhold = start.cities.c1!;
 const choice = (id: string, state = start) => cityChoices(state, rules, state.cities.c1!).find((c) => c.id === id);
 

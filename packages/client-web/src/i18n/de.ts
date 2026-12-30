@@ -443,7 +443,6 @@ Choose research|Forschung wählen
 Press T for the technology tree and pick one. Most units have to be researched: Horsemanship unlocks cavalry, Engineering leads to artillery and tanks.|Öffne mit T den Technologiebaum und wähle eine Technologie. Die meisten Einheiten musst du erst erforschen: Reitkunst schaltet Kavallerie frei, Ingenieurwesen führt zu Artillerie und Panzern.
 Give every city something to build|Gib jeder Stadt etwas zu bauen
 Right-click a city and choose. At first only infantry and settlers are available; research unlocks the rest.|Klicke mit rechts auf eine Stadt und wähle. Anfangs gibt es nur Infanterie, Siedler und einfache Gebäude; den Rest schaltet Forschung frei.
-Select the settlers (covered wagon), move them 3 or more hexes away from other cities, and press B. Forest and plains around it let a city grow.|Wähle die Siedler (Planwagen), bewege sie mindestens 3 Felder von anderen Städten weg und drücke B. Wald und Ebene ringsum lassen eine Stadt wachsen.
 Move your units|Bewege deine Einheiten
 Press N for the next unit, then right-click a blue hex. A red hex is an enemy you can attack.|Drücke N für die nächste Einheit und klicke mit rechts auf ein blaues Feld. Ein rotes Feld ist ein Gegner, den du angreifen kannst.
 End the turn|Beende die Runde
@@ -896,4 +895,6 @@ New map|Neue Karte
 Width|Breite
 Height|Höhe
 Blank map|Leere Karte
+Found your capital|Gründe deine Hauptstadt
+Your people start with one group of settlers (covered wagon). Select it and press B to found a city where it stands. Forest and plains around it let a city grow.|Dein Volk beginnt mit einem Siedlertrupp (Planwagen). Wähle ihn aus und drücke B, um dort, wo er steht, eine Stadt zu gründen. Wald und Ebenen ringsum lassen eine Stadt wachsen.
 `);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GAME, displayFor, MAP_CHOICES, newGame, RANDOM_CIVILIZATION } from "./content";
+import { suggestCityName } from "@empire/engine";
+import { DEFAULT_GAME, displayFor, MAP_CHOICES, newGame, RANDOM_CIVILIZATION, rules } from "./content";
 
 describe("new games", () => {
   it("start on every map, for the same seed always the same", () => {
@@ -7,6 +8,8 @@ describe("new games", () => {
       const game = newGame({ ...DEFAULT_GAME, map: id, seed: 5 });
       expect(game.map.width).toBe(size?.width ?? 20);
       expect(newGame({ ...DEFAULT_GAME, map: id, seed: 5 })).toEqual(game);
+      expect(game.cities).toEqual({});
+      expect(Object.values(game.units).map((u) => [u.ownerId, u.typeId])).toEqual([["p1", "settlers"], ["p2", "settlers"]]);
     }
   });
 
@@ -27,7 +30,7 @@ describe("new games", () => {
       const game = newGame({ ...DEFAULT_GAME, map: "huge", sides, seed });
       expect(game.players.map((p) => p.name)).toEqual(["Teal", "Red", "Black", "Purple"]);
       expect(new Set(game.players.map((p) => p.civilizationId)).size).toBe(4);
-      expect(game.cities.c1).toMatchObject({ name: "Norvald", ownerId: "p1", capital: true });
+      expect(suggestCityName(game, rules)).toBe("Norvald");
       expect(Object.values(displayFor(game.players).playerColors)).toHaveLength(4);
     }
     // Maps have room for a limited number of players.

@@ -9,11 +9,12 @@ const H = 10;
 /** Top half (rows 0-4); the bottom half is the rotated copy. */
 const TOP = [
   "ff..hh......m.......",
-  "f.C...h....mm...s...",
+  "f.....h....mm...s...",
   "....s...h.......ff..",
   ".h......f....d......",
-  "..d..C.......hh.....",
+  "..d..........hh.....",
 ];
+const START = [2, 1];
 const mirror = ([col, row]) => [W - 1 - col, H - 1 - row];
 const rows = [...TOP, ...TOP.slice().reverse().map((r) => [...r].reverse().join(""))];
 
@@ -24,7 +25,7 @@ for (let row = 0; row < H; row++) {
   if (row < H - 1) river.push(row % 2 === 0 ? [[10, row], [9, row + 1]] : [[9, row], [10, row + 1]]);
 }
 
-const redRail = [[2, 1], [3, 2], [3, 3], [4, 4], [5, 4]];
+
 const redResources = [
   { at: [1, 3], id: "horses" },
   { at: [6, 0], id: "iron" },
@@ -47,11 +48,8 @@ const map = {
     ...redResources,
     ...redResources.map((r) => ({ at: mirror(r.at), id: luxuryPartner[r.id] ?? r.id })),
   ],
-  railways: [redRail, redRail.map(mirror)],
+  railways: [],
 };
-
-// Both sides start with settlers only; every army is built in the cities.
-const redUnits = [{ typeId: "settlers", at: [1, 2] }];
 
 const scenario = {
   id: "twin-rivers",
@@ -62,27 +60,13 @@ const scenario = {
     { id: "p1", name: "Red", color: "#c0392b", civilizationId: "ardenians" },
     { id: "p2", name: "Blue", color: "#2e6fd1", civilizationId: "valerians" },
   ],
-  cities: [
-    { id: "c1", name: "Redhold", ownerId: "p1", at: [2, 1], capital: true },
-    { id: "c2", name: "Westford", ownerId: "p1", at: [5, 4] },
-    // Blue moves second and its civilization starts more slowly; work already begun evens that out (npm run balance).
-    { id: "c3", name: "Bluecrest", ownerId: "p2", at: mirror([2, 1]), capital: true, producing: "infantry" },
-    { id: "c4", name: "Eastmere", ownerId: "p2", at: mirror([5, 4]), producing: "infantry" },
+  // Everybody starts with one group of settlers; where the capital lies is the first decision.
+  cities: [],
+  units: [
+    { ownerId: "p1", typeId: "settlers", at: START },
+    { ownerId: "p2", typeId: "settlers", at: mirror(START) },
   ],
-  fortifications: [
-    { at: [2, 1], level: 1 },
-    { at: mirror([2, 1]), level: 1 },
-  ],
-  // Interleaved so unit ids alternate fairly between the sides.
-  units: redUnits.flatMap((u) => [
-    { ownerId: "p1", typeId: u.typeId, at: u.at },
-    { ownerId: "p2", typeId: u.typeId, at: mirror(u.at) },
-  ]),
 };
-
-for (const [cities, label] of [[scenario.cities, "cities"]]) {
-  for (const c of cities) if (rows[c.at[1]][c.at[0]] !== "C") throw new Error(`${label}: ${c.name} is not on a city tile`);
-}
 
 writeFileSync("packages/data/maps/twin-rivers.json", JSON.stringify(map, null, 2) + "\n");
 writeFileSync("packages/data/scenarios/twin-rivers.json", JSON.stringify(scenario, null, 2) + "\n");

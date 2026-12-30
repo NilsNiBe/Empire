@@ -8,7 +8,7 @@ import { canFit, placeUnit, type GameRules, type GameState } from "./state";
 import { cityFood, neededPopulation, populationCost, workedFields } from "./population";
 import { missingResources } from "./resources";
 import { cityStability } from "./stability";
-import { getWonder, type CivicsEvent } from "./civics";
+import { civilizationOf, getWonder, type CivicsEvent } from "./civics";
 import { atWar } from "./diplomacy";
 import { canBuildUnit, knowsTech, requiredTech } from "./technology";
 import { landOwner } from "./territory";
@@ -44,7 +44,7 @@ export type CityRules = {
   readonly minCityDistance: number;
   /** Culture a city needs for each hex its border reaches out (territory.ts). */
   readonly borderCulture: readonly number[];
-  /** On unexplored maps players know the land this far around their first cities. */
+  /** On unexplored maps players know the land this far around their first cities and settlers. */
   readonly exploredAtStart: number;
   /** Hexes a city sees around itself. */
   readonly citySight: number;
@@ -290,10 +290,11 @@ export function foundCity(
   return { state: next, events: [{ type: "cityFounded", cityId: city.id, name: city.name, ownerId: city.ownerId, unitId }] };
 }
 
-/** First name from the configured list that no city uses yet. */
+/** First name no city uses yet: from the current player's civilization, then from the common list. */
 export function suggestCityName(state: GameState, rules: GameRules): string {
   const used = new Set(Object.values(state.cities).map((c) => c.name));
-  return rules.cities.cityNames.find((n) => !used.has(n)) ?? `City ${Object.keys(state.cities).length + 1}`;
+  const names = [...(civilizationOf(state, rules, state.currentPlayerId)?.cityNames ?? []), ...rules.cities.cityNames];
+  return names.find((n) => !used.has(n)) ?? `City ${Object.keys(state.cities).length + 1}`;
 }
 
 /** Production cost of a unit type, a wonder or a building. */

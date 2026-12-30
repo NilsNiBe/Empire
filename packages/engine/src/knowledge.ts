@@ -1,7 +1,7 @@
 import { hexesInRange, hexKey, type Hex, type HexKey } from "./hex";
 import { getTile, parseEdgeKey, type GameMap } from "./map";
 import type { GameRules, GameState } from "./state";
-import type { Unit } from "./units";
+import { getUnitType, type Unit } from "./units";
 import { hexesSeenFrom, sightRange, visibleHexes } from "./vision";
 
 /**
@@ -28,11 +28,12 @@ export function isExplored(state: GameState, playerId: string, h: Hex): boolean 
   return !known || known.explored[hexKey(h)] === true;
 }
 
-/** Starts a game on an unexplored map: everybody knows only the land around their own cities and units. */
+/** Starts a game on an unexplored map: everybody knows only the land around their own cities, settlers and units. */
 export function startExploration(state: GameState, rules: GameRules): GameState {
   const knowledge = Object.fromEntries(
     state.players.map((p) => {
-      const home = Object.values(state.cities)
+      const settlers = Object.values(state.units).filter((u) => getUnitType(rules.units, u.typeId).foundsCity);
+      const home = [...Object.values(state.cities), ...settlers]
         .filter((c) => c.ownerId === p.id)
         .flatMap((c) => hexesInRange(c.hex, rules.cities.exploredAtStart))
         .filter((h) => getTile(state.map, h));

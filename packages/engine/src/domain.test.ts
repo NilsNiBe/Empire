@@ -6,7 +6,7 @@ import { newCity, type City } from "./cities";
 import { checkAttack, checkBombard, effectiveDefense, interceptorFor, previewBombard } from "./combat";
 import { distanceField } from "./distance";
 import { isCoastal } from "./domain";
-import { hexKey, offsetToHex } from "./hex";
+import { hexDistance, hexKey, offsetToHex } from "./hex";
 import { startExploration } from "./knowledge";
 import { loadMap } from "./map";
 import { generateScenario } from "./mapgen";
@@ -142,8 +142,10 @@ describe("maps with sea", () => {
           const state = loadScenario(scenario, map, rules);
           expect(state.map.tiles.some((t) => t.terrainId === "sea")).toBe(true);
           for (const p of players.slice(0, count)) {
-            const own = Object.values(state.cities).filter((c) => c.ownerId === p.id);
-            expect(distanceField(state, rules, own[0]!.hex, "land").has(hexKey(own[1]!.hex)), `${sea} ${seed}`).toBe(true);
+            const settlers = Object.values(state.units).find((u) => u.ownerId === p.id)!;
+            const reach = distanceField(state, rules, settlers.hex, "land");
+            const sites = state.map.tiles.filter((t) => reach.has(hexKey(t.hex)) && hexDistance(t.hex, settlers.hex) === 4);
+            expect(sites.length, `${sea} ${seed}`).toBeGreaterThan(0);
           }
         }
       }
