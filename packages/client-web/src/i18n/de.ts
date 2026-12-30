@@ -342,7 +342,6 @@ Research|Forschung
 · {0} production · {1} gold · culture {2}|· {0} Produktion · {1} Gold · Kultur {2}
 Held by {0}|Gehört {0}
 Held by {0} (capital: taking it wins the war)|Gehört {0} (Hauptstadt: ihre Eroberung besiegt den Gegner)
-Each citizen works one hex beside the city ({0}) and eats {1} food|Jeder Einwohner bearbeitet ein Nachbarfeld ({0}) und isst {1} Nahrung
 {0} of {1} citizens|{0} von {1} Einwohnern
 Separatists: crisis for {0} of {1} turns. A garrison prevents the city from seceding.|Separatisten: Krise seit {0} von {1} Runden. Eine Garnison verhindert den Abfall der Stadt.
 Buildings|Gebäude
@@ -384,7 +383,6 @@ Progress is kept when you switch units and lost when the city is captured.|Der F
 full size|volle Größe
 besieged, does not grow|belagert, wächst nicht
 no food to spare, does not grow|keine Nahrung übrig, wächst nicht
-grows in {0} {1}|wächst in {0} {1}
 founds a city|gründet eine Stadt
 founds a city, costs {0} citizen|gründet eine Stadt, kostet {0} Einwohner
 {0} at range {1}|{0} auf {1} Felder
@@ -531,7 +529,6 @@ Fighting unit on a railway: destroy the track|Kampfeinheit auf einer Eisenbahn: 
 Artillery: shell the fortification under the pointer|Artillerie: Befestigung unter dem Zeiger beschießen
 Show or hide this help|Diese Hilfe ein- oder ausblenden
 Cities|Städte
-A new city has one citizen and grows to {0}. Every citizen works one hex beside the city, the best first: forest gives production and food, hills and mountains only production, plains the most food. Citizens eat, and what is left over brings the next one. Settlers take a citizen with them. A city does not grow while enemies stand beside it, and it loses a citizen when it is captured. Select a city to see the hexes it works.|Eine neue Stadt hat einen Einwohner und wächst bis Größe {0}. Jeder Einwohner bearbeitet ein Nachbarfeld, das beste zuerst: Wald gibt Produktion und Nahrung, Hügel und Gebirge nur Produktion, Ebene die meiste Nahrung. Einwohner essen, und der Überschuss bringt den nächsten. Siedler nehmen einen Einwohner mit. Eine Stadt wächst nicht, solange Feinde neben ihr stehen, und verliert bei einer Eroberung einen Einwohner. Wähle eine Stadt aus, um ihre bearbeiteten Felder zu sehen.
 Buildings stand once per city and help only there. Library, market and factory pay per citizen, so build them where the city is large; walls protect a city at the front and fall with it.|Gebäude gibt es einmal pro Stadt, und sie helfen nur dort. Bibliothek, Markt und Fabrik lohnen sich je Einwohner, also in großen Städten; Mauern schützen eine Stadt an der Front und fallen mit ihr.
 Every city claims the land around it, and its borders widen as it collects culture. Resources on your land are yours, you see everything on it, and others cannot found cities there. Land nobody owns can be used wherever your supply reaches.|Jede Stadt beansprucht das Land um sich herum, und ihre Grenzen wachsen mit ihrer Kultur. Rohstoffe auf deinem Land gehören dir, du siehst dort alles, und andere können dort keine Städte gründen. Herrenloses Land nutzt du, soweit deine Versorgung reicht.
 Fights|Kämpfe
@@ -897,4 +894,13 @@ Height|Höhe
 Blank map|Leere Karte
 Found your capital|Gründe deine Hauptstadt
 Your people start with one group of settlers (covered wagon). Select it and press B to found a city where it stands. Forest and plains around it let a city grow.|Dein Volk beginnt mit einem Siedlertrupp (Planwagen). Wähle ihn aus und drücke B, um dort, wo er steht, eine Stadt zu gründen. Wald und Ebenen ringsum lassen eine Stadt wachsen.
+size {0#} in {1#} {2}|Größe {0} in {1} {2}
+needs size {0#}, but the city does not grow|braucht Größe {0}, aber die Stadt wächst nicht
+needs size {0#}, reached in {1#} {2}|braucht Größe {0}, erreicht in {1} {2}
+needs size {0#}|braucht Größe {0}
+waits|wartet
+Each citizen works one hex near the city ({0}) and eats {1} food|Jeder Einwohner bearbeitet ein Feld bei der Stadt ({0}) und isst {1} Nahrung
+From size {0#} on, citizens also work fields {1#} hexes away.|Ab Größe {0} bearbeiten die Einwohner auch Felder, die {1} Felder entfernt sind.
+A new city has one citizen and grows to {0}. Every citizen works one hex beside the city, from size {1} on also those behind them, the best first: forest gives production and food, hills and mountains only production, plains the most food. Citizens eat, and what is left over brings the next one. Settlers take a citizen with them. A city does not grow while enemies stand beside it, and it loses a citizen when it is captured. Select a city to see the hexes it works.|Eine neue Stadt hat einen Einwohner und wächst bis Größe {0}. Jeder Einwohner bearbeitet ein Nachbarfeld, ab Größe {1} auch eines dahinter, das beste zuerst: Wald gibt Produktion und Nahrung, Hügel und Gebirge nur Produktion, Ebene die meiste Nahrung. Einwohner essen, und der Überschuss bringt den nächsten. Siedler nehmen einen Einwohner mit. Eine Stadt wächst nicht, solange Feinde neben ihr stehen, und verliert bei einer Eroberung einen Einwohner. Wähle eine Stadt aus, um ihre bearbeiteten Felder zu sehen.
+Green bar below your cities: food collected for the next citizen, with the turns until the city grows. Settlers need a city of size 2.|Grüner Balken unter deinen Städten: gesammelte Nahrung für den nächsten Einwohner und die Runden, bis die Stadt wächst. Siedler brauchen eine Stadt der Größe 2.
 `);

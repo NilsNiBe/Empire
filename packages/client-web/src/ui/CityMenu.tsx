@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { buyCost, checkBuy, productionKind, turnsToComplete, type Action, type City, type GameRules, type GameState } from "@empire/engine";
+import { buyCost, checkBuy, cityFood, productionKind, turnsToComplete, type Action, type City, type GameRules, type GameState } from "@empire/engine";
 import { cityChoices, turnsText } from "../game/cityChoices";
+import { growthText } from "../game/populationText";
 import { productionName } from "./CityOverview";
 import { ProductionIcon } from "./UnitIcon";
 
@@ -73,6 +74,7 @@ export function CityMenu({ state, rules, city, at, color, onAction, onOpenCity, 
             {productionName(rules, city)}
             {city.producing && ` · ${turnsText(turnsToComplete(state, rules, city))}`}
           </span>
+          <span className="growth-line">{growthText(city, cityFood(state, rules, city))}</span>
         </div>
         {open.map((c) => (
           <button
@@ -85,7 +87,10 @@ export function CityMenu({ state, rules, city, at, color, onAction, onOpenCity, 
             onClick={pick(() => onAction({ type: "setProduction", cityId: city.id, unitTypeId: c.id }))}
           >
             <ProductionIcon producing={c.id} kind={c.kind} color={color} width={24} />
-            <span className="menu-name">{c.name}</span>
+            <span className="menu-name">
+              {c.name}
+              {c.note && <span className="menu-note">{c.note}</span>}
+            </span>
             <span className="build-turns">{turnsText(c.turns)}</span>
           </button>
         ))}

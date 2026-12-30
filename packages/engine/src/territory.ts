@@ -5,19 +5,29 @@ import type { GameRules, GameState } from "./state";
 
 /**
  * Borders: every city claims the land around it, further the more culture it
- * has collected. Where claims overlap, the city whose border reaches further
+ * has collected, and at least as far as its citizens work the fields. Where claims overlap, the city whose border reaches further
  * beyond the hex wins, then the one with more culture. Resources belong to
  * whoever owns the land, and nobody founds cities on the land of others.
  */
 
+/** Hexes away from the city that its citizens can work; large cities reach further. */
+export function fieldRadius(rules: GameRules, city: City): number {
+  return rules.cities.fieldPopulation.filter((population) => city.population >= population).length;
+}
+
+/** Size at which the city works fields further away, or null when it already reaches as far as possible. */
+export function nextFieldPopulation(rules: GameRules, city: City): number | null {
+  return rules.cities.fieldPopulation.find((population) => population > city.population) ?? null;
+}
+
 /** Hexes a city's border lies away from it. */
 export function borderRadius(rules: GameRules, city: City): number {
-  return rules.cities.borderCulture.filter((culture) => city.culture >= culture).length;
+  return Math.max(fieldRadius(rules, city), rules.cities.borderCulture.filter((culture) => city.culture >= culture).length);
 }
 
 /** Culture at which the border grows next, or null at the largest size. */
 export function nextBorderCulture(rules: GameRules, city: City): number | null {
-  return rules.cities.borderCulture.find((culture) => culture > city.culture) ?? null;
+  return rules.cities.borderCulture.slice(borderRadius(rules, city)).find((culture) => culture > city.culture) ?? null;
 }
 
 type Claim = { readonly city: City; readonly reach: number };

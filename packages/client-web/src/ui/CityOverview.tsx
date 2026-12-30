@@ -47,7 +47,7 @@ export function CityOverview({ state, rules, playerColors, onSelectCity, onOpenM
                   <span className="muted">
                     {productionName(rules, city)}
                     {" · "}
-                    {growthText(cityFood(state, rules, city))}
+                    {growthText(city, cityFood(state, rules, city))}
                     {city.governor && " · governor"}
                   </span>
                 </span>

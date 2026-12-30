@@ -5,7 +5,7 @@ import { hexDistance, offsetToHex, parseHexKey, type Hex } from "./hex";
 import { loadMap } from "./map";
 import { accessibleResources } from "./resources";
 import { createGameState, placeUnit, type GameState } from "./state";
-import { borderRadius, landOwner, nextBorderCulture, territory } from "./territory";
+import { borderRadius, fieldRadius, landOwner, nextBorderCulture, territory } from "./territory";
 import { testRules as rules } from "./testing";
 import { canSee } from "./vision";
 
@@ -33,6 +33,13 @@ describe("borders", () => {
     const city = plain([{ col: 7, ownerId: "p1", values: { culture: 20 } }]).cities.c1!;
     expect(nextBorderCulture(rules, city)).toBe(60);
     expect(nextBorderCulture(rules, { ...city, culture: 60 })).toBeNull();
+  });
+
+  it("reach at least as far as the citizens work the fields", () => {
+    const large = plain([{ col: 7, ownerId: "p1", values: { population: rules.cities.fieldPopulation[1]! } }]);
+    expect(fieldRadius(rules, large.cities.c1!)).toBe(2);
+    expect(landOwner(large, rules, at(9, 3))).toBe("p1");
+    expect(nextBorderCulture(rules, large.cities.c1!)).toBe(60);
   });
 
   it("meet halfway, and further towards the city with less culture", () => {

@@ -1,11 +1,21 @@
-import { workedFields, type City, type CityFood, type GameRules, type GameState } from "@empire/engine";
+import { neededPopulation, populationCost, workedFields, type City, type CityFood, type GameRules, type GameState } from "@empire/engine";
 
 /** When the next citizen arrives, or why none does. */
-export function growthText(food: CityFood): string {
+export function growthText(city: City, food: CityFood): string {
   if (food.stop === "full-size") return "full size";
   if (food.stop === "besieged") return "besieged, does not grow";
   if (food.stop === "no-food") return "no food to spare, does not grow";
-  return `grows in ${food.turns} ${food.turns === 1 ? "turn" : "turns"}`;
+  return `size ${city.population + 1} in ${food.turns} ${food.turns === 1 ? "turn" : "turns"}`;
+}
+
+/** For units that cost citizens in a city too small to give them: when it will be large enough. Null when it is. */
+export function tooSmallText(rules: GameRules, city: City, food: CityFood, unitTypeId: string): string | null {
+  const needed = neededPopulation(rules, unitTypeId);
+  if (populationCost(rules, unitTypeId) === 0 || city.population >= needed) return null;
+  if (food.turns === null) return `needs size ${needed}, but the city does not grow`;
+  // Only the next citizen can be foretold.
+  if (city.population + 1 < needed) return `needs size ${needed}`;
+  return `needs size ${needed}, reached in ${food.turns} ${food.turns === 1 ? "turn" : "turns"}`;
 }
 
 /** The fields a city works, e.g. "2 Forest, 1 Plains". */

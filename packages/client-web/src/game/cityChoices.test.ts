@@ -37,9 +37,17 @@ describe("population in words", () => {
   const besieger = { ...Object.values(start.units)[0]!, id: "x", ownerId: "p2", typeId: "infantry", hex: { q: redhold.hex.q + 1, r: redhold.hex.r } };
 
   it("tells when a city grows or why it does not", () => {
-    expect(growthText(cityFood(start, rules, city))).toMatch(/^grows in \d+ turns?$/);
-    expect(growthText(cityFood(start, rules, { ...city, population: 6 }))).toBe("full size");
-    expect(growthText(cityFood({ ...start, units: { x: besieger } }, rules, city))).toBe("besieged, does not grow");
+    expect(growthText(city, cityFood(start, rules, city))).toMatch(/^size 3 in \d+ turns?$/);
+    const large = { ...city, population: rules.cities.maxPopulation };
+    expect(growthText(large, cityFood(start, rules, large))).toBe("full size");
+    const besieged = { ...start, units: { x: besieger } };
+    expect(growthText(city, cityFood(besieged, rules, city))).toBe("besieged, does not grow");
+    // Settlers in a small city: when it will be large enough.
+    const small = { ...city, population: 1 };
+    const turns = cityFood(start, rules, small).turns!;
+    expect(cityChoices(start, rules, small).find((c) => c.id === "settlers")!.note).toBe(`needs size 2, reached in ${turns} turns`);
+    expect(cityChoices(besieged, rules, small).find((c) => c.id === "settlers")!.note).toBe("needs size 2, but the city does not grow");
+    expect(cityChoices(start, rules, city).every((c) => c.note === undefined)).toBe(true);
   });
 
   it("names the fields and what they give", () => {

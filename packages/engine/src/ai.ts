@@ -462,11 +462,16 @@ function moveTowards(state: GameState, rules: GameRules, unit: Unit, goal: Hex, 
   return best ? { type: "moveUnit", unitId: unit.id, to: best.hex } : null;
 }
 
+/** The second ring of fields counts this much for a city site: it is only worked once the city has grown. */
+const OUTER_FIELDS = 0.25;
+
 /** What the hexes around a city site give, food counting half: it only makes the city grow. */
 function siteYield(state: GameState, rules: GameRules, h: Hex): number {
-  return hexNeighbors(h).reduce((sum, n) => {
+  return hexesInRange(h, 2).reduce((sum, n) => {
     const terrain = rules.terrain.terrains.find((t) => t.id === getTile(state.map, n)?.terrainId);
-    return sum + (terrain ? terrain.productionYield + (terrain.foodYield ?? 0) / 2 : 0);
+    const distance = hexDistance(n, h);
+    if (!terrain || distance === 0) return sum;
+    return sum + (terrain.productionYield + (terrain.foodYield ?? 0) / 2) * (distance === 1 ? 1 : OUTER_FIELDS);
   }, 0);
 }
 

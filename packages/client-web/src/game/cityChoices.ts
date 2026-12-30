@@ -2,6 +2,7 @@ import {
   availableBuildings,
   availableWonders,
   canBuildUnit,
+  cityFood,
   domainOf,
   fitsPlace,
   getBuilding,
@@ -18,6 +19,7 @@ import {
 } from "@empire/engine";
 import { describeBuilding, describeEffect } from "./effectText";
 import { resourceName } from "./moveText";
+import { tooSmallText } from "./populationText";
 
 /** Something a city could build, for the city panel and the right-click menu. */
 export type CityChoice = {
@@ -31,6 +33,8 @@ export type CityChoice = {
   readonly turns: number | null;
   /** Why it cannot be built now ("needs Horsemanship"), or null when it can. */
   readonly lack: string | null;
+  /** Something to know before choosing it: settlers wait until the city has grown. */
+  readonly note?: string;
   /** Technology that is missing, if research would help. */
   readonly techId?: string;
 };
@@ -38,6 +42,7 @@ export type CityChoice = {
 /** Everything the city's owner could ever build there, in the order of the rules; other civilizations' units left out. */
 export function cityChoices(state: GameState, rules: GameRules, city: City): CityChoice[] {
   const turnsFor = (id: string) => turnsToComplete(state, rules, { ...city, producing: id });
+  const food = cityFood(state, rules, city);
   const units = rules.units.unitTypes
     .filter((t) => isUnitForCivilization(state, city.ownerId, t.uniqueTo) && (domainOf(t) !== "sea" || isCoastal(state, rules, city.hex)))
     .map((type): CityChoice => {
@@ -45,6 +50,7 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
       const missing = missingResources(state, rules, city.ownerId, type.id).map(resourceName);
       const base = type.needsBuilding && !city.buildings.includes(type.needsBuilding) ? getBuilding(rules, type.needsBuilding) : undefined;
       if (base) missing.unshift(base.name);
+      const note = tooSmallText(rules, city, food, type.id);
       const attack = type.rangedAttack ? `${type.rangedAttack} at range ${type.range}` : `${type.attack}`;
       return {
         id: type.id,
@@ -53,6 +59,7 @@ export function cityChoices(state: GameState, rules: GameRules, city: City): Cit
         detail: type.foundsCity ? `founds a city${type.populationCost ? `, costs ${type.populationCost} citizen` : ""}` : `Attack ${attack} · Defense ${type.defense} · Moves ${type.movementPoints}`,
         turns: turnsFor(type.id),
         lack: tech ? `needs ${tech.name}` : missing.length > 0 ? `needs ${missing.join(", ")}` : null,
+        ...(note ? { note } : {}),
         ...(tech ? { techId: tech.id } : {}),
       };
     });

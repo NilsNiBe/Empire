@@ -65,23 +65,18 @@ export type SupplyReport = {
 /** Cheapest supply path cost from any of `sources` (Dijkstra), avoiding hexes with enemy units. */
 function spread(state: GameState, rules: GameRules, playerId: string, sources: readonly Hex[]): Map<HexKey, number> {
   const cost = new Map<HexKey, number>(sources.map((h) => [hexKey(h), 0]));
-  const frontier = [...cost.keys()];
-  const done = new Set<HexKey>();
+  // Costs are small whole numbers: one list per cost keeps the order without sorting.
+  const byCost: HexKey[][] = [[...cost.keys()]];
   const blocked = new Set(Object.values(state.units).filter((u) => u.ownerId !== playerId).map((u) => hexKey(u.hex)));
   const range = rules.supply.supplyRange + effectTotal(state, rules, playerId, "supplyRange");
-  while (frontier.length > 0) {
-    let best = 0;
-    for (let i = 1; i < frontier.length; i++) if (cost.get(frontier[i]!)! < cost.get(frontier[best]!)!) best = i;
-    const key = frontier.splice(best, 1)[0]!;
-    if (done.has(key)) continue;
-    done.add(key);
-    for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key, "supply")) {
-      if (blocked.has(nextKey)) continue;
-      const total = cost.get(key)! + step;
-      if (total > range) continue;
-      if (total < (cost.get(nextKey) ?? Infinity)) {
+  for (let c = 0; c < byCost.length; c++) {
+    for (const key of byCost[c] ?? []) {
+      if (cost.get(key) !== c) continue;
+      for (const { key: nextKey, cost: step } of stepsFrom(state, rules, key, "supply")) {
+        const total = c + step;
+        if (total > range || total >= (cost.get(nextKey) ?? Infinity) || blocked.has(nextKey)) continue;
         cost.set(nextKey, total);
-        frontier.push(nextKey);
+        (byCost[total] ??= []).push(nextKey);
       }
     }
   }

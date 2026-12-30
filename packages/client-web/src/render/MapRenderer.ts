@@ -19,6 +19,7 @@ import {
   type Hex,
   territory,
   UNKNOWN_TERRAIN_ID,
+  cityFood,
   workedFields,
 } from "@empire/engine";
 import { selectedHex, selectedUnits, type Selection } from "../game/selection";
@@ -49,6 +50,8 @@ const CITY_FRAME_WIDTH = 3;
 const CAPITAL_STAR_COLOR = 0xffd54a;
 const CITY_BAR_WIDTH = 22;
 const IDLE_COLOR = 0xe67e22;
+const GROWTH_COLOR = 0x9ccc65;
+const BESIEGED_COLOR = 0xff6b5f;
 const BADGE_COLOR = 0x222831;
 const ATTENTION_COLOR = 0xff9800;
 const SHIELD_COLOR = 0xffffff;
@@ -567,23 +570,46 @@ export class MapRenderer {
       this.cityLabels.addChild(label);
 
       // Production, only for the viewer: the other side's plans stay hidden, also while the AI plays.
-      if (city.ownerId === this.viewerId) this.drawProduction(marks, city, center);
+      if (city.ownerId === this.viewerId) {
+        this.drawProduction(marks, city, center);
+        this.drawGrowth(marks, city, center);
+      }
     }
+  }
+
+  /** A short text in the rows below a city. */
+  private drawNote(text: string, x: number, y: number, color: number): void {
+    const label = new Text({
+      text,
+      style: { fontFamily: "system-ui, sans-serif", fontSize: 10, fontWeight: "800", fill: color, stroke: { color: 0x111111, width: 3 } },
+      resolution: 4,
+    });
+    label.anchor.set(0.5, 0.5);
+    label.position.set(x, y);
+    this.cityLabels.addChild(label);
+  }
+
+  /** Below the production: the next size, food collected for it and the turns left; – when the city does not grow. */
+  private drawGrowth(g: Graphics, city: City, center: Point): void {
+    const { stop, needed, turns } = cityFood(this.state, this.rules, city);
+    if (stop === "full-size") return;
+    const y = center.y + HEX_SIZE + 9;
+    const iconX = center.x - 24;
+    const color = stop === "besieged" ? BESIEGED_COLOR : GROWTH_COLOR;
+    // A little person: head and shoulders.
+    g.rect(iconX, y, 13.5, 9).fill(BADGE_COLOR).stroke({ width: 1, color });
+    g.circle(iconX + 6.75, y + 3, 1.7).fill(color);
+    g.moveTo(iconX + 3.4, y + 8.4).arc(iconX + 6.75, y + 8.4, 3.35, Math.PI, 0).fill(color);
+    const barX = iconX + 15.5;
+    g.rect(barX, y + 2.5, CITY_BAR_WIDTH, 4).fill(0x111111);
+    g.rect(barX, y + 2.5, CITY_BAR_WIDTH * Math.min(1, city.food / needed), 4).fill(color);
+    this.drawNote(turns === null ? "–" : `${turns}`, barX + CITY_BAR_WIDTH + 6, y + 4.5, turns === null ? color : 0xffffff);
   }
 
   /** Below the city name: symbol of what is being built, progress and turns left; an orange ! when idle. */
   private drawProduction(g: Graphics, city: City, center: Point): void {
     const y = center.y + HEX_SIZE - 2;
-    const note = (text: string, x: number, color: number) => {
-      const label = new Text({
-        text,
-        style: { fontFamily: "system-ui, sans-serif", fontSize: 10, fontWeight: "800", fill: color, stroke: { color: 0x111111, width: 3 } },
-        resolution: 4,
-      });
-      label.anchor.set(0.5, 0.5);
-      label.position.set(x, y + 4.5);
-      this.cityLabels.addChild(label);
-    };
+    const note = (text: string, x: number, color: number) => this.drawNote(text, x, y + 4.5, color);
     if (!city.producing) {
       g.circle(center.x, y + 5, 6).fill(IDLE_COLOR).stroke({ width: 1, color: 0x111111 });
       note("!", center.x, 0xffffff);

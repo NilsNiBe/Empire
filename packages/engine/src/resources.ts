@@ -31,8 +31,18 @@ export function getResource(rules: GameRules, id: string): ResourceType | undefi
   return rules.resources.resources.find((r) => r.id === id);
 }
 
-/** Resource ids a player can use right now. */
-export function accessibleResources(state: GameState, rules: GameRules, playerId: string): Set<string> {
+const accessCache = new WeakMap<GameState, { readonly rules: GameRules; readonly byPlayer: Map<string, ReadonlySet<string>> }>();
+
+/** Resource ids a player can use right now; remembered per state, as every unit type a city could build asks for it. */
+export function accessibleResources(state: GameState, rules: GameRules, playerId: string): ReadonlySet<string> {
+  let cache = accessCache.get(state);
+  if (!cache || cache.rules !== rules) accessCache.set(state, (cache = { rules, byPlayer: new Map() }));
+  let access = cache.byPlayer.get(playerId);
+  if (!access) cache.byPlayer.set(playerId, (access = findResources(state, rules, playerId)));
+  return access;
+}
+
+function findResources(state: GameState, rules: GameRules, playerId: string): ReadonlySet<string> {
   const entries = Object.entries(state.map.resources);
   if (entries.length === 0) return new Set();
   const enemy = new Set(Object.values(state.units).filter((u) => u.ownerId !== playerId).map((u) => hexKey(u.hex)));

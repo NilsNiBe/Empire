@@ -25,6 +25,8 @@ export type CityRules = {
   readonly startPopulation: number;
   readonly capitalStartPopulation: number;
   readonly maxPopulation: number;
+  /** Size a city needs to work the hexes 1, 2, ... away from it (territory.ts). */
+  readonly fieldPopulation: readonly number[];
   /** Citizens a city loses when it is captured; one always stays. */
   readonly populationLostOnCapture: number;
   /** Food every city has without working any field. */
@@ -72,7 +74,7 @@ export type City = {
   readonly crisisTurns: number;
   /** A governor picks production automatically after every finished unit (design doc 10.1). */
   readonly governor: boolean;
-  /** Citizens; each works one neighboring hex (population.ts). */
+  /** Citizens; each works one hex near the city (population.ts). */
   readonly population: number;
   /** Food collected towards the next citizen. */
   readonly food: number;

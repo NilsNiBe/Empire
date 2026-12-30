@@ -53,8 +53,8 @@ export function HelpOverlay({ rules, onClose }: Props) {
         </dl>
         <h3>Cities</h3>
         <p>
-          A new city has one citizen and grows to {rules.cities.maxPopulation}. Every citizen works one hex beside the city, the best
-          first: forest gives production and food, hills and mountains only production, plains the most food. Citizens eat, and what is
+          A new city has one citizen and grows to {rules.cities.maxPopulation}. Every citizen works one hex beside the city, from size{" "}
+          {rules.cities.fieldPopulation[1]} on also those behind them, the best first: forest gives production and food, hills and mountains only production, plains the most food. Citizens eat, and what is
           left over brings the next one. Settlers take a citizen with them. A city does not grow while enemies stand beside it, and it
           loses a citizen when it is captured. Select a city to see the hexes it works.
         </p>
@@ -93,6 +93,7 @@ export function HelpOverlay({ rules, onClose }: Props) {
           </li>
           <li>Number before a city's name: its citizens. Dots around the selected city: food (yellow) and production (orange) of the hexes they work.</li>
           <li>Below your cities: what they build and the turns left. An orange ! means the city builds nothing.</li>
+          <li>Green bar below your cities: food collected for the next citizen, with the turns until the city grows. Settlers need a city of size 2.</li>
           <li>Gold pips: experience, up to three for elite units.</li>
           <li>Corner mark: supply is limited (amber) or cut off (red); the unit fights worse and does not heal.</li>
           <li>Diamonds: resources, with their first letter. Colored lines: borders.</li>

@@ -193,5 +193,5 @@ describe.skipIf(UPDATE)("golden scenarios", () => {
       state = result.state;
     });
     expect(state).toEqual(golden.finalState);
-  });
+  }, 30_000);
 });

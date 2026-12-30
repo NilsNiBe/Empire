@@ -772,7 +772,21 @@ summary:focus-visible {
 
 .citizen-pips {
   display: flex;
+  flex-wrap: wrap;
   gap: 3px;
+  flex: 0 0 82px;
+}
+
+.growth-line {
+  color: #9ccc65;
+  font-size: 13px;
+}
+
+.build-note,
+.menu-note {
+  display: block;
+  color: #ffb74d;
+  font-size: 12px;
 }
 
 .citizen {

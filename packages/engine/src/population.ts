@@ -2,20 +2,22 @@ import { buildingBonus } from "./buildings";
 import type { City } from "./cities";
 import { atWar } from "./diplomacy";
 import { effectTotal } from "./effects";
-import { hexDistance, hexNeighbors, type Hex } from "./hex";
+import { hexDistance, hexesInRange, type Hex } from "./hex";
 import { getTile } from "./map";
 import type { GameRules, GameState } from "./state";
 import type { TerrainType } from "./terrain";
+import { fieldRadius, landOwner } from "./territory";
 import { getUnitType } from "./units";
 
 /**
- * Population: every citizen works one hex beside the city and eats food. What
- * is left over fills a store, and a full store adds a citizen. Citizens choose
- * their fields themselves, the best first, so a city needs no micromanagement.
+ * Population: every citizen works one hex and eats food. What is left over
+ * fills a store, and a full store adds a citizen. At first only the hexes beside
+ * the city can be worked, from a certain size on also those behind them. Citizens
+ * choose their fields themselves, the best first, so a city needs no micromanagement.
  * Hunger only stops growth; citizens are lost to settlers and conquest alone.
  */
 
-/** A hex beside a city that a citizen works. */
+/** A hex near a city that a citizen works. */
 export type Field = { readonly hex: Hex; readonly terrain: TerrainType; readonly food: number; readonly production: number };
 
 /** What keeps a city from growing. */
@@ -38,15 +40,46 @@ export type CityGrewEvent = { readonly type: "cityGrew"; readonly cityId: string
 /** How citizens rank fields: production first, but plains before a hill that feeds nobody. */
 const fieldValue = (f: Field) => 3 * f.production + 2 * f.food;
 
-/** The fields a city works now, best first; a city larger than its surroundings has idle citizens. */
-export function workedFields(state: GameState, rules: GameRules, city: City): Field[] {
-  return hexNeighbors(city.hex)
+/**
+ * Every hex the citizens of a city could work, best first. The hexes right beside the city are always its own;
+ * further away it needs land no other player owns, and a hex between two cities belongs to the closer one.
+ */
+function fieldsInReach(state: GameState, rules: GameRules, city: City, radius: number): Field[] {
+  const rivals = Object.values(state.cities).filter((c) => c.id !== city.id && c.ownerId === city.ownerId);
+  const cityNumber = (c: City) => Number(c.id.slice(1));
+  const isOurs = (hex: Hex, distance: number) => {
+    const owner = landOwner(state, rules, hex);
+    if (owner !== null && owner !== city.ownerId) return false;
+    return !rivals.some((c) => {
+      const theirs = hexDistance(c.hex, hex);
+      return theirs <= fieldRadius(rules, c) && (theirs < distance || (theirs === distance && cityNumber(c) < cityNumber(city)));
+    });
+  };
+  return hexesInRange(city.hex, radius)
     .flatMap((hex): Field[] => {
+      const distance = hexDistance(hex, city.hex);
+      if (distance === 0 || (distance > 1 && !isOurs(hex, distance))) return [];
       const terrain = rules.terrain.terrains.find((t) => t.id === getTile(state.map, hex)?.terrainId);
       return terrain ? [{ hex, terrain, food: terrain.foodYield ?? 0, production: terrain.productionYield }] : [];
     })
-    .sort((a, b) => fieldValue(b) - fieldValue(a))
-    .slice(0, city.population);
+    .sort((a, b) => fieldValue(b) - fieldValue(a) || hexDistance(a.hex, city.hex) - hexDistance(b.hex, city.hex));
+}
+
+type FieldCache = { readonly map: GameState["map"]; readonly rules: GameRules; readonly fields: Map<string, Field[]> };
+const cache = new WeakMap<GameState["cities"], FieldCache>();
+
+/** The fields a city works now, best first; a city larger than its surroundings has idle citizens. */
+export function workedFields(state: GameState, rules: GameRules, city: City): Field[] {
+  let known = cache.get(state.cities);
+  if (!known || known.map !== state.map || known.rules !== rules) {
+    known = { map: state.map, rules, fields: new Map() };
+    cache.set(state.cities, known);
+  }
+  const radius = fieldRadius(rules, city);
+  const key = `${city.id}|${city.ownerId}|${radius}`;
+  let fields = known.fields.get(key);
+  if (!fields) known.fields.set(key, (fields = fieldsInReach(state, rules, city, radius)));
+  return fields.slice(0, city.population);
 }
 
 /** An enemy unit that can fight stands right beside the city. */

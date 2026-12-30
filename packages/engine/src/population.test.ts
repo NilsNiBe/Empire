@@ -4,7 +4,7 @@ import testScenario from "@empire/data/scenarios/test-scenario.json";
 import { applyAction, type Action, type GameEvent } from "./actions";
 import { chooseProduction } from "./ai";
 import { cityProduction, newCity, turnsToComplete, type City } from "./cities";
-import { offsetToHex } from "./hex";
+import { hexDistance, hexKey, offsetToHex } from "./hex";
 import { loadMap, type MapDefinition } from "./map";
 import { cityFood, isBesieged, runGrowth, workedFields } from "./population";
 import { createSaveGame, parseSaveGame } from "./savegame";
@@ -52,8 +52,42 @@ describe("worked fields", () => {
     expect(names(1)).toEqual(["forest"]);
     expect(names(3).slice(0, 2)).toEqual(["forest", "forest"]);
     expect(names(3)[2]).toBe("plains");
-    // Hills and mountains feed nobody, so they come after the plains.
-    expect(names(6).slice(4).sort()).toEqual(["hills", "mountains"]);
+    expect(names(4)).toEqual(["forest", "forest", "plains", "plains"]);
+  });
+
+  it("adds the hexes behind the neighbors once the city is large enough", () => {
+    const reach = (population: number) => {
+      const state = cityOn(PLAINS, population);
+      return Math.max(...workedFields(state, rules, state.cities.c1!).map((f) => hexDistance(f.hex, at(2, 2))));
+    };
+    const needed = c.fieldPopulation[1]!;
+    expect(reach(needed - 1)).toBe(1);
+    // With equal fields the closer ones come first, so the seventh citizen is the first to go further.
+    expect(reach(6)).toBe(1);
+    expect(reach(7)).toBe(2);
+    // From that size on better fields further away are preferred.
+    const far = cityOn(["f..f.", "..C..", "f..f."], needed);
+    expect(workedFields(far, rules, far.cities.c1!).slice(0, 4).map((f) => f.terrain.id)).toEqual(["forest", "forest", "forest", "forest"]);
+    const near = cityOn(["f..f.", "..C..", "f..f."], needed - 1);
+    expect(workedFields(near, rules, near.cities.c1!).every((f) => f.terrain.id === "plains")).toBe(true);
+  });
+
+  it("never works a field twice, nor on the land of others", () => {
+    const map = loadMap({ id: "m", name: "M", width: 11, height: 7, rows: Array.from({ length: 7 }, (_, r) => (r === 3 ? "...C...C..." : "...........")), rivers: [] }, rules.terrain);
+    const base = createGameState(map, [{ id: "p1", name: "Red" }, { id: "p2", name: "Blue" }]);
+    const both = (second: string, population = c.maxPopulation) => {
+      const cities = {
+        c1: newCity({ id: "c1", name: "A", ownerId: "p1", hex: at(3, 3), capital: false, population: c.maxPopulation }),
+        c2: newCity({ id: "c2", name: "B", ownerId: second, hex: at(7, 3), capital: false, population }),
+      };
+      const state = { ...base, cities };
+      return [cities.c1, cities.c2].map((city) => workedFields(state, rules, city).map((f) => hexKey(f.hex)));
+    };
+    for (const second of ["p1", "p2"]) {
+      const [a, b] = both(second);
+      expect(a!.filter((h) => b!.includes(h))).toEqual([]);
+      expect([a!.length, b!.length]).toEqual([c.maxPopulation, c.maxPopulation]);
+    }
   });
 
   it("makes production depend on the size of the city", () => {
@@ -61,7 +95,7 @@ describe("worked fields", () => {
       const state = cityOn(MIXED, population);
       return cityProduction(state, rules, state.cities.c1!).total;
     };
-    expect([1, 2, 4, 6].map(total)).toEqual([1, 2, 2, 4].map((n) => c.baseProduction + n));
+    expect([1, 2, 4].map(total)).toEqual([1, 2, 2].map((n) => c.baseProduction + n));
   });
 });
 

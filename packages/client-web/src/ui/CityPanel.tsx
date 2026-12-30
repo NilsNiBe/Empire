@@ -1,9 +1,11 @@
 import { LEVEL_COLORS, STABILITY_SOURCE_LABELS } from "../game/stabilityText";
 import { cityChoices, turnsText, type CityChoice } from "../game/cityChoices";
-import { fieldsText, growthText } from "../game/populationText";
+import { fieldsText, growthText, tooSmallText } from "../game/populationText";
 import {
   borderRadius,
   buildingsOf,
+  fieldRadius,
+  nextFieldPopulation,
   nextBorderCulture,
   getWonder,
   productionKind,
@@ -77,6 +79,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
           <span className="build-text">
             <span>{choice.name}</span>
             <span className="muted">{lack ?? choice.detail}</span>
+            {lack === null && choice.note && <span className="build-note">{choice.note}</span>}
           </span>
           <span className="build-turns">{lack === null ? turnsText(choice.turns) : techId ? "Research" : ""}</span>
         </button>
@@ -91,6 +94,8 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
   const budget = own ? playerBudget(state, rules, city.ownerId).cities.find((c) => c.cityId === city.id) : undefined;
   const food = cityFood(state, rules, city);
   const fields = fieldsText(state, rules, city);
+  const waits = city.producing && productionKind(rules, city.producing) === "unit" ? tooSmallText(rules, city, food, city.producing) : null;
+  const moreFields = nextFieldPopulation(rules, city);
   const cost = buyCost(rules, city);
   const buyProblem = own ? checkBuy(state, rules, city.id) : null;
 
@@ -114,7 +119,7 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
       )}
 
       {own && (
-        <div className="citizens" title={`Each citizen works one hex beside the city (${fields || "none"}) and eats ${rules.cities.foodPerCitizen} food`}>
+        <div className="citizens" title={`Each citizen works one hex near the city (${fields || "none"}) and eats ${rules.cities.foodPerCitizen} food`}>
           <span className="citizen-pips" aria-label={`${city.population} of ${rules.cities.maxPopulation} citizens`}>
             {Array.from({ length: rules.cities.maxPopulation }, (_, i) => (
               <span key={i} className={i < city.population ? "citizen" : "citizen missing"} />
@@ -125,8 +130,11 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
               <div className="progress-fill food-fill" style={{ width: `${Math.min(100, (100 * city.food) / food.needed)}%` }} />
             </div>
           )}
-          <span className={food.stop === "besieged" ? "move-blocked" : "muted"}>{growthText(food)}</span>
+          <span className={food.stop === "besieged" ? "move-blocked" : "growth-line"}>{growthText(city, food)}</span>
         </div>
+      )}
+      {own && moreFields !== null && (
+        <p className="muted">From size {moreFields} on, citizens also work fields {fieldRadius(rules, city) + 1} hexes away.</p>
       )}
       {own && city.crisisTurns > 0 && city.loyalty < rules.stability.revoltBelowLoyalty && (
         <p className="move-blocked">
@@ -161,8 +169,9 @@ export function CityPanel({ state, rules, city, playerColors, onSetProduction, o
                   </div>
                   <span className="muted">
                     {city.progress}/{current.cost} ·{" "}
-                    {turns === null ? "no production" : `ready in ${turns} ${turns === 1 ? "turn" : "turns"}`}
+                    {turns === null ? (waits ? "waits" : "no production") : `ready in ${turns} ${turns === 1 ? "turn" : "turns"}`}
                   </span>
+                  {waits && <span className="build-note">{waits}</span>}
                 </>
               ) : (
                 <span className="muted">

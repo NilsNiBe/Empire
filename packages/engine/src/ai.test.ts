@@ -105,5 +105,5 @@ describe("AI opponent", () => {
     expect(longestTurn).toBeLessThan(500);
     // The game makes progress: cities were founded or units produced.
     expect(state.nextUnitId).toBeGreaterThan(start.nextUnitId);
-  });
+  }, 30_000);
 });

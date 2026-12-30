@@ -1,6 +1,6 @@
 import type { BuildingRules } from "./buildings";
 import type { City, CityRules } from "./cities";
-import { hexEquals, hexKey, type Hex } from "./hex";
+import { hexKey, type Hex } from "./hex";
 import { getTile, type GameMap } from "./map";
 import type { CombatRules } from "./combat";
 import type { EconomyRules } from "./economy";
@@ -126,10 +126,23 @@ export function createGameState(map: GameMap, players: readonly Player[], seed =
 }
 
 /** Units on a hex in stable order (by creation). */
+const unitsByHex = new WeakMap<GameState["units"], ReadonlyMap<string, readonly Unit[]>>();
+
+/** Units on a hex, the oldest first. Asked for all the time, so every set of units is sorted by hex only once. */
 export function unitsAt(state: GameState, h: Hex): Unit[] {
-  return Object.values(state.units)
-    .filter((u) => hexEquals(u.hex, h))
-    .sort((a, b) => unitNumber(a.id) - unitNumber(b.id));
+  let index = unitsByHex.get(state.units);
+  if (!index) {
+    const byHex = new Map<string, Unit[]>();
+    for (const unit of Object.values(state.units)) {
+      const key = hexKey(unit.hex);
+      const there = byHex.get(key);
+      if (there) there.push(unit);
+      else byHex.set(key, [unit]);
+    }
+    for (const units of byHex.values()) units.sort((a, b) => unitNumber(a.id) - unitNumber(b.id));
+    unitsByHex.set(state.units, (index = byHex));
+  }
+  return [...(index.get(hexKey(h)) ?? [])];
 }
 
 export function usedSpace(state: GameState, rules: GameRules, h: Hex, ignoreUnitId?: string): number {
