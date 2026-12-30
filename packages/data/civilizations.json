@@ -2,7 +2,7 @@
   "civilizations": [
     { "id": "ardenians", "name": "Ardenians", "trait": "Industrious", "cityNames": ["Redhold", "Westford", "Ironbridge", "Ardenmoor", "Hammerton", "Stahlberg", "Coalbrook", "Garrick"], "effects": [{ "kind": "cityProduction", "amount": 1 }] },
     { "id": "valerians", "name": "Valerians", "trait": "Mercantile", "cityNames": ["Bluecrest", "Eastmere", "Valeria", "Portona", "Silvergate", "Marentis", "Corvina", "Auriga"], "effects": [{ "kind": "cityIncome", "amount": 2 }] },
-    { "id": "tessarans", "name": "Tessarans", "trait": "Scholarly", "cityNames": ["Tessara", "Lorne", "Sophenia", "Astrel", "Calyra", "Mirador", "Quillon", "Verdane"], "effects": [{ "kind": "cityResearch", "amount": 2 }] },
+    { "id": "tessarans", "name": "Tessarans", "trait": "Scholarly", "cityNames": ["Tessara", "Lorne", "Sophenia", "Astrel", "Calyra", "Mirador", "Quillon", "Verdane"], "effects": [{ "kind": "cityResearch", "amount": 3 }] },
     { "id": "norvalders", "name": "Norvalders", "trait": "Hardy", "cityNames": ["Norvald", "Skarhaven", "Frostholm", "Ravnsund", "Bjornvik", "Ulfgard", "Isfjord", "Torsby"], "effects": [{ "kind": "healing", "amount": 1 }, { "kind": "stability", "amount": 5 }] },
     { "id": "kharuni", "name": "Kharuni", "trait": "Nomadic", "cityNames": ["Kharun", "Samira", "Tamrat", "Zahira", "Oasis of Dur", "Qasrabad", "Merv Tal", "Shiraya"], "effects": [{ "kind": "sight", "amount": 1 }, { "kind": "supplyRange", "amount": 1 }] },
     { "id": "osterians", "name": "Osterians", "trait": "Agrarian", "cityNames": ["Osterburg", "Feldhain", "Kornau", "Lindenthal", "Weizenfeld", "Apfelbach", "Gerstenried", "Mühlgrund"], "effects": [{ "kind": "cityFood", "amount": 1 }, { "kind": "stability", "amount": 5 }] }

@@ -39,7 +39,7 @@ export function UnitInfo({ state, rules, unit, playerColor, next }: Props) {
             <dt>Cargo</dt>
             <dd>
               {type.transportCapacity - freeCargoSpace(state, rules, unit)} of {type.transportCapacity} space
-              {cargo.length > 0 && <span className="muted"> ({cargo.map((u) => getUnitType(rules.units, u.typeId).name).join(", ")})</span>}
+              {cargo.length > 0 && <div className="muted">{cargo.map((u) => getUnitType(rules.units, u.typeId).name).join(", ")}</div>}
             </dd>
           </>
         )}
